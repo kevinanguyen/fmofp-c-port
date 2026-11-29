@@ -1,0 +1,69 @@
+# SSTR ledger
+
+One entry per SSTR (a training ticket: a bug planted in the C++ and its reference fix). Kevin's ground rules
+are in the root `CLAUDE.md`, section 8, 2026-11-29. **Read this whole file before proposing or building a new
+SSTR**, and check the new one against every entry: same readout, same function, same kind of bug too often,
+or a need for something an earlier bug takes away.
+
+This folder holds answers. It is removed, with everything else that names a planted bug, on the day the work
+moves to the interns' Bitbucket repository (root `CLAUDE.md`, section 1).
+
+## How the branches are laid out
+
+| Branch | What it is |
+|---|---|
+| `port/cpp` | The clean code. Small additions an SSTR needs in the clean code ("prep") land here like any change. |
+| `sstr/<name>/bug` | The clean code plus only that SSTR's bug, one commit. |
+| `sstr/<name>/fix` | The bug branch plus the reference fix, one commit. Same code as the clean commit it was cut from. |
+
+`git diff sstr/<name>/bug sstr/<name>/fix` is the solution and nothing else. The write-up and screenshots of
+each SSTR are in `sstr/<name>/` on `port/cpp`, not on its branches.
+
+`<name>` is a working name. Numbers (SSTR-001 upward, easiest first) are given in one pass when all the
+tickets exist, by the scores below, and the branches are renamed then. At that point: one frozen
+`sstr/baseline`, every bug and fix branch rebased onto it, and `sstr/interns` (the baseline with every bug,
+one commit).
+
+## How each one is scored
+
+Five dials, 1 to 5 each. A guide, not a rule (Kevin, 2026-11-29): where a ticket does not fit, the entry says so.
+
+- **Reach**: how far one goes in the running program before the bug is seen.
+- **Trail**: how far the cause is from where the symptom points.
+- **Disguise**: how wrong the code looks once one is looking at it.
+- **Fix**: how much must be changed, in how many files.
+- **Knowledge**: what programming and C++ fundamentals it takes.
+
+Rough bands: 5-7 is 1 point, 8-11 is 2, 12-16 is 3, 17-21 is 5, 22-25 is 10.
+
+## Kinds of bug used so far (at most three of a kind per point value, better two)
+
+| Points | Kind | Count | SSTRs |
+|---|---|---|---|
+| 1 | Some of several repeated lines missing | 1 | radar-init |
+
+## What is out of service or changed while each bug is in (the independence table)
+
+| SSTR | File and function | What it changes that others must not rely on | What it leaves alone |
+|---|---|---|---|
+| radar-init | `B20SS/ofp/partitions/radar/src/main.cpp`, `start_radars()` | Before their first command the targeting, SAR, terrain-following and AEWC radars report INITIALIZING (not NORMAL) and so does the radar terminal's TERM_STATUS; the start-up report has one line, not six. For a second or so after a radar's first command its picture can lag the clean build (its first block is empty; the SAR waits for the next ground scene). | Every radar works normally from its first mode command or the mission phase's allocation (2 s into the scripted flight). Avionics fault table, crew alerts and every other terminal are as in the clean build. |
+
+**Rules that follow for later SSTRs**: none may put its bug in `start_radars()` or the lines of `main.cpp`
+around it; none may have a symptom that is "radar X shows INITIALIZING / NORMAL at start-up" or that is read
+off the start-up report; a ticket about what a radar does in the first second after it is switched on must
+be checked against the lag noted above.
+
+## The entries
+
+### radar-init: "No Initialization of Radar Systems"
+
+- **Status**: built locally 2026-11-29, awaiting Kevin's review before any push. Details: `radar-init/README.md`.
+- **Points**: 1. Reach 1, trail 1, disguise 2, fix 1, knowledge 1 = 6.
+- **Kind**: some of several repeated lines missing (four of five).
+- **Where**: `B20SS/ofp/partitions/radar/src/main.cpp`, `start_radars()`. One file, four lines.
+- **Seen**: in the terminal the moment the program starts (`py -m fmofp_demo`): the start-up report.
+- **Prep in the clean code**: the start-up report itself, and a radar the list leaves out waiting for its
+  first command (commit `cd811d0`, local until Kevin agrees).
+- **Tests the bug fails** (to leave out of the interns' copy): `test_demo` (DemoRunTest), `test_radar_startup`
+  (both tests), `test_radar_e2e`, `test_tfr_e2e`, `test_targeting_e2e`. ctest: none.
+- **Branches**: `sstr/radar-init/bug` `c6c0011`, `sstr/radar-init/fix` `f389e92`.

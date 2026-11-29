@@ -163,7 +163,7 @@ person may continue it in their next session; when it is green it is rebased ont
   before that part: 2-3 overruns with 23 terminals (13 right after the gate), 0 with 22; after it, with the
   optimised build (2026-11-11, section 7): three runs, 1500 frames each, 0 overruns in all three, worst frame 11.5, 9.5 and 9.7 ms (24-26 ms on the debug build the day before), 23/23 answering, 19 scripted commands sent; after unit 29 (2026-11-14, section 7): four runs, 0 overruns in each, worst frame 7.6-8.3 ms, every terminal's worst answer under 1.8 ms; after the repairs of that day, the machine hours into builds: four runs, 0 overruns in each, worst frame 11.7-14.9 ms. **That rise was the machine that afternoon, not the repairs** (measured 2026-11-17, section 7): the code before the repairs and each step after them, flown in turn with two fixed plant seeds, thirty flights: 0 overruns in every one, the five versions' median worst frame 6.8 to 7.6 ms (7.0 before the repairs, 7.4 at the head), the radar computer's mean answer 40 us and its worst 1.0 to 1.6 ms for every version; the one flight flown while the desktop was busy read 18.9 ms. `fmofp_bc --report` now says which terminal held each overrun frame up (section
   5.5).
-- **Tests**: Python 388 OK (`fmofp_bus/tests`, about 75 s on Kevin's machine, 90 s on Alee's); C++
+- **Tests**: Python 390 OK since the radar start-up report of 2026-11-29 (388 before; `fmofp_bus/tests`, about 75 s on Kevin's machine, 90 s on Alee's); C++
   ctest 2/2 (355 hand-written gtests + generated ICD round-trip tests) on the debug build and on the optimised
   one, cppcheck clean; the whole Python suite also passes against the optimised build (`PRESET=<preset>-release
   bash B20SS/verify.sh cpp py load`); line coverage of the flight code 93.8 %, every module (bus, osal, bc, each
@@ -205,8 +205,15 @@ person may continue it in their next session; when it is green it is rebased ont
   branch layout of section 7 on 2026-11-29 **as a working guide, not a fixed rule** (section 8): score each SSTR
   with it, and bend it when a description calls for it, saying so. There is no SSTR-000 (the old demo
   bug is dropped, section 8). **First description received 2026-11-29, "No Initialization of Radar Systems"**:
-  investigated and a proposal put to Kevin (section 7's last entry: 1 point, the SAR radar left out of the radar
-  computer's start-up list, after two small additions to the clean code); nothing built, awaiting his go.
+  **built 2026-11-29 as `radar-init`** (1 point; Kevin's way: only the weather radar is brought online at
+  start-up, the fix adds the other four lines in `partitions/radar/src/main.cpp`). **The SSTRs' own records are
+  `sstr/LEDGER.md` (read it before proposing or building any SSTR) and `sstr/<name>/README.md`** with the
+  screenshots; the code is on `sstr/<name>/bug` and `sstr/<name>/fix`. **Kevin's standing rule (section 8):
+  nothing of an SSTR is pushed until he has been told the bug, its file and its solution and has seen the
+  expected and actual pictures.** If `git log origin/port/cpp..port/cpp` shows commits and
+  `git ls-remote --heads origin "sstr/*"` shows no `sstr/radar-init` branches, that review is still open: the
+  local `port/cpp`, `sstr/radar-init/bug` and `sstr/radar-init/fix` on Kevin's machine wait for his word, and
+  must not be pushed, reset or rebased by a session that has not had it.
 - **For the day the SSTRs move to the interns' Bitbucket repository** (Kevin, 2026-11-29; nothing to do before
   then, and none of it applies to this GitHub fork, where bugs, fixes and tests all stay in the open): (1) the
   tests give the answers away: a planted bug makes a named gtest or Python test fail, so what the interns get
@@ -214,7 +221,9 @@ person may continue it in their next session; when it is green it is rebased ont
   branch's failing tests are that list); (2) the interns' copy is one commit with no history, or `git log -p`
   shows each bug; (3) it carries no `sstr/*/fix` branch and no write-up; (4) this file, the ICD README's notes
   and anything else that names a planted bug is checked before it goes; (5) decide then whether the frozen
-  Python logic the C++ was translated from goes along (it is a line-for-line reference for ported logic).
+  Python logic the C++ was translated from goes along (it is a line-for-line reference for ported logic); (6)
+  the `sstr/` folder (the ledger, each SSTR's write-up and pictures) does not go, and each entry of
+  `sstr/LEDGER.md` lists the tests its bug fails.
 - **Open work / claims**: none; no `wip/` branch. **CI**: `linux-asan` was red on its Build step from unit 37
   (`2fbc4b0`) to unit 38 (`314431a`), every other job green; repaired 2026-11-23 (section 7). **Waiting on the humans, outside the
   meter**: (1) the ticket format: `ofp/docs/TICKETS.md` is still marked DRAFT, with five questions for Alee and
@@ -1334,7 +1343,20 @@ SSTR authoring (what the program shows, and what a planted bug can and cannot do
   command (its change detector and first empty block never set up): silent, like the uninitialised
   `BlockPublisher`.
 - The avionics table has one LRU for all five radars (`RDR-1`, RT 9 as a whole): a planted radar fault that makes
-  RT 9's TERM_STATUS not NORMAL or not healthy shows on the EICAS and in `AVN n/11 faults` for every intern.
+  RT 9's TERM_STATUS not healthy, DEGRADED or FAILURE shows on the EICAS and in `AVN n/11 faults` for every
+  intern. INITIALIZING and healthy reads NOMINAL (`derive_health`): `radar-init` relies on that.
+- To plant a fault that takes something away without blocking the other tickets, let the thing wait instead of
+  die: `radar-init`'s four radars are not stepped until their first mode command, then run as if started
+  (`stepped()` in the radar computer's `main.cpp`). Say in the ledger what still differs after the wake (a
+  woken radar's first block is empty; the SAR waits for the next scene).
+- A partition's stdout is a file under the demo: a line printed at start-up needs `fflush(stdout)` or it appears
+  at exit. The demo echoes the partitions' logs once, before its first dashboard line (`startup_report`).
+- The list of tests a planted bug fails comes from running the whole Python suite on a worktree of the bug
+  branch with its own optimised build; do not fly evidence flights while that build compiles (56 and 600
+  overruns in two "clean" flights, set aside and flown again).
+- A picture of terminal text for a ticket: paint the captured lines into a `QImage` under a `QGuiApplication`
+  (not the offscreen platform, which draws boxes); `sstr1/render/render.py` in that session's scratchpad was 6 tool
+  calls of a subagent. Say that it is an image of captured text, not a photograph of a window.
 - The Python-era SSTRs are in the bundle (section 1) with their commit messages: `git bundle list-heads`, then
   `git show <hash>` while the objects are still in this clone. The old SSTR-001 was this same ticket, 1 point:
   `"sar_radar"` commented out of the radar roster, SAR chosen as the least connected radar.
@@ -3139,6 +3161,53 @@ done before this file existed are condensed from the private session notes.
 - *Files*: this file.
 - *Tests and numbers*: `verify.sh icd` OK (documents only). Meter unchanged, 37.5 / 37.5 = 100 %.
 
+### 2026-11-29 - the first SSTR built: radar-init (the radar start-up report; only the weather radar brought online) - by Kevin's agent
+- *What*: Kevin said to build it, his way: only the weather radar initialized at start-up, no line for the
+  targeting, TFR, SAR or AEWC radars, as in the Python-era fix he pasted (`radarControl.py`: the fix added the
+  same `create_radar` line for the four). He doubted the "safety rule" of the proposal, and set a standing rule:
+  before anything of an SSTR is pushed, he is told the bug, its file and its solution and shown new expected and
+  actual pictures (section 8). So this entry describes work that is **local on Kevin's machine until he
+  agrees**.
+- *The clean code first* (`cd811d0`, on `port/cpp`): `partitions/radar/src/main.cpp` gains `start_radars()`,
+  called once after `init_logic`: a `bring_online(name, flag)` line for each radar (weather, targeting, SAR,
+  terrain-following, AEWC: the Python factory's order), each printing `radar: <name> initialized`, then
+  `radar: all radars initialized` if all five flags are set, printed with or without `--quiet` and flushed. A
+  radar that is not online is not stepped (`stepped()`): it stays as `init()` left it, INITIALIZING, healthy,
+  mode NONE, until a mode command or the mission phase's allocation takes it out of INITIALIZING, and is stepped
+  from that frame on. No radar class, no ICD message changed. `fmofp_demo` prints `start-up report:` and the
+  partitions' log lines once, before its first dashboard line. New `test_radar_startup.py` (the six lines first,
+  even with `--quiet`; all five radars NORMAL under the controller); `test_demo` asserts the report; a paragraph
+  in `ofp/README.md`, a row in the ICD README's section 2.
+- *The safety rule of the proposal is gone*: a radar left out does not stay out of service. With four radars
+  left out that would have blocked every other radar ticket (rule 1). They wait and wake instead.
+- *The bug* (`sstr/radar-init/bug`, `c6c0011`): the four `bring_online` lines after the weather radar's removed.
+  *The fix* (`sstr/radar-init/fix`, `f389e92`): the four lines back; `git diff` of the clean commit and the fix
+  branch is empty.
+- *How*: Opus 5.5 subagents (section 4.9): one built the three commits to a written design and flew the
+  evidence, one painted the two pictures. The agent read every diff, the gate log and the pictures itself.
+- *Evidence, bug build against clean build*: the report has one line against six. With no scripted events at
+  6 s: RT 9's TERM_STATUS and the TFR, SAR, targeting and AEWC statuses INITIALIZING (healthy 1, mode NONE),
+  weather NORMAL; clean: all NORMAL. The dashboard's first line reads `TGT INITIALIZING | AEWC INITIALIZING | SAR
+  INITIALIZING` (the TFR field prints "off" for mode NONE either way). `do sar STRIPMAP` from the prompt: NORMAL
+  STRIPMAP and a first image within 3 s on both builds, the other three still INITIALIZING on the bug build. The
+  scripted flight at 8 s: all five operating on both (INGRESS wakes them at frame 80). `AVN NOMINAL 0/11 faults`
+  in all four pairs of flights; the CAS field the same without events (with events its first warning moves
+  between 3 s and 6 s from run to run on the same build: the plant's seed, not fixed in these flights).
+- *What still differs on a woken radar*: its first block goes out empty in the frame it wakes, in the new mode
+  (a clean radar sent its empty block at start-up), so `test_targeting_e2e` sees one empty TARGET_SEARCH block;
+  the SAR waits up to a second for the next ground scene; a self test asked of a waiting radar stays in progress
+  until it wakes; the AEWC's sector ages differ by one frame. All within about a second of the first command.
+- *Warnings / lessons*: section 6's new "SSTR authoring" lines. Not run: the lint (no clang-tidy on this
+  machine) and `linux-asan`: CI's when this is pushed.
+- *Files*: `B20SS/ofp/partitions/radar/src/main.cpp`, `B20SS/fmofp_demo/demo.py`,
+  `B20SS/fmofp_bus/tests/{test_radar_startup.py (new), test_demo.py}`, `B20SS/ofp/README.md`,
+  `B20SS/icd/README.md`; `sstr/LEDGER.md` (new: the ledger of every SSTR), `sstr/radar-init/{README.md,
+  actual.png, expected.png}` (new); this file.
+- *Tests and numbers*: `verify.sh` OK (icd cpp py load) on the clean commit: Python 390 OK (was 388), ctest 2/2,
+  cppcheck clean, load unchanged (111 messages, 8784 us). On the bug branch 6 of the 390 fail, as they should
+  (`test_demo`, both of `test_radar_startup`, `test_radar_e2e`, `test_tfr_e2e`, `test_targeting_e2e`); ctest 2/2.
+  Meter unchanged, 37.5 / 37.5 = 100 %.
+
 ---
 
 ## 8. Decisions (append-only: date, who, what, why)
@@ -3403,3 +3472,15 @@ done before this file existed are condensed from the private session notes.
 - 2026-11-29, Kevin: in every SSTR he sends, the first screenshot is what happens now (the bug) and the second
   what should happen: reality, then expected. (His screenshots are from the Python program; the port's output
   differs, so each ticket says where the same thing is seen in the port.)
+- 2026-11-29, Kevin ("ok go ahead and build the first sstr"): (1) for this and every later SSTR, before the
+  changes and branches are pushed the agent reports to him what the bug is, which file, what its solution is,
+  and, where the old pictures no longer apply, new expected and actual screenshots; the push follows his word.
+  (2) The first SSTR stays true to the original ticket: only the weather radar is initialized at start-up and
+  there is no initialization message for the targeting, TFR, SAR or AEWC radar; the fix adds the four.
+- 2026-11-29, Kevin's agent, under that go-ahead (told to Kevin; he may overrule any of it): the "safety rule"
+  of the proposal is replaced by its opposite, since four radars out of service would break rule 1: a radar
+  start-up leaves out waits, INITIALIZING, and runs normally from its first command. The start-up report is new
+  behaviour of the clean code (the Python's lines went with its messaging). SSTR records live in `sstr/` on
+  `port/cpp` (the ledger, a write-up and the pictures per SSTR), the code on `sstr/<name>/bug` and
+  `sstr/<name>/fix` under a working name; numbers, a frozen `sstr/baseline` and `sstr/interns` come when all
+  the tickets exist. Pictures of terminal output are images of the captured text, and say so.
