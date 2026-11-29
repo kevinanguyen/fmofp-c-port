@@ -213,8 +213,11 @@ person may continue it in their next session; when it is green it is rebased ont
   expected and actual pictures.** `radar-init` had that review and was pushed on 2026-11-29 (Kevin: "very well
   done! go ahead and push"). For a later SSTR: unpushed commits on Kevin's local `port/cpp` and local
   `sstr/<name>/` branches that `git ls-remote --heads origin "sstr/*"` does not show mean its review is still
-  open; a session that has not had Kevin's word must not push, reset or rebase them. Next: Kevin's second
-  description.
+  open; a session that has not had Kevin's word must not push, reset or rebase them. **Second description
+  received 2026-11-29, "Navigation Display Missing Cardinal Directions"** (the MFD's Navigation page without its
+  N, E, S, W): investigated, a proposal put to Kevin with one choice that is his (section 7's last entry: the
+  page is static Python today; make it live from the FMS and plant the fault in the C++, 2 points, or plant it
+  in the Python as the old ticket did, 1 point); nothing built, awaiting his answer.
 - **For the day the SSTRs move to the interns' Bitbucket repository** (Kevin, 2026-11-29; nothing to do before
   then, and none of it applies to this GitHub fork, where bugs, fixes and tests all stay in the open): (1) the
   tests give the answers away: a planted bug makes a named gtest or Python test fail, so what the interns get
@@ -1360,7 +1363,17 @@ SSTR authoring (what the program shows, and what a planted bug can and cannot do
   calls of a subagent. Say that it is an image of captured text, not a photograph of a window.
 - The Python-era SSTRs are in the bundle (section 1) with their commit messages: `git bundle list-heads`, then
   `git show <hash>` while the objects are still in this clone. The old SSTR-001 was this same ticket, 1 point:
-  `"sar_radar"` commented out of the radar roster, SAR chosen as the least connected radar.
+  `"sar_radar"` commented out of the radar roster, SAR chosen as the least connected radar. The old set, likely
+  to come back as Kevin's descriptions: 001 the radar roster; 002 the MFD Navigation page's cardinal points
+  (`points = []` in `mfd.py` `draw_nav_page`); 003 the same page's compass circle (`compass_rect = QRectF()`);
+  004 the SAR entry absent from the MFD's radar sub-menu; 005 the heading indicator never drawn on the PFD; 006
+  the PFD's airspeed fallback nested in the gradient branch; 007 the PFD's altitude tape anchored beyond the
+  right edge. All but 001 were faults in the display classes' own drawing.
+- The MFD's Navigation page (`mfd.py` `draw_nav_page`, the page the window opens on) reads nothing: a title, a
+  circle and four fixed letters. No bus value can change it, and `test_display_render` would not notice the
+  letters missing (it counts lit pixels). A display ticket with a C++ cause first needs the picture to depend on
+  something a partition computes, through a subclass in `fmofp_display` (`holographic.rewrite_methods` replaces a
+  frozen method's fixed list without copying the method).
 
 ---
 
@@ -3221,6 +3234,31 @@ done before this file existed are condensed from the private session notes.
 - *Files*: this file.
 - *Tests and numbers*: `verify.sh icd` OK for this entry; the code's gate is the entry above. Meter unchanged,
   37.5 / 37.5 = 100 %.
+
+### 2026-11-29 - the second SSTR description investigated: "Navigation Display Missing Cardinal Directions" - by Kevin's agent
+- *What*: Kevin's second description: on the MFD in Navigation mode the cardinal direction indicators are
+  absent (his pictures: the page with and without N, E, S, W around the compass circle). Investigated by an
+  Opus 5.5 subagent, read-only; a proposal put to Kevin; nothing built, no code changed.
+- *CI of the first SSTR*: `713f128` run 46289537611 all twelve jobs green, the lint, `linux-asan` and the
+  coverage floors over the radar computer's new start-up code among them.
+- *What was found*: the page is `MultiFunctionDisplay.draw_nav_page` in the frozen `mfd.py` (709-807), the page
+  the window opens on. It reads no data: a title, a circle, and `points = [("N", 0), ("E", 90), ("S", 180),
+  ("W", 270)]` drawn at fixed places, never turned by heading. Nothing in the port feeds it and nothing computed
+  in C++ reaches it. The holographic MFD's navigation mode has no compass at all. The Python-era ticket was
+  SSTR-002, 1 point: that list made empty. No test would notice the letters missing.
+- *Ledger check*: no clash with `radar-init` (another file, another readout). The old SSTR-003 (the same page's
+  circle) is likely to follow: if both are built on a live page they need separate fields and functions.
+- *Proposed to Kevin, his choice between two ways*: (A, recommended, as he agreed on 2026-11-29 that fixes belong
+  in the C++) make the page live first: the FMS computes a compass rose from the true heading it already
+  carries (where each of N, E, S, W lies from the nose, with its validity), a new small message relayed to the
+  MFD (ICD v1.30), and the MFD window draws the letters from it through a subclass, where the bus vouches for
+  them; at heading 000 the page looks exactly as his expected picture and the letters turn with the aircraft.
+  Then the fault in the FMS's C++ (the rose never marked valid, or the like: one line, one file). Score: reach 1,
+  trail 3 (the window is Python, the cause one hop away in the computer that feeds it), disguise 2, fix 1,
+  knowledge 1 = 8, the bottom of 2 points. (B) plant it in `mfd.py` as SSTR-002 did: 1 point, a day less work,
+  and a ticket that teaches no C++. His answer also sets the default for the other display tickets.
+- *Files*: this file.
+- *Tests and numbers*: `verify.sh icd` OK (documents only). Meter unchanged, 37.5 / 37.5 = 100 %.
 
 ---
 
