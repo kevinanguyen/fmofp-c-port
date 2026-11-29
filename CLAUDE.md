@@ -201,8 +201,18 @@ person may continue it in their next session; when it is green it is rebased ont
   own work**: new SSTRs written against the C++, graded 1, 2, 3 and 5 story points (perhaps one of 10). **His
   ground rules for them are section 8's entry of 2026-11-29 ("the SSTR ground rules")**: read it before touching
   an SSTR. Each SSTR's bug and its proposed solution go on branches of this fork (Kevin: the fork being public is
-  no concern). Subagents: section 4.9 (Opus 5.5 only, a four-part brief). Awaiting Kevin: his word on the agent's
-  proposed rubric per point value and branch layout (section 7), then his 20 descriptions.
+  no concern). Subagents: section 4.9 (Opus 5.5 only, a four-part brief). Kevin agreed with the rubric and the
+  branch layout of section 7 on 2026-11-29 **as a working guide, not a fixed rule** (section 8): score each SSTR
+  with it, and bend it when a description calls for it, saying so. Awaiting Kevin: his 20 descriptions, one at
+  a time.
+- **For the day the SSTRs move to the interns' Bitbucket repository** (Kevin, 2026-11-29; nothing to do before
+  then, and none of it applies to this GitHub fork, where bugs, fixes and tests all stay in the open): (1) the
+  tests give the answers away: a planted bug makes a named gtest or Python test fail, so what the interns get
+  must leave out every test a planted bug fails (list them per SSTR as each is written: the `sstr/NNN/bug`
+  branch's failing tests are that list); (2) the interns' copy is one commit with no history, or `git log -p`
+  shows each bug; (3) it carries no `sstr/*/fix` branch and no write-up; (4) this file, the ICD README's notes
+  and anything else that names a planted bug is checked before it goes; (5) decide then whether the frozen
+  Python logic the C++ was translated from goes along (it is a line-for-line reference for ported logic).
 - **Open work / claims**: none; no `wip/` branch. **CI**: `linux-asan` was red on its Build step from unit 37
   (`2fbc4b0`) to unit 38 (`314431a`), every other job green; repaired 2026-11-23 (section 7). **Waiting on the humans, outside the
   meter**: (1) the ticket format: `ofp/docs/TICKETS.md` is still marked DRAFT, with five questions for Alee and
@@ -3071,6 +3081,15 @@ done before this file existed are condensed from the private session notes.
 - *Files*: this file.
 - *Tests and numbers*: `verify.sh icd` OK (documents only). Meter unchanged, 37.5 / 37.5 = 100 %.
 
+### 2026-11-29 - Kevin's answer to the rubric; the Bitbucket hand-over list - by Kevin's agent
+- *What*: Kevin agreed with the entry above ("definitely on the right track", "everything else looks good") and
+  set nothing in stone: the point categories are a guide to be bent as his descriptions come, fix and knowledge
+  above all having more shades than a table holds. The tests that give answers away are a matter for the day
+  the work moves to the interns' Bitbucket repository, not for this fork, which he repeated is no concern:
+  section 1 now holds the list for that day. No code changed.
+- *Files*: this file.
+- *Tests and numbers*: `verify.sh icd` OK (documents only). Meter unchanged, 37.5 / 37.5 = 100 %.
+
 ---
 
 ## 8. Decisions (append-only: date, who, what, why)
@@ -3321,3 +3340,9 @@ done before this file existed are condensed from the private session notes.
   one must read to find it; the fundamentals of programming and of C++ it tests (1 and most 2 pointers solvable
   by pattern recognition); how much must be written, from uncommenting a line to writing a file; and the time
   it takes, which sums the others up. Interns are CS, CE, EE and other STEM graduates.
+- 2026-11-29, Kevin (after the agent's proposal, section 7): the rubric per point value, the scoring sheet and
+  the branch layout are agreed as the direction and **not fixed**: the agent stays flexible as each description
+  is worked through and does not hold a ticket to the table when the ticket says otherwise. The interns will
+  receive the work in a Bitbucket repository, later; hiding answers (the tests a planted bug fails, the history,
+  the fixes) is done at that hand-over, by the list in section 1, and never on this GitHub fork, whose being
+  found is not to be raised again.
