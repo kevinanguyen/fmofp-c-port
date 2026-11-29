@@ -203,8 +203,10 @@ person may continue it in their next session; when it is green it is rebased ont
   an SSTR. Each SSTR's bug and its proposed solution go on branches of this fork (Kevin: the fork being public is
   no concern). Subagents: section 4.9 (Opus 5.5 only, a four-part brief). Kevin agreed with the rubric and the
   branch layout of section 7 on 2026-11-29 **as a working guide, not a fixed rule** (section 8): score each SSTR
-  with it, and bend it when a description calls for it, saying so. Awaiting Kevin: his 20 descriptions, one at
-  a time.
+  with it, and bend it when a description calls for it, saying so. There is no SSTR-000 (the old demo
+  bug is dropped, section 8). **First description received 2026-11-29, "No Initialization of Radar Systems"**:
+  investigated and a proposal put to Kevin (section 7's last entry: 1 point, the SAR radar left out of the radar
+  computer's start-up list, after two small additions to the clean code); nothing built, awaiting his go.
 - **For the day the SSTRs move to the interns' Bitbucket repository** (Kevin, 2026-11-29; nothing to do before
   then, and none of it applies to this GitHub fork, where bugs, fixes and tests all stay in the open): (1) the
   tests give the answers away: a planted bug makes a named gtest or Python test fail, so what the interns get
@@ -1318,6 +1320,24 @@ Working on Alee's machine
   `LF will be replaced by CRLF`), but the Edit tool then wants the file read again.
 - A rebase in this OneDrive worktree can end with `could not remove ... rebase-merge`: the rebase is done;
   remove the empty directory under `.git/worktrees/<name>/` by hand.
+
+SSTR authoring (what the program shows, and what a planted bug can and cannot do)
+- The demo starts every partition with `--quiet` (`fmofp_demo/demo.py`): each C++ partition's log in
+  `logs/demo/` is empty, the radar computer's start line and its once-a-second line (each radar's state and mode)
+  among them. What a user sees of the radars at launch is the dashboard (`WX NONE | TFR off | TGT off | AEWC off |
+  SAR off`), the radar window's status line (`SAR NORMAL NONE`) and the prompt's `status radar`.
+- A radar's state does not survive a command: `apply_mode` writes the requested state whatever the present one
+  is, and the mission phase INGRESS (the demo's script, frame 80) allocates all five radars before the first
+  scripted radar command (frame 100). A radar "stuck" INITIALIZING or FAILURE is healed within two seconds of a
+  scripted flight and by any click in the radar window. A lasting start-up fault needs a guard in the clean code.
+- A radar whose `init()` is never called sits in STANDBY (the enum's value 0) and half works after its first
+  command (its change detector and first empty block never set up): silent, like the uninitialised
+  `BlockPublisher`.
+- The avionics table has one LRU for all five radars (`RDR-1`, RT 9 as a whole): a planted radar fault that makes
+  RT 9's TERM_STATUS not NORMAL or not healthy shows on the EICAS and in `AVN n/11 faults` for every intern.
+- The Python-era SSTRs are in the bundle (section 1) with their commit messages: `git bundle list-heads`, then
+  `git show <hash>` while the objects are still in this clone. The old SSTR-001 was this same ticket, 1 point:
+  `"sar_radar"` commented out of the radar roster, SAR chosen as the least connected radar.
 
 ---
 
@@ -3090,6 +3110,35 @@ done before this file existed are condensed from the private session notes.
 - *Files*: this file.
 - *Tests and numbers*: `verify.sh icd` OK (documents only). Meter unchanged, 37.5 / 37.5 = 100 %.
 
+### 2026-11-29 - the first SSTR description investigated: "No Initialization of Radar Systems" - by Kevin's agent
+- *What*: Kevin dropped the demo bug (no SSTR-000, section 8) and sent the first description: at start-up the
+  radar initialization sequence fails and not all radars are initialized; his two screenshots are the old
+  Python program's log (actual: no radar line; expected: one "... radar ... initialized" line for each of the
+  five and "All radars initialized successfully"). He asked whether it can be reproduced at all. Investigated;
+  a proposal put to him; no code changed, nothing built into the repository.
+- *How*: two Opus 5.5 subagents (section 4.9), read-only on the repository: one mapped the radar computer's
+  start-up in the C++, the other rebuilt the optimised preset (156 steps, exit 0) and flew four headless demos
+  on port base 50200 with the prompt beside two of them (all exit 0, 0 overruns), capturing the console, the
+  logs and `status radar`. The agent read `main.cpp` and `sar_radar.cpp` itself and the old SSTR-001 from the
+  bundle. Section 6 has the findings (its "SSTR authoring" lines).
+- *What was found*: the screenshots' lines came from the Python messaging deleted in unit 29; nothing prints a
+  line per radar today, and the partitions' logs are empty under the demo. In the C++ a radar cannot fail to
+  start in a way that lasts: `init_logic` is one `&&` chain of five `init()` calls that all return OK, the first
+  `step()` makes a radar NORMAL, and any command or mission allocation overwrites the state. Leaving one
+  `init()` out today gives a radar that starts in STANDBY and half works: no honest symptom.
+- *Proposed to Kevin, not decided*: 1 point (reach 1, trail 1, disguise 2, fix 1, knowledge 1). Two additions
+  to the clean code first: (1) the radar computer reports its start-up, a line per radar and "all radars
+  initialized", shown when the program is started; (2) a radar that was never initialized stays out of service
+  (takes no mode, does no work) instead of half working. Then the bug: the SAR radar's line missing from the
+  start-up list in `partitions/radar/src/main.cpp`, one line to add by copying its neighbours. Seen at launch:
+  four radar lines, not five; `SAR off` on the dashboard for the whole flight while the other four come on; the
+  radar window's SAR buttons do nothing; no SAR picture on the MFD. Only the SAR, as in the Python-era ticket,
+  because every radar out would block every other radar ticket: so no other SSTR may need the SAR (to be watched
+  as the descriptions come). To be settled while building: that the fault does not reach the avionics table's
+  one radar LRU. New screenshots will be needed from the port; the agent can make them.
+- *Files*: this file.
+- *Tests and numbers*: `verify.sh icd` OK (documents only). Meter unchanged, 37.5 / 37.5 = 100 %.
+
 ---
 
 ## 8. Decisions (append-only: date, who, what, why)
@@ -3351,3 +3400,6 @@ done before this file existed are condensed from the private session notes.
   SSTR-000, no demo ticket, in Python or in C++. The port does not have the fault (the MFD's radar menu works)
   and it stays that way. The agent had proposed a C++ version confined to one radar; declined. The SSTRs are
   Kevin's 20 descriptions, numbered from 001.
+- 2026-11-29, Kevin: in every SSTR he sends, the first screenshot is what happens now (the bug) and the second
+  what should happen: reality, then expected. (His screenshots are from the Python program; the port's output
+  differs, so each ticket says where the same thing is seen in the port.)
