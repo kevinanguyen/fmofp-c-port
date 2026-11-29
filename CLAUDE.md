@@ -3346,3 +3346,8 @@ done before this file existed are condensed from the private session notes.
   receive the work in a Bitbucket repository, later; hiding answers (the tests a planted bug fails, the history,
   the fixes) is done at that hand-over, by the list in section 1, and never on this GitHub fork, whose being
   found is not to be raised again.
+- 2026-11-29, Kevin ("Leave it out"): the Python-era demo bug, SSTR-000 "Frozen Radar Menu" (the MFD's radar
+  sub-menu froze after a first radar mode was chosen, and so blocked every other pair), is not brought back: no
+  SSTR-000, no demo ticket, in Python or in C++. The port does not have the fault (the MFD's radar menu works)
+  and it stays that way. The agent had proposed a C++ version confined to one radar; declined. The SSTRs are
+  Kevin's 20 descriptions, numbered from 001.
