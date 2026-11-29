@@ -67,6 +67,48 @@ radar::SarRadar g_sar;
 radar::TrackFusion g_fusion;
 radar::MissionAllocator g_allocator;
 
+// The radars start-up brought online. Every radar is initialised (init_logic); one that is not online is
+// not stepped and waits, INITIALIZING, for its first command (stepped()).
+struct Online {
+    bool weather{false};
+    bool tfr{false};
+    bool targeting{false};
+    bool aewc{false};
+    bool sar{false};
+};
+Online g_online;
+
+void bring_online(const char* name, bool& online) {
+    online = true;
+    std::printf("radar: %s initialized\n", name);
+}
+
+// The start-up report is printed with or without --quiet: the launcher shows it.
+void start_radars() {
+    bring_online("weather radar", g_online.weather);
+    bring_online("targeting radar", g_online.targeting);
+    bring_online("SAR radar", g_online.sar);
+    bring_online("terrain-following radar", g_online.tfr);
+    bring_online("AEWC radar", g_online.aewc);
+    if (g_online.weather && g_online.tfr && g_online.targeting && g_online.aewc && g_online.sar) {
+        std::printf("radar: all radars initialized\n");
+    }
+    // Under the launcher stdout is a file: without the flush the report would appear only at exit.
+    (void)std::fflush(stdout);
+}
+
+// Whether the frame steps this radar. A radar start-up left out waits for its first command: a mode
+// command or the mission phase's allocation writes the state it asks for (apply_mode), which takes it out
+// of INITIALIZING, and from then on it is online and stepped every frame like the others. The frame takes
+// the allocation and the commands before it steps the radars, so a radar woken in a frame is stepped in it.
+template <typename Radar>
+bool stepped(const Radar& r, bool& online) noexcept {
+    if (!online && r.state() != icd::TerminalState::INITIALIZING) {
+        online = true;
+    }
+    return online;
+}
+
 // The radars as the mission phase's configuration has them (v1.29, unit 37).
 void allocate(radar::RadarConfiguration configuration) noexcept {
     const radar::RadarAllocation a = radar::allocation_for(configuration);
@@ -438,6 +480,7 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "radar: cannot accept the mission status broadcast\n");
         return 1;
     }
+    start_radars();
     LastCommand last_command = LastCommand::kNone;
     (void)load_outputs(terminal, last_command, 0);
     (void)serve_blocks(terminal, blocks);
@@ -512,7 +555,9 @@ int main(int argc, char** argv) {
 
         icd::RdrWxWeather weather{};
         const bool have_weather = take_fresh(terminal, weather);
-        g_weather.step(have_weather ? &weather : nullptr, frame);
+        if (stepped(g_weather, g_online.weather)) {
+            g_weather.step(have_weather ? &weather : nullptr, frame);
+        }
 
         icd::RdrTfrSensors sensors{};
         const bool have_sensors = take_fresh(terminal, sensors);
@@ -522,7 +567,9 @@ int main(int argc, char** argv) {
             have_profile = Terrain::Layout::decode(blocks.terrain.receiver().payload(),
                                                    blocks.terrain.receiver().length(), profile) == Status::kOk;
         }
-        g_tfr.step(have_sensors ? &sensors : nullptr, have_profile ? &profile : nullptr, frame);
+        if (stepped(g_tfr, g_online.tfr)) {
+            g_tfr.step(have_sensors ? &sensors : nullptr, have_profile ? &profile : nullptr, frame);
+        }
 
         icd::PlantTraffic traffic{};
         bool have_traffic = false;
@@ -530,8 +577,12 @@ int main(int argc, char** argv) {
             have_traffic = Traffic::Layout::decode(blocks.traffic.receiver().payload(),
                                                    blocks.traffic.receiver().length(), traffic) == Status::kOk;
         }
-        g_targeting.step(have_traffic ? &traffic : nullptr, frame);
-        g_aewc.step(have_traffic ? &traffic : nullptr, frame);
+        if (stepped(g_targeting, g_online.targeting)) {
+            g_targeting.step(have_traffic ? &traffic : nullptr, frame);
+        }
+        if (stepped(g_aewc, g_online.aewc)) {
+            g_aewc.step(have_traffic ? &traffic : nullptr, frame);
+        }
 
         icd::PlantGround scene{};
         bool have_scene = false;
@@ -541,7 +592,9 @@ int main(int argc, char** argv) {
         }
         icd::BcastFmsFlightData flight{};
         const bool have_flight = take_fresh(terminal, flight);
-        g_sar.step(have_scene ? &scene : nullptr, have_flight ? &flight.payload : nullptr, frame);
+        if (stepped(g_sar, g_online.sar)) {
+            g_sar.step(have_scene ? &scene : nullptr, have_flight ? &flight.payload : nullptr, frame);
+        }
         std::size_t reports = radar::targeting_reports(g_targeting, g_reports.data(), g_reports.size());
         reports += radar::aewc_reports(g_aewc, g_reports.data() + reports, g_reports.size() - reports);
         g_fusion.step(g_reports.data(), reports, g_targeting.operating(), g_aewc.operating(), frame);

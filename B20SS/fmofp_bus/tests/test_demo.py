@@ -136,6 +136,12 @@ class DemoRunTest(unittest.TestCase):
         self.assertIn(": 25 terminals", beside)
         # Until v1.24 none of the terminals it listed had a status yet. A slow CI runner may miss a poll or two.
         self.assertLess(beside.count("no TERM_STATUS yet"), 12, beside)
+        # The radar computer's start-up report, printed once before the first dashboard line.
+        self.assertIn("start-up report:\n" + "\n".join("  radar: " + name + " initialized" for name in (
+            "weather radar", "targeting radar", "SAR radar", "terrain-following radar", "AEWC radar",
+            "all radars")) + "\n", output)
+        self.assertEqual(1, output.count("start-up report:"))
+        self.assertLess(output.index("start-up report:"), output.index("answering"))
         self.assertIn(">> t=2 s: weather radar on", output)
         self.assertIn(">> t=3 s: terrain-following radar on", output)
         self.assertIn("25/25 answering", output)

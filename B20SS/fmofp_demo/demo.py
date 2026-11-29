@@ -659,6 +659,26 @@ def banner(args, terminals, events, log_dir, paths):
     print()
 
 
+def startup_report(programs):
+    """Every non-empty line the C++ partitions have logged so far, in PARTITIONS order, indented two spaces.
+
+    The partitions run with --quiet, so what they print is what they print regardless: the radar computer's
+    start-up report (which radars start-up brought online). [] when there is nothing."""
+    paths = {name: path for name, _, _, path in programs.children}
+    lines = []
+    for name, _ in PARTITIONS:
+        path = paths.get(name)
+        if path is None:
+            continue
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                text = f.read()
+        except OSError:
+            continue
+        lines += ["  " + line.rstrip() for line in text.splitlines() if line.strip()]
+    return lines
+
+
 def run(monitor, bc, programs, terminals, events):
     """The dashboard loop until the controller exits (a timed run) or a core program dies. Returns the exit code."""
     dash = Dashboard(terminals)
@@ -666,6 +686,7 @@ def run(monitor, bc, programs, terminals, events):
     next_line = start + 1.0
     fired = set()
     closed = set()
+    reported = False
     while True:
         record = monitor.read(0.02)
         now = time.monotonic()
@@ -676,6 +697,12 @@ def run(monitor, bc, programs, terminals, events):
                 fired.add(index)
                 print(f"  >> t={event.seconds:.0f} s: {event.what}")
         if now >= next_line:
+            if not reported:
+                reported = True
+                report = startup_report(programs)
+                if report:
+                    print("start-up report:")
+                    print("\n".join(report))
             print(dash.line(now - start, now), flush=True)
             next_line += 1.0
         if bc.poll() is not None:

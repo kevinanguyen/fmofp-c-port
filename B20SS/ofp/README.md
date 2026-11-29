@@ -161,7 +161,17 @@ command ten times a second; a `RDR_SAR_MODE_CMD` (RT 9, SA 3) for NORMAL and
 STRIPMAP at a resolution starts the synthetic aperture radar picturing the
 strip 2 km to the right of the track from the plant's ground scene, an image
 every 3 s (`RDR_SAR_IMAGE`), once the FMS flight data broadcast has given it a
-position. The engine computer needs no command: the FMS
+position.
+
+At start-up the radar computer prints a start-up report, with or without `--quiet`, before it
+serves the bus: one line `radar: <name> initialized` for each radar start-up brought online (the
+weather, targeting, SAR, terrain-following and AEWC radars, in that order) and `radar: all radars
+initialized` when all five are; `py -m fmofp_demo` shows it once, under `start-up report:`, before
+its first dashboard line. A radar the report leaves out is initialised but not stepped: it stays
+INITIALIZING until its first mode command (or the mission phase's allocation) gives it a state, and
+from then on it is stepped every frame like the others.
+
+The engine computer needs no command: the FMS
 thrust lever (50 % until an `FMS_CONTROL_CMD` moves it) reaches it as
 `ENG_FMS_CONTROL`, it commands the plant's engines (`ENG_THRUST_CMD`, relayed
 as `PLANT_THRUST_CMD`), their measurements come back as `ENG_ENGINE_IN`, and
