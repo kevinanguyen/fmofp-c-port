@@ -198,7 +198,11 @@ person may continue it in their next session; when it is green it is rebased ont
   `-007` and `intern-canonical`, the Python-era training tickets; a `git bundle` of them is on Kevin's machine
   only (`.claude/archive/sstr-python-era/`, outside the repository). Wherever this file still says those branches
   are on the fork, or that item 1 of the punch list waits on Kevin, this line is the newer one. **Next, Kevin's
-  own work**: new SSTRs written against the C++, graded 1, 2, 3 and 5 story points (perhaps one of 10).
+  own work**: new SSTRs written against the C++, graded 1, 2, 3 and 5 story points (perhaps one of 10). **His
+  ground rules for them are section 8's entry of 2026-11-29 ("the SSTR ground rules")**: read it before touching
+  an SSTR. Each SSTR's bug and its proposed solution go on branches of this fork (Kevin: the fork being public is
+  no concern). Subagents: section 4.9 (Opus 5.5 only, a four-part brief). Awaiting Kevin: his word on the agent's
+  proposed rubric per point value and branch layout (section 7), then his 20 descriptions.
 - **Open work / claims**: none; no `wip/` branch. **CI**: `linux-asan` was red on its Build step from unit 37
   (`2fbc4b0`) to unit 38 (`314431a`), every other job green; repaired 2026-11-23 (section 7). **Waiting on the humans, outside the
   meter**: (1) the ticket format: `ofp/docs/TICKETS.md` is still marked DRAFT, with five questions for Alee and
@@ -865,6 +869,20 @@ step that was skipped.
   `Stop-Process -Id`); `wmic` is gone (`Get-CimInstance Win32_Process`).
 - Scratch files, probes and patch scripts go in the session scratchpad, never in the
   repository.
+
+### 4.9 Subagents (Kevin, 2026-11-29)
+
+- Work on this project is built out with subagents, and every subagent runs on **Opus 5.5**: pass
+  `model: "opus"` on every Agent call. **Never Fable for a subagent**, which also rules out the `fork` agent
+  type (a fork always runs on the session's own model).
+- Before launching a subagent, its brief states four things:
+  - **Goal**: what to do and what finished looks like.
+  - **Scope**: the relevant files or sources, and what it may change.
+  - **Context**: what we already know and what has been tried.
+  - **Return**: a short result with the evidence and the checks performed.
+- A subagent's report is a claim, not proof: check its result (the diff, the test output) before recording it
+  here or telling a human it is done. A subagent follows sections 0.5 and 4.8 like any session and does not
+  commit or push unless its brief says so.
 
 ---
 
@@ -3026,6 +3044,33 @@ done before this file existed are condensed from the private session notes.
 - *Files*: this file.
 - *Tests and numbers*: `verify.sh icd` OK (documents only). Meter unchanged, 37.5 / 37.5 = 100 %.
 
+### 2026-11-29 - the SSTR ground rules and the subagent rule recorded; a rubric proposed - by Kevin's agent
+- *What*: Kevin set the rules for the new SSTRs (section 8) and for subagents (section 4.9: Opus 5.5 only, a
+  four-part brief). No code changed and no SSTR exists yet. Kevin has 20 descriptions of his own and asked first
+  for what each point value should mean.
+- *Proposed to Kevin, none of it decided until he answers*: (1) a scoring sheet of five dials, each 1 to 5: how
+  far one must go in the running program to see the bug; how far the cause is from where the symptom points; how
+  wrong the code looks once one is looking at it; how much must be changed and in how many files; what
+  knowledge it takes. The total gives the point value and the rank that numbers the SSTRs; the time estimate is a
+  cross-check, not a dial. (2) Per point value: 1 a one-line fix that looks wrong on sight, seen at start-up; 2 a
+  few lines in one file, wrong beside its neighbours; 3 own logic in one file, code that looks right (number
+  types, state, bits), the debugger needed; 5 a function rewritten over two or three files, cause in another
+  subsystem; 10 new code designed over three or more files, at most one such ticket. (3) Branches:
+  `sstr/baseline` (a frozen clean copy), `sstr/NNN/bug` (the baseline with that one bug), `sstr/NNN/fix` (the
+  same with the reference fix and the write-up), `sstr/interns` (the baseline with every bug, one squashed
+  commit); working names until all exist, numbers by rank at the end. (4) Independence held by rule and by
+  test: the program builds and flies with every bug in; no two bugs share a readout, a function or a chain of
+  values; one build with all bugs and one per single fix, each symptom checked.
+- *What the port raises that the Python program did not*: the 355 gtests and 388 Python tests name a planted bug
+  the moment they are run (proposed: the intern branch leaves out the tests a bug fails, the fix branch brings
+  them back as its proof); the frozen Python is a line-for-line reference for ported logic (proposed: leave it,
+  count it in the score); the windows are Python and the fixes are to be C++, so each of Kevin's descriptions,
+  written for the old program, keeps its symptom and gets a C++ cause, its wording changed where a menu moved
+  (the radar modes are chosen in the radar window now, not the MFD); the quirks kept from the Python on purpose
+  (ICD README section 2) must not be mistaken for SSTRs.
+- *Files*: this file.
+- *Tests and numbers*: `verify.sh icd` OK (documents only). Meter unchanged, 37.5 / 37.5 = 100 %.
+
 ---
 
 ## 8. Decisions (append-only: date, who, what, why)
@@ -3257,3 +3302,22 @@ done before this file existed are condensed from the private session notes.
   report, a system design and an implementation report, and the agent's part is the fault and its fix. Decided by
   his agent while doing it, and told to Kevin: a bundle of the deleted branches is kept on his machine, outside
   the repository.
+- 2026-11-29, Kevin (the SSTR ground rules, before any ticket is written): his agent is the owner and long-term
+  maintainer of this codebase and its design is primarily the agent's. Subagents: section 4.9. The fork being
+  public is no concern for the SSTRs: each SSTR gets its own branches on the fork, holding the planted bug and
+  the proposed solution (this replaces "instructor answers stay off the fork" wherever this file says it). The
+  rules: (1) every SSTR is independent and self-contained: none can need another fixed first, and the intern
+  codebase, the port with every bug in it, must let an intern reproduce any SSTR from a first start (the
+  Python-era demo bug that froze the MFD's radar menu blocked every other pair: never again); a clash between
+  two is told to Kevin and may be settled by joining them into one ticket of more points. (2) "Reproducing the
+  bug" means running the program and clicking or typing until one sees the described behaviour oneself. (3) A
+  bug and its fix must be easy to compare with git, the layout to be agreed. (4) Within one point value the
+  kinds of bug vary: the same kind twice, three times at the very most. (5) A ticket reaches the intern as
+  Kevin's description and two screenshots, expected and actual, which Kevin supplies; he has 20 descriptions to
+  start. (6) SSTR-001 upward is ordered by difficulty as objectively as can be, so a number is given by rank,
+  not by the order of writing. (7) The agent assigns each description its story points (1, 2, 3, 5, perhaps one
+  10) from: the difficulty; how deep in the running program the bug is reached; how many files the fix touches
+  (one for 1 and 2 points, most likely one for 3, several only for 5 and 10) as distinct from how many files
+  one must read to find it; the fundamentals of programming and of C++ it tests (1 and most 2 pointers solvable
+  by pattern recognition); how much must be written, from uncommenting a line to writing a file; and the time
+  it takes, which sums the others up. Interns are CS, CE, EE and other STEM graduates.
