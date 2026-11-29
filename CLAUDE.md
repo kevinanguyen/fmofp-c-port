@@ -210,10 +210,11 @@ person may continue it in their next session; when it is green it is rebased ont
   `sstr/LEDGER.md` (read it before proposing or building any SSTR) and `sstr/<name>/README.md`** with the
   screenshots; the code is on `sstr/<name>/bug` and `sstr/<name>/fix`. **Kevin's standing rule (section 8):
   nothing of an SSTR is pushed until he has been told the bug, its file and its solution and has seen the
-  expected and actual pictures.** If `git log origin/port/cpp..port/cpp` shows commits and
-  `git ls-remote --heads origin "sstr/*"` shows no `sstr/radar-init` branches, that review is still open: the
-  local `port/cpp`, `sstr/radar-init/bug` and `sstr/radar-init/fix` on Kevin's machine wait for his word, and
-  must not be pushed, reset or rebased by a session that has not had it.
+  expected and actual pictures.** `radar-init` had that review and was pushed on 2026-11-29 (Kevin: "very well
+  done! go ahead and push"). For a later SSTR: unpushed commits on Kevin's local `port/cpp` and local
+  `sstr/<name>/` branches that `git ls-remote --heads origin "sstr/*"` does not show mean its review is still
+  open; a session that has not had Kevin's word must not push, reset or rebase them. Next: Kevin's second
+  description.
 - **For the day the SSTRs move to the interns' Bitbucket repository** (Kevin, 2026-11-29; nothing to do before
   then, and none of it applies to this GitHub fork, where bugs, fixes and tests all stay in the open): (1) the
   tests give the answers away: a planted bug makes a named gtest or Python test fail, so what the interns get
@@ -3208,6 +3209,19 @@ done before this file existed are condensed from the private session notes.
   (`test_demo`, both of `test_radar_startup`, `test_radar_e2e`, `test_tfr_e2e`, `test_targeting_e2e`); ctest 2/2.
   Meter unchanged, 37.5 / 37.5 = 100 %.
 
+### 2026-11-29 - radar-init reviewed by Kevin and pushed - by Kevin's agent
+- *What*: Kevin was told the bug, its file and its solution and shown the two pictures, and approved ("very
+  well done! go ahead and push the changes"). Pushed: `port/cpp` (the start-up report `cd811d0`, the ledger and
+  write-up `54706f2`, this entry), `sstr/radar-init/bug` (`c6c0011`) and `sstr/radar-init/fix` (`f389e92`). The
+  helper branch `sstr/prep/radar-startup` (the same commit as `cd811d0`) deleted locally, never pushed. `main`
+  was not moved (it is where it was brought on the morning of 2026-11-29).
+- *CI*: the workflow runs on `port/**` and `main`, so the push of `port/cpp` starts a run (the first with the
+  start-up report: its lint and `linux-asan` jobs are the checks this machine could not make); the `sstr/*`
+  branches start none. To be recorded.
+- *Files*: this file.
+- *Tests and numbers*: `verify.sh icd` OK for this entry; the code's gate is the entry above. Meter unchanged,
+  37.5 / 37.5 = 100 %.
+
 ---
 
 ## 8. Decisions (append-only: date, who, what, why)
@@ -3484,3 +3498,5 @@ done before this file existed are condensed from the private session notes.
   `port/cpp` (the ledger, a write-up and the pictures per SSTR), the code on `sstr/<name>/bug` and
   `sstr/<name>/fix` under a working name; numbers, a frozen `sstr/baseline` and `sstr/interns` come when all
   the tickets exist. Pictures of terminal output are images of the captured text, and say so.
+- 2026-11-29, Kevin ("veyr veyr very well done! go ahead and push the changes"): `radar-init` is accepted as
+  built, the waiting radars and the start-up report included, and is pushed.

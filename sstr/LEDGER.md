@@ -57,13 +57,13 @@ be checked against the lag noted above.
 
 ### radar-init: "No Initialization of Radar Systems"
 
-- **Status**: built locally 2026-11-29, awaiting Kevin's review before any push. Details: `radar-init/README.md`.
+- **Status**: built, reviewed by Kevin and pushed 2026-11-29. Details: `radar-init/README.md`.
 - **Points**: 1. Reach 1, trail 1, disguise 2, fix 1, knowledge 1 = 6.
 - **Kind**: some of several repeated lines missing (four of five).
 - **Where**: `B20SS/ofp/partitions/radar/src/main.cpp`, `start_radars()`. One file, four lines.
 - **Seen**: in the terminal the moment the program starts (`py -m fmofp_demo`): the start-up report.
 - **Prep in the clean code**: the start-up report itself, and a radar the list leaves out waiting for its
-  first command (commit `cd811d0`, local until Kevin agrees).
+  first command (commit `cd811d0` on `port/cpp`).
 - **Tests the bug fails** (to leave out of the interns' copy): `test_demo` (DemoRunTest), `test_radar_startup`
   (both tests), `test_radar_e2e`, `test_tfr_e2e`, `test_targeting_e2e`. ctest: none.
 - **Branches**: `sstr/radar-init/bug` `c6c0011`, `sstr/radar-init/fix` `f389e92`.
