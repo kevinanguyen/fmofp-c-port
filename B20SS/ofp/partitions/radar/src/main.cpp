@@ -86,6 +86,10 @@ void bring_online(const char* name, bool& online) {
 // The start-up report is printed with or without --quiet: the launcher shows it.
 void start_radars() {
     bring_online("weather radar", g_online.weather);
+    bring_online("targeting radar", g_online.targeting);
+    bring_online("SAR radar", g_online.sar);
+    bring_online("terrain-following radar", g_online.tfr);
+    bring_online("AEWC radar", g_online.aewc);
     if (g_online.weather && g_online.tfr && g_online.targeting && g_online.aewc && g_online.sar) {
         std::printf("radar: all radars initialized\n");
     }
