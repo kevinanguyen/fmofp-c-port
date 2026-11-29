@@ -190,6 +190,15 @@ person may continue it in their next session; when it is green it is rebased ont
 - **Upstream**: merged through `4c25f52` (2026-11-02), and **the line is cut since unit 29**: later
   `TubAleeLo/fmofp` commits touch files this branch deleted or cut, so they are no longer merged (section 4.4).
   Port baseline for the ported logic stays `0ab9236` (Alee's freeze, 2026-10-10).
+- **Branches on the fork since 2026-11-29** (Kevin, sections 7 and 8): `port/cpp` (the working branch, as before),
+  `main` (the default branch: fast-forwarded to `port/cpp` that day, it had been the Python of 2026-09-29; it does
+  not follow by itself, so whoever wants it current pushes `port/cpp` onto it again, fast-forward only) and
+  `port/flight-sim` (Dclothier's, the third contributor: a flight simulator view for the interns; created
+  2026-11-18 at `c55ff8c`, nothing of its own yet; not ours to touch). **Deleted that day**: `bug/SSTR-001` to
+  `-007` and `intern-canonical`, the Python-era training tickets; a `git bundle` of them is on Kevin's machine
+  only (`.claude/archive/sstr-python-era/`, outside the repository). Wherever this file still says those branches
+  are on the fork, or that item 1 of the punch list waits on Kevin, this line is the newer one. **Next, Kevin's
+  own work**: new SSTRs written against the C++, graded 1, 2, 3 and 5 story points (perhaps one of 10).
 - **Open work / claims**: none; no `wip/` branch. **CI**: `linux-asan` was red on its Build step from unit 37
   (`2fbc4b0`) to unit 38 (`314431a`), every other job green; repaired 2026-11-23 (section 7). **Waiting on the humans, outside the
   meter**: (1) the ticket format: `ofp/docs/TICKETS.md` is still marked DRAFT, with five questions for Alee and
@@ -2993,6 +3002,30 @@ done before this file existed are condensed from the private session notes.
   `test_engine_e2e` (a 58 ms frame), both green when run alone with `test_mission_briefing` (14 OK). Meter
   unchanged, 37.5 / 37.5 = 100 %.
 
+### 2026-11-29 - the fork's branches cleaned up; main brought to port/cpp - by Kevin's agent
+- *What*: Kevin asked for the fork to be tidied before he returns to writing SSTRs (training tickets), now against
+  the C++. Section 0.1 first: tree clean, the pull brought Alee's seventeen commits (`b40b240` to `0a37c7c`: units 31
+  to 38, the punch list, the sanitizer repair), section 1 and the entries since 2026-11-18 read, upstream/main
+  unchanged, no `wip/` branch, no pull request. No code changed.
+- *Checked before anything was deleted*: `main` was `0db2621` (the Python of 2026-09-29), an ancestor of `port/cpp`
+  with nothing of its own (0 commits ahead, 134 behind), so bringing it up is a fast-forward, not a merge.
+  `port/flight-sim` is `c55ff8c`, an ancestor of `port/cpp` too (17 behind, nothing of its own), created 2026-11-18
+  by GitHub user `Dclothier` (the repository's event list): the third contributor's branch, left alone; the punch
+  list of 2026-11-21 had called it stale and proposed deleting it, which Kevin did not ask for. Each of the eight
+  old branches had 4 to 6 commits found nowhere else, and the local copies equalled the fork's.
+- *Done*: a `git bundle` of the eight branches and the old `main`
+  (`.claude/archive/sstr-python-era/python-era-branches-2026-11-29.bundle` on Kevin's machine, 113 MB, verified
+  complete; that folder is excluded from git and also holds the Python-era authoring instructions and similarity
+  ledger); then `bug/SSTR-001` to `-007` and `intern-canonical` deleted on the fork and locally; then `main`
+  fast-forwarded to this commit and pushed. To bring one back: `git fetch <bundle> bug/SSTR-003:bug/SSTR-003`.
+- *Warnings*: GitHub keeps a deleted branch's commits reachable by their full hash for some time; the
+  "INSTRUCTOR-ONLY" commits are no longer listed anywhere but are not yet erased. `main` is the default branch, so
+  a new clone now gets the C++ port; CI runs on `main` as well as `port/**`. `main` does not follow `port/cpp` by
+  itself (section 1). Issues are still off on the fork.
+- *CI*: `0a37c7c` run 45241373770 green (the three before it red on `linux-asan` alone, as Alee recorded).
+- *Files*: this file.
+- *Tests and numbers*: `verify.sh icd` OK (documents only). Meter unchanged, 37.5 / 37.5 = 100 %.
+
 ---
 
 ## 8. Decisions (append-only: date, who, what, why)
@@ -3213,3 +3246,14 @@ done before this file existed are condensed from the private session notes.
   radars follow the mission phase through a mapping the agent defines onto upstream's three configurations, and the
   objectives, rules of engagement and intelligence are stored by the mission computer from a new MSN_BRIEF_CMD and
   counted in MSN_STATUS. Both are new behaviour, recorded in the ICD README section 2. ICD v1.29.
+- 2026-11-29, Kevin: the Python-era training tickets are gone from the fork: `bug/SSTR-001` to `-007` and
+  `intern-canonical` are deleted ("these branches were sstr implementations using the legacy python codebase; we
+  will need to start over"), which also settles the instructor-branch item put to him on 2026-11-17. `main` is
+  brought to `port/cpp` (the C++ port is the intern program from here on). `port/flight-sim` is left alone: it is
+  the third contributor's (a flight simulator view for the interns), separate from the port and from Alee's
+  feature work. Kevin's own work is now new SSTRs against the C++: each a discrepancy between what a part of the
+  program should do and what it does, graded 1, 2, 3 or 5 story points, perhaps one of 10 if it is truly hard,
+  testing C++ and the fundamentals a computer science or engineering degree gives; the intern writes an analysis
+  report, a system design and an implementation report, and the agent's part is the fault and its fix. Decided by
+  his agent while doing it, and told to Kevin: a bundle of the deleted branches is kept on his machine, outside
+  the repository.
