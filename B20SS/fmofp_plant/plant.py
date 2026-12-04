@@ -52,7 +52,7 @@ import sys
 from fmofp_bus.block import BlockPublisher
 from fmofp_bus.icd.blocks import PlantGround, PlantSensorScan, PlantTerrain, PlantTraffic
 from fmofp_bus.icd.enums import GearPosition, Ssm
-from fmofp_bus.icd.messages import (PlantAirframe, PlantCabin, PlantElectrical, PlantEsm, PlantFcsSurfaces,
+from fmofp_bus.icd.messages import (PlantAirframe, PlantCabin, PlantElectrical, PlantEsm, PlantFcsSurfaces, PlantRates,
                                     PlantGenCmd, PlantGps,
                                     PlantHydraulics, PlantInjectContact, PlantInjectWeather, PlantRf, PlantSensors,
                                     PlantThrustCmd, PlantWeather)
@@ -357,6 +357,26 @@ class PlantModel:
         s.flaps = self.value("flaps")
         return s
 
+    def rates(self):
+        """PLANT_RATES (v1.30): the body rates and sideslip of the flight model that has them; the walk has none."""
+        r = PlantRates()
+        for ssm in ("roll_rate_ssm", "pitch_rate_ssm", "yaw_rate_ssm", "sideslip_ssm"):
+            setattr(r, ssm, Ssm.NO_COMPUTED_DATA)
+        if self.jsbsim is not None:
+            p, q, yaw, beta = self.jsbsim.rates()
+            values = {"roll_rate": p, "pitch_rate": q, "yaw_rate": yaw, "sideslip": beta}
+        elif self.dynamics is not None:
+            # unit 36's model: its rates, the heading's rate including the turn; its sideslip is no measurement
+            values = {"roll_rate": self.dynamics.roll_rate, "pitch_rate": self.dynamics.pitch_rate,
+                      "yaw_rate": self.dynamics.yaw_rate + self.dynamics.turn_rate}
+        else:
+            return r
+        for name, value in values.items():
+            limit = 90.0 if name == "sideslip" else 300.0
+            setattr(r, name, max(-limit, min(limit, value)))
+            setattr(r, f"{name}_ssm", Ssm.NORMAL)
+        return r
+
     def terrain_message(self):
         """PLANT_TERRAIN for the current position and heading: the profile the radar's antenna would measure."""
         self.terrain_seq = (self.terrain_seq + 1) % 256
@@ -560,6 +580,7 @@ class PlantTerminal:
 
     def publish(self):
         self._load(self.model.sensors())
+        self._load(self.model.rates())
 
     def publish_gps(self):
         self._load(self.model.gps_message())

@@ -28,13 +28,15 @@ the others' work, merge `port/cpp` into this branch (never the other way until D
 | Unit | What | Weight | Status |
 |---|---|---|---|
 | FS1 | JSBSim flight model in the plant behind `--fdm jsbsim`, airborne over Tinker, nav checked there | 1.5 | DONE 2026-12-03 (nav measured, its fix is FS6) |
-| FS2 | Fly-by-wire control laws in the C++ FCS (pitch-rate / roll-rate command, protections) | 1.5 | open |
+| FS2a | The fly-by-wire's plumbing: rate gyros (PLANT_RATES), the pilot station (RT 29), the FCS's laws SURFACE / DIRECT / NORMAL, the surfaces at 50 Hz (ICD v1.30) | 1 | DONE 2026-12-03 |
+| FS2b | Fly-by-wire control laws in the C++ FCS (NORMAL: rate command, attitude hold, protections, yaw damper and turn coordination; gains tuned against JSBSim with an `fmofp_fcs_tool`) | 1 | open |
 | FS3 | The out-the-window view (CesiumJS, Photorealistic 3D Tiles) and pilot input over the bus | 2 | open |
 | FS4 | The B20SS flying-wing model for JSBSim (four engines, split rudders, elevons) | 1.5 | open |
 | FS5 | Real terrain around Tinker for terrain-following and the ground collision warning | 1 | open |
 | FS6 | GPS that works at Tinker: a constellation the frozen 12 cannot give (plant and C++ nav, an ICD change), and the mission's waypoints near Tinker | 1 | open |
 
-**Done: 1.5 / 8.5 = 17.6 %.** Next: FS2 (the aircraft needs its fly-by-wire before a pilot can fly it), then FS6. The weights are the agent's estimates, on `CLAUDE.md` section 2's scale.
+**Done: 2.5 / 9 = 27.8 %.** Next: FS2b (the laws), then FS6. FS2 became FS2a and FS2b on 2026-12-03 (1 each: the
+plumbing found larger than the 1.5 first estimated). The weights are the agent's estimates, on `CLAUDE.md` section 2's scale.
 
 ## Known going in
 
@@ -51,6 +53,16 @@ the others' work, merge `port/cpp` into this branch (never the other way until D
   72 s. That is the B747 without fly-by-wire, not a fault: FS2's laws are what hold it.
 - **Python and the user site**: `py -I` hides the user site-packages, where this machine's numpy lives, and
   jsbsim imports numpy: run with `py -P` (keeps the current folder off the path) and `PYTHONPATH=.` when needed.
+- **ICD numbers on this branch.** v1.30 is taken here (FS2a, 2026-12-03); `port/cpp` may take v1.30 meanwhile
+  (Kevin's SSTR proposal named it). At the final merge, renumber this branch's versions after `port/cpp`'s, and
+  re-measure the bus load with both sets of messages.
+- **The bus is at 92 %.** With the pilot station, the rates and the surfaces at 50 Hz the worst minor frame is 9216 us
+  of 10000 (8784 before FS2a). The ICD README's backlog (section 12) names the biggest saving if more is needed:
+  `PLANT_SENSORS` as one broadcast instead of five 50 Hz relays (about 0.9 ms of every frame).
+- **cppcheck 2.22's shadowFunction**: a parameter or local named like an accessor (`rates`, `law`) fails the gate;
+  name them otherwise (`gyros`, `flown`).
+- **A test window for a status of N Hz must be at least 50/N frames long**, or a change of the schedule's phases
+  (any message added at a rate that fills frames) makes it catch nothing. FS2a found three that were not.
 - **The plant's engines are two** (`fmofp_plant/engine.py`, `ENGINES = 2`); a B-2 has four.
 - **ICD v1.30 may already be Kevin's** (the SSTR compass rose proposal, `CLAUDE.md` section 7, 2026-11-29). Check
   the XML's version just before any ICD change and take the next free number.
@@ -80,3 +92,33 @@ the others' work, merge `port/cpp` into this branch (never the other way until D
   jsbsim), `requirements-flightsim.txt`, the user manual's chapters 10 and 12, `ofp/README.md`, this file.
 - *Tests and numbers*: `verify.sh` OK (icd cpp py load) with jsbsim installed: Python 406 OK in 103 s (was 390; the
   16 new ones), ctest 2/2, cppcheck clean, load 111 messages for 25 terminals, 8784 us. No C++ or ICD changed.
+
+### 2026-12-03 - FS2a done: the fly-by-wire's plumbing (ICD v1.30) - by Derek's agent
+- *Split*: FS2 became FS2a (this) and FS2b (the laws), Derek's choice on the agent's recommendation.
+- *ICD v1.30*: the pilot station (RT 29) and `PILOT_INPUT` → `FCS_PILOT_INPUT` (5/19; 5/18 is the engine status
+  broadcast the FCS hears); `PLANT_RATES` → `FCS_RATES` (27/24 → 5/17); enum `fcs_law`; `FCS_SURFACE_STATUS.law`;
+  the surfaces and their relay to the plant at 50 Hz (were 10). Load measured before choosing 50 Hz: 9044 us without
+  the pilot station, 9216 us with it, of 10000; the 25 Hz fallback was not needed.
+- *The FCS (C++)*: `FlightControl::fly()` after `step()` each frame: the law the pilot asks for while its input is
+  fresh (3 frames) and vouched for and the computer flies (NORMAL or DEGRADED), SURFACE otherwise; NORMAL flown as
+  DIRECT until FS2b; DIRECT puts the stick and pedals on the ailerons, elevator and rudder; leaving it puts those to
+  neutral; under the stick an `FCS_SURFACE_CMD` for them is `REJECTED_STATE`. The rates are held, with their
+  freshness, for FS2b. 8 gtests (`FlightControlLaw`).
+- *The plant*: `PLANT_RATES` every frame from JSBSim (p, q, r, beta), unit 36's dynamics (its rates, the yaw rate
+  with its turn rate: `FlightDynamics.turn_rate` added) or none from the walk.
+- *The pilot station* (`fmofp_pilot`): `Controls` (what FS3 will set from the browser and the joystick), a script
+  (`SECONDS LAW PITCH ROLL PEDALS`, `SECONDS release`), `py -m fmofp_pilot`. Not in the demo yet (FS2b, with the
+  laws: a stick to fly with is the demo's then).
+- *Tests*: `test_pilot_station.py`, 8 (the controls, the script, each model's rates, and over the bus the station
+  asking the real FCS for DIRECT, the stick on the plant's surfaces at 50 Hz, SURFACE and neutral after the stick is
+  let go). The counts the ICD moved: `icd_messages_test` (v1.30, 172 messages, 60 relays), `bus_controller_test`
+  (three 50 Hz relays a frame between the plant and the FCS), `test_messages`. `verify.sh`'s load step adds RT 29.
+- *Files*: `icd/fmofp_icd.xml`, `icd/README.md`, the generated `fmofp_bus/icd/` and `icd/ICD_TABLES.md`,
+  `ofp/partitions/fcs/` (header, logic, main), `ofp/tests/` (three), `fmofp_plant/plant.py`, `jsbsim_fdm.py`,
+  `dynamics.py`, `fmofp_pilot/` (new), `fmofp_bus/tests/test_pilot_station.py` (new), `test_messages.py`,
+  `verify.sh`, `ofp/README.md`, `test_engine_e2e.py` and `test_utilities_e2e.py` (below), this file.
+- *Two older tests leaned on the schedule's phases*: the new 50 Hz messages moved where the controller places the
+  slower ones, and three 1 Hz windows shorter than a second in `test_utilities_e2e` (AFR_STATUS 110-150, FDM_STATUS
+  110-150 and 405-450) caught none; each is now a full second (its run 460 frames, was 450). `test_engine_e2e`
+  wanted Main Left at exactly 10000 kg in the status after its top-up; it now allows the 5 kg it burns before the
+  1 Hz sample. Nothing they test changed. (When this branch merges, Alee's and Kevin's tests get these edits too.)

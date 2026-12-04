@@ -8,7 +8,7 @@
   bits="11-8" means (word >> 8) & 0xF. A field may span two consecutive words
   (word="3-4" bits="31-0", most significant word first) for one 32-bit value.
 -->
-<icd name="FMOFP MIL-STD-1553B Bus ICD" version_major="1" version_minor="29" status="DRAFT" date="2026-11-21">
+<icd name="FMOFP MIL-STD-1553B Bus ICD" version_major="1" version_minor="30" status="DRAFT" date="2026-12-03">
   <revision version="1.0-draft" date="2026-10-04" owner="Alee (TubAleeLo)" author="Claude, for Kevin Nguyen">First draft, derived from FMOFP/rtAddressConfig.xml and FMOFP/MIL_STD_1553B/message_schemas.py.</revision>
   <revision version="1.0-draft.2" date="2026-10-10" owner="Alee (TubAleeLo)" author="Claude, for Kevin Nguyen">Alee's answers 1-3: display addresses accepted; BIT merged into avionics (RT 1), FM fitness and SW configuration folded in as well; bus controller confirmed as its own process. RT 24-26 freed.</revision>
   <revision version="1.0-draft.3" date="2026-10-10" owner="Alee (TubAleeLo)" author="Claude, for Kevin Nguyen">Alee's answers 4-10: UDP transport accepted; legacy WEATHER mode dropped as unnecessary; every TBD value defined from the code that uses it; heading and yaw are true. Command parameters nothing consumed were removed.</revision>
@@ -111,6 +111,11 @@
       <value name="RUDDER" value="3"/>
       <value name="FLAPS" value="4"/>
       <value name="SPOILERS" value="5"/>
+    </enum>
+    <enum id="fcs_law" bits="4" doc="The flight control law the flight control computer flies the surfaces by (v1.30, the flight simulator's FS2a, FLIGHT_SIM.md). SURFACE, the fail-safe zero, is the computer as it was before: FCS_SURFACE_CMD sets each surface">
+      <value name="SURFACE" value="0" doc="FCS_SURFACE_CMD sets each surface's deflection (the power-up law, and the law whenever the pilot station's input is stale or invalid)"/>
+      <value name="DIRECT" value="1" doc="The surfaces follow the pilot station's stick and pedals, percent for percent"/>
+      <value name="NORMAL" value="2" doc="Fly-by-wire: the stick commands rates and holds attitudes, with protections (FS2b; until then flown as DIRECT and reported as DIRECT)"/>
     </enum>
     <enum id="track_filter" bits="4" doc="Which tracks the targeting radar reports; classes from radar_data_fusion (HOSTILE, FRIENDLY, UNKNOWN)">
       <value name="ALL" value="0"/>
@@ -639,6 +644,7 @@
     <terminal rt="26" id="crewalerting" name="Crew alerting - the EICAS's warning, caution and advisory list" status="new" source="Interfaces/userInterface/displays/eicas.py (_compute_alerts, _poll_data's GCAS and performance rows, _compute_defensive_alerts, _compute_sensor_alerts, _compute_weather_alerts)" note="Added in v1.25 (fmofp_cas). The frozen EICAS decided its alert list in the display process; the crew alerting terminal decides it from what those rules read: the broadcasts the EICAS hears (FMS status, GCAS alerts, flight envelope, engine and fuel status, the weather scan, the fused tracks and the radar warning contacts) and its own relays of DEF_STATUS, SNS_STATUS, PWR_STATUS and HYD_STATUS. CAS_ALERTS reaches the EICAS by relay (EICAS_CAS_ALERTS), which draws it"/>
     <terminal rt="28" id="storesmanagement" name="Stores management - the weapon stations, master arm, release and jettison" status="new" source="Interfaces/userInterface/displays/sms.py (_build_default_loadout, _poll_data's master arm, _total_weight_kg, _armed_count)" note="Added in v1.26 (fmofp_sms). The frozen SMS display had no armament system behind it: its eleven stations were its own table. The stores management terminal holds that table, ports the master-arm rule (from the FMS status it hears by broadcast) and the load and armed count, and takes SMS_CMD: select a station, the release and delivery modes, arm and safe a station, release and jettison (new behaviour, README section 2). SMS_STATUS reaches the SMS display by relay (DSP_SMS_STORES)"/>
     <terminal rt="27" id="plant" name="Plant model - the simulated aircraft and world (test equipment, not aircraft software)" status="new" source="Systems/flightControlSys/flightControlComputer (the random-walk flight state), to become a Python plant process" note="Added in v1.1. Publishes what the sensors would measure (and, from v1.16, the RF environment the communications terminal measures, PLANT_RF). Each quantity moves to its real producer as that subsystem is ported (terrain clearance went to the radar in v1.4). From v1.4 it also publishes the terrain: the elevation profile ahead of the aircraft (PLANT_TERRAIN), which is what the terrain-following radar's antenna would measure. From v1.8 it also runs the two engines of engineControlUnit.py (PLANT_ENGINE), at the thrust the engine computer commands (PLANT_THRUST_CMD). From v1.10 it also flies the air traffic the targeting and AEWC radars generated (PLANT_TRAFFIC). From v1.13 it also holds the ground scene the synthetic aperture radar images (PLANT_GROUND): roads, a river, a town with its buildings, forests, a lake, and the vehicles and the ship that move. From v1.17 it also intercepts the ESM signals the passive sensor manager generated (PLANT_ESM): a set of up to five every 10 frames (every 25 until v1.18). From v1.18 it also returns the scans of the other five sensors the two sensor managers invented (PLANT_SENSOR_SCAN: the two radars, the LIDAR and the two infrared sensors, a set every 10 frames). From v1.19 it also draws the electrical readings PowerManagementSystem invented (PLANT_ELECTRICAL: the generator output, the consumption, the bus voltages, the frequency and the power factor, once a second) and holds its generator at the output the power management terminal commands (PLANT_GEN_CMD). From v1.22 it also invents the cabin environment ECSControl had no sensors for (PLANT_CABIN, twice a second), the hydraulic pressures HydraulicSystemController read as a constant (PLANT_HYDRAULICS, once a second) and the airframe sensor readings AirframeSystemManager had no source for (PLANT_AIRFRAME, once a second). From v1.23 it takes the scenario engine's injections into the world: a radar contact into its traffic (PLANT_INJECT_CONTACT) and a storm cell into its weather (PLANT_INJECT_WEATHER)"/>
+    <terminal rt="29" id="pilotstation" name="Pilot station - the stick, the rudder pedals and the flight control law selector (flight simulator input)" status="new" source="none: the flight simulator's FS2a (FLIGHT_SIM.md)" note="Added in v1.30 (fmofp_pilot, Python). What the pilot's hands and feet do: the stick's pitch and roll, the pedals and the law asked of the flight control computer, published as PILOT_INPUT at 50 Hz and relayed to the flight control computer (FCS_PILOT_INPUT). FS3 feeds it from the browser's keyboard or a joystick; the tests and the demo from a script"/>
     <terminal rt="31" id="broadcast" name="Broadcast address - every terminal that accepts a subaddress hears it" status="reserved" note="Not a terminal: MIL-STD-1553B address 31. A message or block here is the far end of a relay, stored by the terminals its listeners attribute names, each of which accepts that subaddress for broadcast (README section 8); nothing else stores it and nobody answers it. Added in v1.7"/>
   </terminals>
 
@@ -841,14 +847,15 @@
       <field name="cmd_seq" word="0" bits="7-0" type="uint"/>
       <field name="position" word="1" bits="15-0" type="sint" doc="Percent of full travel. AILERONS + = roll right, ELEVATOR + = nose up, RUDDER + = nose right; FLAPS 0-100 % = 0-30 deg; SPOILERS 0-100 % deployed (fmsControl.set_control_surfaces ranges)" lsb="1/100" units="%" min="-100" max="100"/>
     </message>
-    <message id="FCS_SURFACE_STATUS" rt="5" sa="11" dir="T" words="7" rate="10" title="Control surface positions" replaces="flight_control_systemControlInputResponse">
+    <message id="FCS_SURFACE_STATUS" rt="5" sa="11" dir="T" words="7" rate="50" title="Control surface positions" replaces="flight_control_systemControlInputResponse">
       <doc>Every surface, every cycle, instead of one reply per request.</doc>
       <field name="ailerons_ssm" word="0" bits="15-14" type="ssm" for="ailerons"/>
       <field name="elevator_ssm" word="0" bits="13-12" type="ssm" for="elevator"/>
       <field name="rudder_ssm" word="0" bits="11-10" type="ssm" for="rudder"/>
       <field name="flaps_ssm" word="0" bits="9-8" type="ssm" for="flaps"/>
       <field name="spoilers_ssm" word="0" bits="7-6" type="ssm" for="spoilers"/>
-      <field name="spare_0" word="0" bits="5-0" type="spare"/>
+      <field name="law" word="0" bits="5-2" type="enum" enum="fcs_law" doc="The law the surfaces are flown by (v1.30)"/>
+      <field name="spare_0" word="0" bits="1-0" type="spare"/>
       <field name="last_cmd_status" word="1" bits="15-12" type="enum" enum="cmd_status" doc="Outcome of the last FCS_SURFACE_CMD"/>
       <field name="spare_1" word="1" bits="11-8" type="spare"/>
       <field name="last_cmd_seq" word="1" bits="7-0" type="uint"/>
@@ -1383,7 +1390,7 @@
       <field name="vibration_2" word="17" bits="15-0" type="uint" lsb="1/1000" units="EU" min="0" max="10" doc="Engine units, as the ECU reports them"/>
       <field name="compressor_efficiency_2" word="18" bits="15-0" type="uint" lsb="1/100" units="%" min="0" max="100"/>
     </message>
-    <message id="PLANT_FCS_SURFACES" rt="27" sa="23" dir="R" rate="10" title="Commanded control surfaces as received by the plant" layout_of="FCS_SURFACE_STATUS">
+    <message id="PLANT_FCS_SURFACES" rt="27" sa="23" dir="R" rate="50" title="Commanded control surfaces as received by the plant" layout_of="FCS_SURFACE_STATUS">
       <doc>FCS_SURFACE_STATUS relayed to the plant (v1.28): the deflections the flight control computer commands, percent of travel, which the plant's flight dynamics model flies (fmofp_plant.dynamics, with --dynamics; README section 2). Ailerons + roll right, elevator + nose up, rudder + nose right; a surface whose SSM is not NORMAL counts as neutral.</doc>
     </message>
     <message id="PLANT_THRUST_CMD" rt="27" sa="7" dir="R" words="3" rate="10" title="Thrust command as received by the plant" layout_of="ENG_THRUST_CMD">
@@ -2424,6 +2431,33 @@
     <message id="MFD_SMS_STORES" rt="13" sa="16" dir="R" layout_of="SMS_STATUS" rate="5" title="Stores management status, for the MFD">
       <doc>SMS_STATUS's second relay (v1.27): the holographic MFD's weapons panels (the inventory, the master arm, the selected station). A second relay rather than a broadcast: the one broadcast subaddress free for both displays is 30, the wraparound subaddress (README section 2).</doc>
     </message>
+    <message id="PLANT_RATES" rt="27" sa="24" dir="T" words="5" rate="50" title="Body rates and sideslip from the plant">
+      <doc>What the aircraft's rate gyros and sideslip vane would measure (v1.30, the flight simulator's FS2a): the body rates the fly-by-wire laws feed back. The JSBSim aircraft (--fdm jsbsim) and unit 36's dynamics (--dynamics, no sideslip) measure them; the random walk has none and sends NO_COMPUTED_DATA.</doc>
+      <field name="roll_rate_ssm" word="0" bits="15-14" type="ssm" for="roll_rate"/>
+      <field name="pitch_rate_ssm" word="0" bits="13-12" type="ssm" for="pitch_rate"/>
+      <field name="yaw_rate_ssm" word="0" bits="11-10" type="ssm" for="yaw_rate"/>
+      <field name="sideslip_ssm" word="0" bits="9-8" type="ssm" for="sideslip"/>
+      <field name="spare_0" word="0" bits="7-0" type="spare"/>
+      <field name="roll_rate" word="1" bits="15-0" type="sint" lsb="1/100" units="deg/s" min="-300" max="300" doc="p, right wing down positive"/>
+      <field name="pitch_rate" word="2" bits="15-0" type="sint" lsb="1/100" units="deg/s" min="-300" max="300" doc="q, nose up positive"/>
+      <field name="yaw_rate" word="3" bits="15-0" type="sint" lsb="1/100" units="deg/s" min="-300" max="300" doc="r, nose right positive"/>
+      <field name="sideslip" word="4" bits="15-0" type="sint" lsb="180/32768" units="deg" min="-90" max="90" doc="beta, the wind from the right positive (the nose left of the flight path)"/>
+    </message>
+    <message id="FCS_RATES" rt="5" sa="17" dir="R" rate="50" title="Body rates and sideslip as received by the flight control computer" layout_of="PLANT_RATES">
+      <doc>PLANT_RATES relayed to the flight control computer (v1.30): the rates its fly-by-wire laws feed back.</doc>
+    </message>
+    <message id="PILOT_INPUT" rt="29" sa="1" dir="T" words="4" rate="50" title="The pilot's stick, pedals and law selector">
+      <doc>What the pilot's hands and feet do (v1.30, the flight simulator's FS2a), every frame. The stick and pedals are percent of travel; inputs_ssm vouches for all three (NO_COMPUTED_DATA while nothing feeds the station).</doc>
+      <field name="inputs_ssm" word="0" bits="15-14" type="ssm" for="stick_pitch"/>
+      <field name="law_request" word="0" bits="13-10" type="enum" enum="fcs_law" doc="The law the pilot asks of the flight control computer"/>
+      <field name="spare_0" word="0" bits="9-0" type="spare"/>
+      <field name="stick_pitch" word="1" bits="15-0" type="sint" lsb="1/100" units="%" min="-100" max="100" doc="Aft (nose up) positive"/>
+      <field name="stick_roll" word="2" bits="15-0" type="sint" lsb="1/100" units="%" min="-100" max="100" doc="Right positive"/>
+      <field name="pedals" word="3" bits="15-0" type="sint" lsb="1/100" units="%" min="-100" max="100" doc="Right pedal forward (nose right) positive"/>
+    </message>
+    <message id="FCS_PILOT_INPUT" rt="5" sa="19" dir="R" rate="50" title="The pilot's inputs as received by the flight control computer" layout_of="PILOT_INPUT">
+      <doc>PILOT_INPUT relayed to the flight control computer (v1.30). Stale after three frames, when the computer flies the SURFACE law again.</doc>
+    </message>
   </messages>
 
   <!-- RT-to-RT transfers the bus controller performs: in the minor frame where it polls `from`,
@@ -2504,6 +2538,8 @@
     <relay from="CAS_ALERTS" to="EICAS_CAS_ALERTS"/>
     <relay from="SMS_STATUS" to="DSP_SMS_STORES"/>
     <relay from="SMS_STATUS" to="MFD_SMS_STORES"/>
+    <relay from="PLANT_RATES" to="FCS_RATES"/>
+    <relay from="PILOT_INPUT" to="FCS_PILOT_INPUT"/>
   </relays>
 
   <!-- Payloads larger than one message use the block transfer format in README.md.

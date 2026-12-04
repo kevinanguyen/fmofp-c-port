@@ -192,7 +192,9 @@ class EngineEndToEndTest(unittest.TestCase):
         self.assertEqual(CmdStatus.ACCEPTED, status.engine_cmd_status)
         self.assertEqual((False, False, False), (status.low_fuel, status.critical_fuel, status.leak_suspected))
         fuel = self.last_in_window(framed, m.EngFuelStatus, 265, FRAMES)
-        self.assertEqual(10000.0, fuel.main_left, "topped up to capacity")
+        # Topped up to capacity, less what it burns before the 1 Hz status is sampled (exact until ICD v1.30's
+        # 50 Hz messages moved the schedule's phases).
+        self.assertAlmostEqual(10000.0, fuel.main_left, delta=5.0, msg="topped up to capacity")
         self.assertLess(fuel.center, 20000.0)
         self.assertGreaterEqual(fuel.transferred, 1.0)
         self.assertLess(fuel.total, 40000.0 - 5.0, "six seconds of burn")

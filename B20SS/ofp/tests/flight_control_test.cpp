@@ -401,4 +401,147 @@ TEST(FlightControl, OutputsEncodeCleanly) {
     EXPECT_EQ(Status::kOk, fc.surfaces().encode(fw));
 }
 
+// v1.30, the flight simulator's FS2a: the law the surfaces are flown by.
+
+FcsPilotInput stick(FcsLaw law, double pitch, double roll, double pedals, Ssm ssm = Ssm::NORMAL) {
+    FcsPilotInput p{};
+    p.payload.inputs_ssm = ssm;
+    p.payload.law_request = law;
+    p.payload.stick_pitch = pitch;
+    p.payload.stick_roll = roll;
+    p.payload.pedals = pedals;
+    return p;
+}
+
+// A computer flying (NORMAL) at frame 1.
+void flying(FlightControl& fc) {
+    ASSERT_EQ(Status::kOk, fc.init());
+    const FcsSensors in = as_fcs(sensors(10000, 0));
+    fc.step(&in, nullptr, nullptr, 1);
+    ASSERT_EQ(TerminalState::NORMAL, fc.state());
+}
+
+TEST(FlightControlLaw, PowersUpInTheSurfaceLawAndStaysThereWithoutAPilot) {
+    FlightControl fc;
+    flying(fc);
+    EXPECT_EQ(FcsLaw::SURFACE, fc.law());
+    fc.fly(nullptr, nullptr, 1);
+    EXPECT_EQ(FcsLaw::SURFACE, fc.law());
+    EXPECT_EQ(FcsLaw::SURFACE, fc.surfaces().law);
+}
+
+TEST(FlightControlLaw, DirectFlysTheSurfacesFromTheStickPercentForPercent) {
+    FlightControl fc;
+    flying(fc);
+    const FcsPilotInput in = stick(FcsLaw::DIRECT, 12.5, -30.0, 7.0);
+    fc.fly(&in, nullptr, 1);
+    EXPECT_EQ(FcsLaw::DIRECT, fc.surfaces().law);
+    EXPECT_DOUBLE_EQ(12.5, fc.surfaces().elevator) << "aft stick, nose up";
+    EXPECT_DOUBLE_EQ(-30.0, fc.surfaces().ailerons) << "left stick, roll left";
+    EXPECT_DOUBLE_EQ(7.0, fc.surfaces().rudder) << "right pedal, nose right";
+    EXPECT_EQ(Ssm::NORMAL, fc.surfaces().elevator_ssm);
+}
+
+TEST(FlightControlLaw, NormalIsFlownAsDirectUntilItsLawsExist) {
+    FlightControl fc;
+    flying(fc);
+    const FcsPilotInput in = stick(FcsLaw::NORMAL, 20.0, 0.0, 0.0);
+    fc.fly(&in, nullptr, 1);
+    EXPECT_EQ(FcsLaw::DIRECT, fc.surfaces().law);
+    EXPECT_DOUBLE_EQ(20.0, fc.surfaces().elevator);
+}
+
+TEST(FlightControlLaw, AStaleOrUnvouchedStickFallsBackToSurfaceWithTheStickSurfacesNeutral) {
+    FlightControl fc;
+    flying(fc);
+    FcsSurfaceCmd flaps{};
+    flaps.surface = ControlSurface::FLAPS;
+    flaps.cmd_seq = 1;
+    flaps.position = 50.0;
+    fc.command_surface(flaps);
+    const FcsSensors in = as_fcs(sensors(10000, 0));
+    const FcsPilotInput hard_over = stick(FcsLaw::DIRECT, 0.0, 100.0, 0.0);
+    fc.fly(&hard_over, nullptr, 1);
+    ASSERT_DOUBLE_EQ(100.0, fc.surfaces().ailerons);
+    // The stick stops arriving: still DIRECT for kPilotStaleFrames - 1 frames, then SURFACE, ailerons neutral.
+    std::uint32_t frame = 2;
+    for (; frame < 1 + fmofp::fcs::kPilotStaleFrames; ++frame) {
+        fc.step(&in, nullptr, nullptr, frame);
+        fc.fly(nullptr, nullptr, frame);
+        EXPECT_EQ(FcsLaw::DIRECT, fc.law()) << frame;
+    }
+    fc.step(&in, nullptr, nullptr, frame);
+    fc.fly(nullptr, nullptr, frame);
+    EXPECT_EQ(FcsLaw::SURFACE, fc.law());
+    EXPECT_DOUBLE_EQ(0.0, fc.surfaces().ailerons) << "a lost stick does not hold its deflection";
+    EXPECT_DOUBLE_EQ(50.0, fc.surfaces().flaps) << "the flaps are not the stick's";
+
+    const FcsPilotInput unvouched = stick(FcsLaw::DIRECT, 0.0, 100.0, 0.0, Ssm::NO_COMPUTED_DATA);
+    fc.fly(&unvouched, nullptr, frame + 1);
+    EXPECT_EQ(FcsLaw::SURFACE, fc.law());
+    EXPECT_DOUBLE_EQ(0.0, fc.surfaces().ailerons);
+}
+
+TEST(FlightControlLaw, TheStickFliesOnlyWhileTheComputerFlies) {
+    FlightControl fc;
+    ASSERT_EQ(Status::kOk, fc.init());
+    const FcsPilotInput in = stick(FcsLaw::DIRECT, 10.0, 0.0, 0.0);
+    fc.fly(&in, nullptr, 1);
+    EXPECT_EQ(FcsLaw::SURFACE, fc.law()) << "INITIALIZING: no sensors yet";
+    flying(fc);
+    FcsModeCmd standby{};
+    standby.cmd_seq = 1;
+    standby.requested_state = TerminalState::STANDBY;
+    fc.command_mode(standby);
+    fc.fly(&in, nullptr, 1);
+    EXPECT_EQ(FcsLaw::SURFACE, fc.law());
+}
+
+TEST(FlightControlLaw, SurfaceCommandsForTheStickSurfacesAreRefusedUnderTheStick) {
+    FlightControl fc;
+    flying(fc);
+    const FcsPilotInput in = stick(FcsLaw::DIRECT, 5.0, 0.0, 0.0);
+    fc.fly(&in, nullptr, 1);
+    FcsSurfaceCmd cmd{};
+    cmd.surface = ControlSurface::ELEVATOR;
+    cmd.cmd_seq = 1;
+    cmd.position = -40.0;
+    fc.command_surface(cmd);
+    EXPECT_EQ(CmdStatus::REJECTED_STATE, fc.surfaces().last_cmd_status);
+    EXPECT_DOUBLE_EQ(5.0, fc.surfaces().elevator);
+    cmd.surface = ControlSurface::SPOILERS;
+    cmd.cmd_seq = 2;
+    cmd.position = 30.0;
+    fc.command_surface(cmd);
+    EXPECT_EQ(CmdStatus::COMPLETED, fc.surfaces().last_cmd_status);
+    EXPECT_DOUBLE_EQ(30.0, fc.surfaces().spoilers);
+}
+
+TEST(FlightControlLaw, TheRatesAreHeldAndGoStale) {
+    FlightControl fc;
+    flying(fc);
+    EXPECT_FALSE(fc.rates_fresh());
+    FcsRates r{};
+    r.payload.pitch_rate_ssm = Ssm::NORMAL;
+    r.payload.pitch_rate = 3.25;
+    fc.fly(nullptr, &r, 1);
+    EXPECT_TRUE(fc.rates_fresh());
+    EXPECT_DOUBLE_EQ(3.25, fc.rates().pitch_rate);
+    fc.fly(nullptr, nullptr, 1 + fmofp::fcs::kRatesStaleFrames);
+    EXPECT_FALSE(fc.rates_fresh());
+}
+
+TEST(FlightControlLaw, TheLawEncodesInTheSurfaceStatus) {
+    FlightControl fc;
+    flying(fc);
+    const FcsPilotInput in = stick(FcsLaw::DIRECT, -100.0, 100.0, -100.0);
+    fc.fly(&in, nullptr, 1);
+    FcsSurfaceStatus::Words w{};
+    ASSERT_EQ(Status::kOk, fc.surfaces().encode(w));
+    FcsSurfaceStatus back{};
+    ASSERT_EQ(Status::kOk, FcsSurfaceStatus::decode(w, back));
+    EXPECT_EQ(FcsLaw::DIRECT, back.law);
+    EXPECT_DOUBLE_EQ(-100.0, back.elevator);
+}
+
 }  // namespace

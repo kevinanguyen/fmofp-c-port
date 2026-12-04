@@ -29,7 +29,7 @@ from fmofp_display.terminal import DisplayTerminal
 from fmofp_plant.plant import PlantModel, PlantTerminal
 
 PORT_BASE = free_port_base(56500)
-FRAMES = 450
+FRAMES = 460  # 460, not 450: the last 1 Hz windows start after the command at 400 and need a full second
 SYNC_MODE_CODE = 17
 PLANT_RT = m.PlantSensors.RT
 EICAS_RT = m.DspEicasStatus.RT
@@ -200,7 +200,9 @@ class UtilitiesEndToEndTest(unittest.TestCase):
         self.assertTrue(2700.0 <= hyd.backup_psi <= 3100.0, hyd.backup_psi)
         # The airframe: the gauges follow the 1 g hold, the leading edge the 5000 ft, the gear RETRACTED (the FMS
         # reports UP before any command).
-        afr = self.last_in_window(framed, m.AfrStatus, 110, 150)
+        # AFR_STATUS is 1 Hz: each of its windows is a full second, so it holds one whatever frame the schedule
+        # gives it (a shorter one broke when ICD v1.30's 50 Hz messages moved the phases).
+        afr = self.last_in_window(framed, m.AfrStatus, 100, 150)
         self.assertEqual(TerminalState.NORMAL, afr.state)
         self.assertTrue(afr.sensors_valid)
         self.assertAlmostEqual(180.0, afr.wing_root_strain, delta=5.0)
@@ -208,7 +210,7 @@ class UtilitiesEndToEndTest(unittest.TestCase):
         self.assertAlmostEqual(5.0, afr.leading_edge_temp, delta=0.5)
         self.assertEqual(GearState.RETRACTED, afr.gear_state)
         # The recorder: the FMS flight data by broadcast, a record every 25 frames, both cards in.
-        fdm = self.last_in_window(framed, m.FdmStatus, 110, 150)
+        fdm = self.last_in_window(framed, m.FdmStatus, 100, 150)  # 1 Hz: a full second, as AFR_STATUS's
         self.assertEqual(TerminalState.NORMAL, fdm.state)
         self.assertTrue(fdm.flight_data_valid and fdm.slot_1_present and fdm.slot_2_present)
         self.assertGreaterEqual(fdm.records, 1)
@@ -222,7 +224,7 @@ class UtilitiesEndToEndTest(unittest.TestCase):
         self.assertEqual((HydraulicSystem.BACKUP, PressureStatus.OK, CmdStatus.ACCEPTED),
                          (hyd.active_system, hyd.pressure_status, hyd.hyd_cmd_status))
         self.assertEqual(2450.0, hyd.primary_psi, "still reported")
-        afr = self.last_in_window(framed, m.AfrStatus, 260, 300)
+        afr = self.last_in_window(framed, m.AfrStatus, 250, 300)
         self.assertEqual(GearState.DEPLOYED, afr.gear_state)
         # Frames 405-450: the gear up by hand at 300 (and the FMS still saying DOWN leaves it alone), the CVR card
         # ejected at 350, the second ejection at 400 failed; records keep coming.

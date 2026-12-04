@@ -1,6 +1,6 @@
 # FMOFP 1553B ICD — tables
 
-> Generated from `fmofp_icd.xml` by `tools/icd_tool.py render`. **Do not edit by hand.** ICD version 1.29 (DRAFT, 2026-11-21). Conventions, timing and transport are in [README.md](README.md).
+> Generated from `fmofp_icd.xml` by `tools/icd_tool.py render`. **Do not edit by hand.** ICD version 1.30 (DRAFT, 2026-12-03). Conventions, timing and transport are in [README.md](README.md).
 
 ## Terminals
 
@@ -33,9 +33,10 @@
 | 26 | `crewalerting` | Crew alerting - the EICAS's warning, caution and advisory list | new | Interfaces/userInterface/displays/eicas.py (_compute_alerts, _poll_data's GCAS and performance rows, _compute_defensive_alerts, _compute_sensor_alerts, _compute_weather_alerts) | Added in v1.25 (fmofp_cas). The frozen EICAS decided its alert list in the display process; the crew alerting terminal decides it from what those rules read: the broadcasts the EICAS hears (FMS status, GCAS alerts, flight envelope, engine and fuel status, the weather scan, the fused tracks and the radar warning contacts) and its own relays of DEF_STATUS, SNS_STATUS, PWR_STATUS and HYD_STATUS. CAS_ALERTS reaches the EICAS by relay (EICAS_CAS_ALERTS), which draws it |
 | 27 | `plant` | Plant model - the simulated aircraft and world (test equipment, not aircraft software) | new | Systems/flightControlSys/flightControlComputer (the random-walk flight state), to become a Python plant process | Added in v1.1. Publishes what the sensors would measure (and, from v1.16, the RF environment the communications terminal measures, PLANT_RF). Each quantity moves to its real producer as that subsystem is ported (terrain clearance went to the radar in v1.4). From v1.4 it also publishes the terrain: the elevation profile ahead of the aircraft (PLANT_TERRAIN), which is what the terrain-following radar's antenna would measure. From v1.8 it also runs the two engines of engineControlUnit.py (PLANT_ENGINE), at the thrust the engine computer commands (PLANT_THRUST_CMD). From v1.10 it also flies the air traffic the targeting and AEWC radars generated (PLANT_TRAFFIC). From v1.13 it also holds the ground scene the synthetic aperture radar images (PLANT_GROUND): roads, a river, a town with its buildings, forests, a lake, and the vehicles and the ship that move. From v1.17 it also intercepts the ESM signals the passive sensor manager generated (PLANT_ESM): a set of up to five every 10 frames (every 25 until v1.18). From v1.18 it also returns the scans of the other five sensors the two sensor managers invented (PLANT_SENSOR_SCAN: the two radars, the LIDAR and the two infrared sensors, a set every 10 frames). From v1.19 it also draws the electrical readings PowerManagementSystem invented (PLANT_ELECTRICAL: the generator output, the consumption, the bus voltages, the frequency and the power factor, once a second) and holds its generator at the output the power management terminal commands (PLANT_GEN_CMD). From v1.22 it also invents the cabin environment ECSControl had no sensors for (PLANT_CABIN, twice a second), the hydraulic pressures HydraulicSystemController read as a constant (PLANT_HYDRAULICS, once a second) and the airframe sensor readings AirframeSystemManager had no source for (PLANT_AIRFRAME, once a second). From v1.23 it takes the scenario engine's injections into the world: a radar contact into its traffic (PLANT_INJECT_CONTACT) and a storm cell into its weather (PLANT_INJECT_WEATHER) |
 | 28 | `storesmanagement` | Stores management - the weapon stations, master arm, release and jettison | new | Interfaces/userInterface/displays/sms.py (_build_default_loadout, _poll_data's master arm, _total_weight_kg, _armed_count) | Added in v1.26 (fmofp_sms). The frozen SMS display had no armament system behind it: its eleven stations were its own table. The stores management terminal holds that table, ports the master-arm rule (from the FMS status it hears by broadcast) and the load and armed count, and takes SMS_CMD: select a station, the release and delivery modes, arm and safe a station, release and jettison (new behaviour, README section 2). SMS_STATUS reaches the SMS display by relay (DSP_SMS_STORES) |
+| 29 | `pilotstation` | Pilot station - the stick, the rudder pedals and the flight control law selector (flight simulator input) | new | none: the flight simulator's FS2a (FLIGHT_SIM.md) | Added in v1.30 (fmofp_pilot, Python). What the pilot's hands and feet do: the stick's pitch and roll, the pedals and the law asked of the flight control computer, published as PILOT_INPUT at 50 Hz and relayed to the flight control computer (FCS_PILOT_INPUT). FS3 feeds it from the browser's keyboard or a joystick; the tests and the demo from a script |
 | 31 | `broadcast` | Broadcast address - every terminal that accepts a subaddress hears it | reserved |  | Not a terminal: MIL-STD-1553B address 31. A message or block here is the far end of a relay, stored by the terminals its listeners attribute names, each of which accepts that subaddress for broadcast (README section 8); nothing else stores it and nobody answers it. Added in v1.7 |
 
-RT 31 is broadcast. Unused: 24, 25, 29, 30.
+RT 31 is broadcast. Unused: 24, 25, 30.
 
 ## Message summary
 
@@ -65,12 +66,14 @@ RT 31 is broadcast. Unused: 24, 25, 29, 30.
 | [`FCS_MODE_CMD`](#fcs_mode_cmd) | 5 | 10 | R | 1 | aperiodic | Flight control mode command | DRAFT |
 | [`FCS_STATUS`](#fcs_status) | 5 | 10 | T | 2 | 5 | Flight control status | DRAFT |
 | [`FCS_SURFACE_CMD`](#fcs_surface_cmd) | 5 | 11 | R | 2 | aperiodic | Control surface command | DRAFT |
-| [`FCS_SURFACE_STATUS`](#fcs_surface_status) | 5 | 11 | T | 7 | 10 | Control surface positions | DRAFT |
+| [`FCS_SURFACE_STATUS`](#fcs_surface_status) | 5 | 11 | T | 7 | 50 | Control surface positions | DRAFT |
 | [`FCS_ATTITUDE`](#fcs_attitude) | 5 | 12 | T | 4 | 50 | Aircraft attitude | DRAFT |
 | [`FCS_SENSORS`](#fcs_sensors) | 5 | 13 | R | 11 | 50 | Sensed flight state as received by the flight control computer | DRAFT |
 | [`FCS_GCAS_ALERTS`](#fcs_gcas_alerts) | 5 | 14 | T | 4 | 5 | Ground collision avoidance alerts | DRAFT |
 | [`FCS_PERF_STATUS`](#fcs_perf_status) | 5 | 15 | T | 4 | 1 | Flight envelope monitoring | DRAFT |
 | [`FCS_TERRAIN`](#fcs_terrain) | 5 | 16 | R | 8 | 10 | Terrain clearance as received by the flight control computer | DRAFT |
+| [`FCS_RATES`](#fcs_rates) | 5 | 17 | R | 5 | 50 | Body rates and sideslip as received by the flight control computer | DRAFT |
+| [`FCS_PILOT_INPUT`](#fcs_pilot_input) | 5 | 19 | R | 4 | 50 | The pilot's inputs as received by the flight control computer | DRAFT |
 | [`MSN_MODE_CMD`](#msn_mode_cmd) | 6 | 10 | R | 1 | aperiodic | Mission computer mode command | DRAFT |
 | [`MSN_STATUS`](#msn_status) | 6 | 10 | T | 8 | 5 | Mission computer status | DRAFT |
 | [`MSN_CMD`](#msn_cmd) | 6 | 11 | R | 13 | aperiodic | Mission command | DRAFT |
@@ -188,10 +191,12 @@ RT 31 is broadcast. Unused: 24, 25, 29, 30.
 | [`PLANT_AIRFRAME`](#plant_airframe) | 27 | 20 | T | 4 | 1 | Airframe sensor readings from the plant | DRAFT |
 | [`PLANT_INJECT_CONTACT`](#plant_inject_contact) | 27 | 21 | R | 9 | aperiodic | A radar contact injected into the plant's traffic | DRAFT |
 | [`PLANT_INJECT_WEATHER`](#plant_inject_weather) | 27 | 22 | R | 6 | aperiodic | A storm cell injected into the plant's weather | DRAFT |
-| [`PLANT_FCS_SURFACES`](#plant_fcs_surfaces) | 27 | 23 | R | 7 | 10 | Commanded control surfaces as received by the plant | DRAFT |
+| [`PLANT_FCS_SURFACES`](#plant_fcs_surfaces) | 27 | 23 | R | 7 | 50 | Commanded control surfaces as received by the plant | DRAFT |
+| [`PLANT_RATES`](#plant_rates) | 27 | 24 | T | 5 | 50 | Body rates and sideslip from the plant | DRAFT |
 | [`SMS_MODE_CMD`](#sms_mode_cmd) | 28 | 10 | R | 1 | aperiodic | Stores management mode command | DRAFT |
 | [`SMS_STATUS`](#sms_status) | 28 | 10 | T | 16 | 5 | Stores management status | DRAFT |
 | [`SMS_CMD`](#sms_cmd) | 28 | 11 | R | 2 | aperiodic | Stores management command | DRAFT |
+| [`PILOT_INPUT`](#pilot_input) | 29 | 1 | T | 4 | 50 | The pilot's stick, pedals and law selector | DRAFT |
 | [`BCAST_RDR_WX_STATUS`](#bcast_rdr_wx_status) | 31 | 1 | R | 2 | 5 | Weather radar status, broadcast to the displays | DRAFT |
 | [`BCAST_RDR_WX_SCAN`](#bcast_rdr_wx_scan) | 31 | 2 | R | 10 | 5 | Weather radar scan summary, broadcast to the displays | DRAFT |
 | [`BCAST_RDR_TFR_STATUS`](#bcast_rdr_tfr_status) | 31 | 3 | R | 2 | 5 | Terrain-following radar status, broadcast to the displays | DRAFT |
@@ -278,7 +283,7 @@ A relay between two block streams forwards the descriptor and each segment the s
 | [`FMS_CONTROL_STATUS`](#fms_control_status) | [`ENG_FMS_CONTROL`](#eng_fms_control) | 3 | 5 |
 | [`PLANT_ENGINE`](#plant_engine) | [`ENG_ENGINE_IN`](#eng_engine_in) | 19 | 10 |
 | [`ENG_THRUST_CMD`](#eng_thrust_cmd) | [`PLANT_THRUST_CMD`](#plant_thrust_cmd) | 3 | 10 |
-| [`FCS_SURFACE_STATUS`](#fcs_surface_status) | [`PLANT_FCS_SURFACES`](#plant_fcs_surfaces) | 7 | 10 |
+| [`FCS_SURFACE_STATUS`](#fcs_surface_status) | [`PLANT_FCS_SURFACES`](#plant_fcs_surfaces) | 7 | 50 |
 | [`ENG_ENGINE_STATUS`](#eng_engine_status) | [`BCAST_ENG_ENGINE_STATUS`](#bcast_eng_engine_status) (broadcast, heard by RT 5, 13, 14, 26) | 20 | 5 |
 | [`ENG_FUEL_STATUS`](#eng_fuel_status) | [`BCAST_ENG_FUEL_STATUS`](#bcast_eng_fuel_status) (broadcast, heard by RT 11, 13, 14, 26) | 7 | 1 |
 | [`PLANT_TRAFFIC`](#plant_traffic) | `RDR_TRAFFIC` | block: 4 + 32 per frame | 25 |
@@ -319,6 +324,8 @@ A relay between two block streams forwards the descriptor and each segment the s
 | [`CAS_ALERTS`](#cas_alerts) | [`EICAS_CAS_ALERTS`](#eicas_cas_alerts) | 13 | 5 |
 | [`SMS_STATUS`](#sms_status) | [`DSP_SMS_STORES`](#dsp_sms_stores) | 16 | 5 |
 | [`SMS_STATUS`](#sms_status) | [`MFD_SMS_STORES`](#mfd_sms_stores) | 16 | 5 |
+| [`PLANT_RATES`](#plant_rates) | [`FCS_RATES`](#fcs_rates) | 5 | 50 |
+| [`PILOT_INPUT`](#pilot_input) | [`FCS_PILOT_INPUT`](#fcs_pilot_input) | 4 | 50 |
 
 ## Mode codes
 
@@ -469,6 +476,16 @@ Control surfaces, from fmsControl.set_control_surfaces()
 | 3 | RUDDER |  |  |
 | 4 | FLAPS |  |  |
 | 5 | SPOILERS |  |  |
+
+### `fcs_law` (4 bits)
+
+The flight control law the flight control computer flies the surfaces by (v1.30, the flight simulator's FS2a, FLIGHT_SIM.md). SURFACE, the fail-safe zero, is the computer as it was before: FCS_SURFACE_CMD sets each surface
+
+| Value | Name | Legacy value | Note |
+|---|---|---|---|
+| 0 | SURFACE |  | FCS_SURFACE_CMD sets each surface's deflection (the power-up law, and the law whenever the pilot station's input is stale or invalid) |
+| 1 | DIRECT |  | The surfaces follow the pilot station's stick and pedals, percent for percent |
+| 2 | NORMAL |  | Fly-by-wire: the stick commands rates and holds attitudes, with protections (FS2b; until then flown as DIRECT and reported as DIRECT) |
 
 ### `track_filter` (4 bits)
 
@@ -1655,7 +1672,7 @@ Replaces: `flight_control_systemControlInputRequest`
 
 ### FCS_SURFACE_STATUS
 
-**Control surface positions** — RT 5 · SA 11 · transmit (terminal to bus) · 7 words · 10 Hz
+**Control surface positions** — RT 5 · SA 11 · transmit (terminal to bus) · 7 words · 50 Hz
 
 Every surface, every cycle, instead of one reply per request.
 
@@ -1668,7 +1685,8 @@ Replaces: `flight_control_systemControlInputResponse`
 | 0 | 11-10 | `rudder_ssm` | ssm | validity of `rudder` |  |
 | 0 | 9-8 | `flaps_ssm` | ssm | validity of `flaps` |  |
 | 0 | 7-6 | `spoilers_ssm` | ssm | validity of `spoilers` |  |
-| 0 | 5-0 | `spare_0` | spare |  |  |
+| 0 | 5-2 | `law` | enum | enum `fcs_law` | The law the surfaces are flown by (v1.30) |
+| 0 | 1-0 | `spare_0` | spare |  |  |
 | 1 | 15-12 | `last_cmd_status` | enum | enum `cmd_status` | Outcome of the last FCS_SURFACE_CMD |
 | 1 | 11-8 | `spare_1` | spare |  |  |
 | 1 | 7-0 | `last_cmd_seq` | uint | raw counts |  |
@@ -2564,7 +2582,7 @@ What the two turbofans' sensors read, from engineControlUnit.py's engine model r
 
 ### PLANT_FCS_SURFACES
 
-**Commanded control surfaces as received by the plant** — RT 27 · SA 23 · receive (bus to terminal) · 7 words · 10 Hz
+**Commanded control surfaces as received by the plant** — RT 27 · SA 23 · receive (bus to terminal) · 7 words · 50 Hz
 
 FCS_SURFACE_STATUS relayed to the plant (v1.28): the deflections the flight control computer commands, percent of travel, which the plant's flight dynamics model flies (fmofp_plant.dynamics, with --dynamics; README section 2). Ailerons + roll right, elevator + nose up, rudder + nose right; a surface whose SSM is not NORMAL counts as neutral.
 
@@ -4054,6 +4072,55 @@ Same layout as [`SMS_STATUS`](#sms_status).
 SMS_STATUS's second relay (v1.27): the holographic MFD's weapons panels (the inventory, the master arm, the selected station). A second relay rather than a broadcast: the one broadcast subaddress free for both displays is 30, the wraparound subaddress (README section 2).
 
 Same layout as [`SMS_STATUS`](#sms_status).
+
+### PLANT_RATES
+
+**Body rates and sideslip from the plant** — RT 27 · SA 24 · transmit (terminal to bus) · 5 words · 50 Hz
+
+What the aircraft's rate gyros and sideslip vane would measure (v1.30, the flight simulator's FS2a): the body rates the fly-by-wire laws feed back. The JSBSim aircraft (--fdm jsbsim) and unit 36's dynamics (--dynamics, no sideslip) measure them; the random walk has none and sends NO_COMPUTED_DATA.
+
+| Word | Bits | Field | Type | Scaling | Notes |
+|---|---|---|---|---|---|
+| 0 | 15-14 | `roll_rate_ssm` | ssm | validity of `roll_rate` |  |
+| 0 | 13-12 | `pitch_rate_ssm` | ssm | validity of `pitch_rate` |  |
+| 0 | 11-10 | `yaw_rate_ssm` | ssm | validity of `yaw_rate` |  |
+| 0 | 9-8 | `sideslip_ssm` | ssm | validity of `sideslip` |  |
+| 0 | 7-0 | `spare_0` | spare |  |  |
+| 1 | 15-0 | `roll_rate` | sint | LSB 1/100 deg/s, range -300 to 300 | p, right wing down positive |
+| 2 | 15-0 | `pitch_rate` | sint | LSB 1/100 deg/s, range -300 to 300 | q, nose up positive |
+| 3 | 15-0 | `yaw_rate` | sint | LSB 1/100 deg/s, range -300 to 300 | r, nose right positive |
+| 4 | 15-0 | `sideslip` | sint | LSB 180/32768 deg, range -90 to 90 | beta, the wind from the right positive (the nose left of the flight path) |
+
+### FCS_RATES
+
+**Body rates and sideslip as received by the flight control computer** — RT 5 · SA 17 · receive (bus to terminal) · 5 words · 50 Hz
+
+PLANT_RATES relayed to the flight control computer (v1.30): the rates its fly-by-wire laws feed back.
+
+Same layout as [`PLANT_RATES`](#plant_rates).
+
+### PILOT_INPUT
+
+**The pilot's stick, pedals and law selector** — RT 29 · SA 1 · transmit (terminal to bus) · 4 words · 50 Hz
+
+What the pilot's hands and feet do (v1.30, the flight simulator's FS2a), every frame. The stick and pedals are percent of travel; inputs_ssm vouches for all three (NO_COMPUTED_DATA while nothing feeds the station).
+
+| Word | Bits | Field | Type | Scaling | Notes |
+|---|---|---|---|---|---|
+| 0 | 15-14 | `inputs_ssm` | ssm | validity of `stick_pitch` |  |
+| 0 | 13-10 | `law_request` | enum | enum `fcs_law` | The law the pilot asks of the flight control computer |
+| 0 | 9-0 | `spare_0` | spare |  |  |
+| 1 | 15-0 | `stick_pitch` | sint | LSB 1/100 %, range -100 to 100 | Aft (nose up) positive |
+| 2 | 15-0 | `stick_roll` | sint | LSB 1/100 %, range -100 to 100 | Right positive |
+| 3 | 15-0 | `pedals` | sint | LSB 1/100 %, range -100 to 100 | Right pedal forward (nose right) positive |
+
+### FCS_PILOT_INPUT
+
+**The pilot's inputs as received by the flight control computer** — RT 5 · SA 19 · receive (bus to terminal) · 4 words · 50 Hz
+
+PILOT_INPUT relayed to the flight control computer (v1.30). Stale after three frames, when the computer flies the SURFACE law again.
+
+Same layout as [`PILOT_INPUT`](#pilot_input).
 
 ## Block payloads
 

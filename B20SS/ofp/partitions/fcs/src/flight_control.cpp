@@ -74,6 +74,14 @@ Status FlightControl::init() noexcept {
     surfaces_.rudder_ssm = Ssm::NORMAL;
     surfaces_.flaps_ssm = Ssm::NORMAL;
     surfaces_.spoilers_ssm = Ssm::NORMAL;
+    surfaces_.law = icd::FcsLaw::SURFACE;
+    last_pilot_ = icd::PilotInput{};
+    have_pilot_ = false;
+    last_pilot_frame_ = 0;
+    last_rates_ = icd::PlantRates{};
+    have_rates_ = false;
+    last_rates_frame_ = 0;
+    rates_fresh_ = false;
     last_sensors_ = icd::PlantSensors{};
     have_sensors_ = false;
     last_sensor_frame_ = 0;
@@ -176,6 +184,51 @@ void FlightControl::produce_outputs(bool sensors_valid, bool terrain_valid, bool
     perf_ = evaluate_envelope(s, fuel, limits_);
 }
 
+void FlightControl::fly(const icd::FcsPilotInput* pilot_input, const icd::FcsRates* gyros, std::uint32_t frame) noexcept {
+    if (pilot_input != nullptr) {
+        last_pilot_ = pilot_input->payload;
+        have_pilot_ = true;
+        last_pilot_frame_ = frame;
+    }
+    if (gyros != nullptr) {
+        last_rates_ = gyros->payload;
+        have_rates_ = true;
+        last_rates_frame_ = frame;
+    }
+    rates_fresh_ = have_rates_ && frame - last_rates_frame_ < kRatesStaleFrames;
+    const bool pilot_fresh =
+        have_pilot_ && frame - last_pilot_frame_ < kPilotStaleFrames && usable(last_pilot_.inputs_ssm);
+    const bool flying = status_.state == TerminalState::NORMAL || status_.state == TerminalState::DEGRADED;
+
+    icd::FcsLaw flown = icd::FcsLaw::SURFACE;
+    if (pilot_fresh && flying) {
+        switch (last_pilot_.law_request) {
+            case icd::FcsLaw::DIRECT:
+            case icd::FcsLaw::NORMAL:  // flown as DIRECT until FS2b's laws exist
+                flown = icd::FcsLaw::DIRECT;
+                break;
+            case icd::FcsLaw::SURFACE:
+                flown = icd::FcsLaw::SURFACE;
+                break;
+        }
+    }
+
+    if (flown == icd::FcsLaw::DIRECT) {
+        surfaces_.ailerons = std::clamp(last_pilot_.stick_roll, -100.0, 100.0);
+        surfaces_.elevator = std::clamp(last_pilot_.stick_pitch, -100.0, 100.0);
+        surfaces_.rudder = std::clamp(last_pilot_.pedals, -100.0, 100.0);
+        surfaces_.ailerons_ssm = Ssm::NORMAL;
+        surfaces_.elevator_ssm = Ssm::NORMAL;
+        surfaces_.rudder_ssm = Ssm::NORMAL;
+    } else if (surfaces_.law != icd::FcsLaw::SURFACE) {
+        // Leaving the stick's law: its three surfaces back to neutral, not held where the stick left them.
+        surfaces_.ailerons = 0.0;
+        surfaces_.elevator = 0.0;
+        surfaces_.rudder = 0.0;
+    }
+    surfaces_.law = flown;
+}
+
 void FlightControl::invalidate_outputs() noexcept {
     attitude_.roll_ssm = Ssm::NO_COMPUTED_DATA;
     attitude_.pitch_ssm = Ssm::NO_COMPUTED_DATA;
@@ -274,6 +327,13 @@ void FlightControl::command_surface(const icd::FcsSurfaceCmd& cmd) noexcept {
         return;
     }
     surfaces_.last_cmd_seq = cmd.cmd_seq;
+    const bool stick_surface = cmd.surface == icd::ControlSurface::AILERONS ||
+                               cmd.surface == icd::ControlSurface::ELEVATOR ||
+                               cmd.surface == icd::ControlSurface::RUDDER;
+    if (stick_surface && surfaces_.law != icd::FcsLaw::SURFACE) {
+        surfaces_.last_cmd_status = icd::CmdStatus::REJECTED_STATE;  // the stick flies these under its law
+        return;
+    }
     double* slot = surface_slot(surfaces_, cmd.surface);
     if (slot == nullptr || !std::isfinite(cmd.position)) {
         surfaces_.last_cmd_status = icd::CmdStatus::REJECTED_INVALID;
@@ -281,10 +341,7 @@ void FlightControl::command_surface(const icd::FcsSurfaceCmd& cmd) noexcept {
     }
     // Positions are percent of travel; fmsControl.set_control_surfaces clamps
     // ailerons/elevator/rudder to +-100, flaps and spoilers to 0..100.
-    const bool signed_surface = cmd.surface == icd::ControlSurface::AILERONS ||
-                                cmd.surface == icd::ControlSurface::ELEVATOR ||
-                                cmd.surface == icd::ControlSurface::RUDDER;
-    const double low = signed_surface ? -100.0 : 0.0;
+    const double low = stick_surface ? -100.0 : 0.0;
     const double high = 100.0;
     if (cmd.position < low || cmd.position > high) {
         *slot = cmd.position < low ? low : high;

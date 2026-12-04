@@ -3,8 +3,9 @@
 //   fmofp_fcs [--port-base 51000] [--syncs 0] [--quiet]
 //
 // Each SYNCHRONIZE_WITH_DATA frame: take what arrived (FCS_SENSORS, FCS_TERRAIN,
-// the engine computer's BCAST_ENG_ENGINE_STATUS, FCS_MODE_CMD, FCS_SURFACE_CMD),
-// run FlightControl::step(), and load the outputs (FCS_STATUS,
+// the engine computer's BCAST_ENG_ENGINE_STATUS, FCS_MODE_CMD, FCS_SURFACE_CMD,
+// and since v1.30 the pilot station's FCS_PILOT_INPUT and the rate gyros' FCS_RATES),
+// run FlightControl::step() and FlightControl::fly(), and load the outputs (FCS_STATUS,
 // FCS_SURFACE_STATUS, FCS_ATTITUDE, FCS_GCAS_ALERTS, FCS_PERF_STATUS,
 // TERM_STATUS) for the bus controller to collect.
 
@@ -180,6 +181,11 @@ int main(int argc, char** argv) {
         const bool have_engine = take_fresh(terminal, engine);
         fc.step(have_sensors ? &sensors : nullptr, have_terrain ? &terrain : nullptr, have_engine ? &engine : nullptr,
                 frame);
+        icd::FcsPilotInput pilot{};
+        const bool have_pilot = take_fresh(terminal, pilot);
+        icd::FcsRates rates{};
+        const bool have_rates = take_fresh(terminal, rates);
+        fc.fly(have_pilot ? &pilot : nullptr, have_rates ? &rates : nullptr, frame);
         terminal.set_subsystem_flag(fc.state() == icd::TerminalState::DEGRADED);
         (void)load_outputs(terminal, fc, sync);
 

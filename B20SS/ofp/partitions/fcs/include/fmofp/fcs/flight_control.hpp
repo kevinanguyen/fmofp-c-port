@@ -43,6 +43,10 @@ constexpr std::uint32_t kSensorStaleFrames = 3;
 constexpr std::uint32_t kTerrainStaleFrames = 15;
 // BCAST_ENG_ENGINE_STATUS, the engine computer's status heard by broadcast, is 5 Hz.
 constexpr std::uint32_t kEngineStaleFrames = 30;
+// The pilot station's input (FCS_PILOT_INPUT) and the rate gyros (FCS_RATES), both 50 Hz, are stale after three
+// frames, as the sensors are (v1.30, the flight simulator's FS2a).
+constexpr std::uint32_t kPilotStaleFrames = 3;
+constexpr std::uint32_t kRatesStaleFrames = 3;
 // FCS_PERF_STATUS.fuel_efficiency's largest encodable value.
 constexpr double kMaxFuelEfficiency = 65.535;
 
@@ -72,7 +76,17 @@ public:
     void step(const icd::FcsSensors* sensors, const icd::FcsTerrain* terrain, const icd::BcastEngEngineStatus* engine,
               std::uint32_t frame) noexcept;
 
-    // Commands, each applied only when its cmd_seq is new (ICD README section 5).
+    // The flight control law's frame (v1.30, FS2a), after step(). `pilot_input` is the FCS_PILOT_INPUT received
+    // this frame and `gyros` the FCS_RATES, each null if none arrived. The law is the one the pilot station asks for
+    // while its input is fresh and vouched for and the computer is NORMAL or DEGRADED, SURFACE otherwise; NORMAL is
+    // flown as DIRECT until its laws exist (FS2b). Under DIRECT the ailerons, elevator and rudder follow the stick
+    // and pedals percent for percent; leaving DIRECT puts those three back to neutral, so a lost stick cannot hold a
+    // deflection. FCS_SURFACE_STATUS.law reports the law flown.
+    void fly(const icd::FcsPilotInput* pilot_input, const icd::FcsRates* gyros, std::uint32_t frame) noexcept;
+
+    // Commands, each applied only when its cmd_seq is new (ICD README section 5). Under a law other than SURFACE,
+    // an FCS_SURFACE_CMD for the ailerons, elevator or rudder is refused (REJECTED_STATE); flaps and spoilers
+    // are still taken.
     void command_mode(const icd::FcsModeCmd& cmd) noexcept;
     void command_surface(const icd::FcsSurfaceCmd& cmd) noexcept;
 
@@ -87,6 +101,10 @@ public:
     [[nodiscard]] const icd::FcsSurfaceStatus& surfaces() const noexcept { return surfaces_; }
     [[nodiscard]] icd::TerminalState state() const noexcept { return status_.state; }
     [[nodiscard]] bus::BitWord bit() const noexcept { return bit_; }
+    [[nodiscard]] icd::FcsLaw law() const noexcept { return surfaces_.law; }
+    // The rate gyros as last received, and whether they are fresh this frame (for FS2b's laws).
+    [[nodiscard]] const icd::PlantRates& rates() const noexcept { return last_rates_; }
+    [[nodiscard]] bool rates_fresh() const noexcept { return rates_fresh_; }
 
     // The two decision functions, exposed so tests can table them against the Python.
     static icd::FcsGcasAlerts evaluate_gcas(const icd::PlantSensors& s, const TerrainClearance& clearance,
@@ -112,6 +130,13 @@ private:
     icd::EngEngineStatus last_engine_{};
     bool have_engine_{false};
     std::uint32_t last_engine_frame_{0};
+    icd::PilotInput last_pilot_{};
+    bool have_pilot_{false};
+    std::uint32_t last_pilot_frame_{0};
+    icd::PlantRates last_rates_{};
+    bool have_rates_{false};
+    std::uint32_t last_rates_frame_{0};
+    bool rates_fresh_{false};
     std::uint32_t self_test_started_{0};
     bool self_test_running_{false};
     bus::BitWord bit_{};

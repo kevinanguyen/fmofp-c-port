@@ -121,6 +121,13 @@ class JsbsimFlight:
         model.latitude = fdm["position/lat-geod-deg"]
         model.longitude = (fdm["position/long-gc-deg"] + 180.0) % 360.0 - 180.0
 
+    def rates(self):
+        """The body rates (deg/s: roll right, nose up, nose right positive) and the sideslip (deg, the wind from the
+        right positive), as the rate gyros and the sideslip vane would measure them (PLANT_RATES)."""
+        fdm = self.fdm
+        return (math.degrees(fdm["velocities/p-rad_sec"]), math.degrees(fdm["velocities/q-rad_sec"]),
+                math.degrees(fdm["velocities/r-rad_sec"]), fdm["aero/beta-deg"])
+
     def height_above_ground_ft(self):
         return self.fdm["position/h-agl-ft"]
 

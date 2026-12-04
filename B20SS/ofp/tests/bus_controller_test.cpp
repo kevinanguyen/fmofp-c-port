@@ -721,7 +721,9 @@ TEST(BusController, APlantMessageIsRelayedToTheFlightControlComputer) {
     wait_for_syncs(fcs, 3);
     plant.stop();
     fcs.stop();
-    EXPECT_EQ(3U, bc->stats().relays);
+    // Three 50 Hz relays a frame between the two since v1.30: PLANT_SENSORS and PLANT_RATES to the FCS,
+    // FCS_SURFACE_STATUS to the plant.
+    EXPECT_EQ(9U, bc->stats().relays);
     EXPECT_EQ(0U, bc->terminal(27).no_response);
     EXPECT_EQ(0U, bc->terminal(5).no_response);
 
@@ -739,7 +741,7 @@ TEST(BusController, APlantMessageIsRelayedToTheFlightControlComputer) {
     EXPECT_DOUBLE_EQ(1500.0, decoded.payload.altitude);
     EXPECT_DOUBLE_EQ(-4500.0, decoded.payload.vertical_speed);
     EXPECT_EQ(fmofp::icd::GearPosition::UP, decoded.payload.gear);
-    EXPECT_EQ(3U, fcs.process().terminal().counters().receives);
+    EXPECT_EQ(6U, fcs.process().terminal().counters().receives);  // FCS_SENSORS and FCS_RATES each frame
 }
 
 TEST(BusController, RefusesABadConfiguration) {

@@ -424,6 +424,10 @@ aircraft up over the bus (`do surface ELEVATOR 20` from the prompt does the same
 without the jsbsim package): the trimmed start over Tinker flying straight and level for a minute, each surface
 command's direction in JSBSim's signs, the engines' thrust as throttles, the walk and unit 36 unchanged, and the real
 FCS's `FCS_SURFACE_CMD` pitching the JSBSim aircraft up over the bus.
+`test_pilot_station.py` holds the flight simulator's FS2a (ICD v1.30): the pilot station's controls and script
+(`py -m fmofp_pilot`, RT 29), each flight model's `PLANT_RATES`, and over the bus the station asking the real FCS
+for its DIRECT law, the FCS flying the plant's surfaces from the stick at 50 Hz, and the SURFACE law with neutral
+surfaces once the stick is let go. The FCS's law logic is `flight_control_test.cpp`'s `FlightControlLaw` tests.
 `test_cli_shortcuts.py` holds the prompt's unit 35 commands: `do NAME` (upstream's canned messages by name, each
 an ICD command: `do wx SURVEILLANCE 150`, `do tgt-lock 3`, `do attitude roll=10`; `do` lists them), `mode
 DAY|NIGHT|NVG [display ...]` (every display's mode command; the demo's `--mode`), and `test SUITE` (upstream's

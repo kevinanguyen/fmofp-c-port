@@ -99,6 +99,7 @@ class FlightDynamics:
         self.pitch_rate = 0.0
         self.yaw_rate = 0.0
         self.beta = 0.0
+        self.turn_rate = 0.0  # deg/s the bank adds to the heading (the flight simulator's PLANT_RATES, v1.30)
         self.commands = 0
 
     def command(self, surfaces):
@@ -124,6 +125,7 @@ class FlightDynamics:
         model.pitch = new['pitch']
         speed_mps = max(MIN_SPEED_KT, model.speed) * MPS_PER_KT
         turn_dps = math.degrees(G * math.tan(math.radians(max(-80.0, min(80.0, model.roll)))) / speed_mps)
+        self.turn_rate = turn_dps
         model.heading = (new['yaw'] + turn_dps * dt) % 360
         along = -G * math.sin(math.radians(model.pitch)) / MPS_PER_KT  # kt/s the weight takes off a climb
         model.speed += ((thrust_speed_kt(thrust_pct) - model.speed) / SPEED_TIME_CONSTANT_S + along) * dt
