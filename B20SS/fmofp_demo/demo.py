@@ -740,9 +740,10 @@ def main(argv=None):
     parser.add_argument("--headless", action="store_true", help="displays without windows (offscreen Qt)")
     parser.add_argument("--no-displays", action="store_true", help="only the plant, the partitions and the bus")
     parser.add_argument("--no-events", action="store_true", help="no scripted flight")
-    parser.add_argument("--hold", default="heading=0,speed=450",
+    parser.add_argument("--hold", default=None,
                         help="plant quantities held constant (default heading=0,speed=450: the SAR's ground scene lies "
-                             "along the northbound track from home, the lake abeam at 65 s; give '' to free them)")
+                             "along the northbound track from home, the lake abeam at 65 s; give '' to free them; "
+                             "none by default with --fdm jsbsim, whose aircraft is not to be held)")
     parser.add_argument("--seed", type=int, default=None, help="the plant's random seed")
     parser.add_argument("--log-dir", default=None, help="where the programs' logs go (default: logs/demo)")
     parser.add_argument("--settle", type=float, default=4.0, help="seconds to let the programs start before the bus")
@@ -753,9 +754,17 @@ def main(argv=None):
                         help="the display windows' theme (modern: the holographic PFD and MFD, fed from the bus)")
     parser.add_argument("--walk", action="store_true",
                         help="the plant's random walk instead of the flight dynamics the FCS's surfaces fly (unit 36)")
+    parser.add_argument("--fdm", choices=("dynamics", "walk", "jsbsim"), default=None,
+                        help="the plant's flight model (default dynamics; walk is --walk; jsbsim, a JSBSim aircraft over "
+                             "Tinker AFB, needs requirements-flightsim.txt: FLIGHT_SIM.md)")
     parser.add_argument("--mode", choices=("day", "night", "nvg"), type=str.lower, default=None,
                         help="the six displays' lighting mode, sent on the bus at 0.5 s (their DSP_*_MODE_CMD)")
     args = parser.parse_args(argv)
+    if args.walk and args.fdm not in (None, "walk"):
+        parser.error("--walk is --fdm walk: give one or the other")
+    args.fdm = args.fdm or ("walk" if args.walk else "dynamics")
+    if args.hold is None:
+        args.hold = "" if args.fdm == "jsbsim" else "heading=0,speed=450"
 
     paths = binaries(args.build or default_build_dir())
     missing = missing_binaries(paths)
@@ -792,8 +801,8 @@ def main(argv=None):
     code = 1
     try:
         plant = [sys.executable, "-m", "fmofp_plant", "--port-base", str(args.port_base), "--quiet"]
-        if not args.walk:
-            plant.append("--dynamics")  # the aircraft flies the FCS's commanded surfaces (unit 36)
+        if args.fdm != "walk":
+            plant += ["--fdm", args.fdm]  # the aircraft flies the FCS's commanded surfaces (unit 36; FS1's jsbsim)
         if args.seed is not None:
             plant += ["--seed", str(args.seed)]
         if args.hold:

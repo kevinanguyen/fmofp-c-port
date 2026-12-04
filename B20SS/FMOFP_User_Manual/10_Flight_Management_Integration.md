@@ -17,7 +17,7 @@ state, GPS pseudoranges, weather, terrain, traffic, the ground, radio fields, em
 electrical system, the cabin, hydraulic pressures and airframe gauges. Each part has its own seeded random generator
 (`--seed N` repeats a flight).
 
-The aircraft's flight state is flown one of two ways:
+The aircraft's flight state is flown one of three ways (`py -m fmofp_plant --fdm walk|dynamics|jsbsim`):
 
 - **Flight dynamics** (`--dynamics`, the demo's default since unit 36): upstream's `FlightDynamicsProcessor` driven by
   the flight control computer's commanded surface deflections (`FCS_SURFACE_STATUS`, relayed to the plant). Each
@@ -27,6 +27,14 @@ The aircraft's flight state is flown one of two ways:
   With no command it flies straight and level.
 - **The random walk** (the plant's default, and every test's; `py -m fmofp_demo --walk`): the original flight control
   computer's walk of altitude, speed, heading and attitude at 10 Hz.
+- **JSBSim** (`--fdm jsbsim`, the flight simulator's unit FS1, `FLIGHT_SIM.md`; needs `py -m pip install -r
+  requirements-flightsim.txt`): a six-degree-of-freedom JSBSim aircraft, the stock B747 until the B-2-like flying
+  wing exists, flown from the same commanded deflections and stepped every frame. It starts trimmed at 10,000 ft and
+  250 kt over Tinker AFB, heading north, the engines at the trimmed thrust; each engine's thrust is its two
+  throttles' setting. It is a real aircraft without fly-by-wire yet: more thrust climbs it, an engine pulled back
+  yaws it, and a bank left alone becomes a spiral dive (the demo's scripted flight shows all three). GPS fixes at
+  Tinker are poor (four coplanar satellites of the frozen constellation), and the mission's waypoints lie near
+  0 N 0 E.
 
 `--hold name=value,...` freezes quantities (`heading=0,speed=450` is the demo's, so the SAR's ground stays abeam).
 

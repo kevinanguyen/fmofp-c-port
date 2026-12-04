@@ -1,7 +1,7 @@
 """The plant terminal.
 
     py -m fmofp_plant [--port-base 51000] [--syncs 0] [--seed N] [--terrain-ft ELEVATION]
-                      [--lat 0.0] [--lon 0.0]
+                      [--lat 0.0] [--lon 0.0] [--fdm walk|dynamics|jsbsim]
                       [--gps-noise-m 3.0] [--gps-clock-bias-us 1.0] [--gps-outage]
                       [--no-weather] [--no-traffic] [--no-ground] [--no-electrical] [--no-utilities]
                       [--hold altitude=1500,vertical_speed=-4500,...] [--quiet]
@@ -36,7 +36,12 @@ terminal commands it (PLANT_GEN_CMD).
 aircraft into a known situation. --dynamics (unit 36, the demo's) flies the aircraft
 instead of walking it: upstream's FlightDynamicsProcessor driven by the flight
 control computer's commanded deflections (PLANT_FCS_SURFACES), with the turn, the
-climb and the thrust's speed added (fmofp_plant.dynamics).
+climb and the thrust's speed added (fmofp_plant.dynamics). --fdm jsbsim (the flight
+simulator's unit FS1, FLIGHT_SIM.md) flies a JSBSim aircraft from the same commands
+(fmofp_plant.jsbsim_fdm): stepped every frame, starting trimmed at 10,000 ft and 250 kt
+over Tinker AFB unless --lat and --lon say otherwise; it needs the jsbsim package
+(requirements-flightsim.txt). --fdm walk (the default) and --fdm dynamics are the other
+two; --dynamics is --fdm dynamics.
 """
 
 import argparse
@@ -62,6 +67,7 @@ from fmofp_plant.rf import RfWorld
 from fmofp_plant.sensors import SensorScanWorld
 from fmofp_plant.terrain import FlatTerrain, HillTerrain, profile_message
 from fmofp_plant.dynamics import FlightDynamics
+from fmofp_plant import jsbsim_fdm
 from fmofp_plant.traffic import TrafficWorld, ownship_enu, ownship_velocity
 from fmofp_plant.weather import WeatherWorld
 
@@ -69,6 +75,7 @@ PLANT_RT = PlantSensors.RT
 SYNC_HZ = 50
 WALK_HZ = 10  # the FCC's update rate
 SYNCS_PER_WALK = SYNC_HZ // WALK_HZ
+FDMS = ("walk", "dynamics", "jsbsim")  # the plant's flight models (--fdm)
 GPS_HZ = 1  # GPSSystem.UPDATE_INTERVAL_S
 SYNCS_PER_GPS = SYNC_HZ // GPS_HZ
 WEATHER_HZ = 1
@@ -175,7 +182,12 @@ class PlantModel:
     def __init__(self, seed=None, terrain=None, latitude=HOME_LATITUDE, longitude=HOME_LONGITUDE,
                  gps_noise_m=3.0, gps_clock_bias_us=1.0, gps_outage=False, weather=True, traffic=True,
                  ground=True, rf=True, satellite_after_s=None, esm=True, scan_sensors=True, electrical=True,
-                 utilities=True, dynamics=False):
+                 utilities=True, dynamics=False, fdm=None):
+        fdm = fdm or ("dynamics" if dynamics else "walk")
+        if fdm not in FDMS:
+            raise ValueError(f"no flight model {fdm!r}; one of {', '.join(FDMS)}")
+        self.fdm = fdm
+        dynamics = fdm == "dynamics"
         self.rng = random.Random(seed)
         # With dynamics the aircraft flies the FCS's commanded deflections (unit 36, fmofp_plant.dynamics) instead of
         # the FCC's random walk; the walk's generator is then not drawn from, the other worlds' are unchanged.
@@ -231,8 +243,19 @@ class PlantModel:
         self.gps_epoch = 0
         self.gps_noise = None  # per satellite, drawn by new_gps_epoch()
         self.hold = {}
+        # With jsbsim a JSBSim aircraft flies the FCS's commands (FS1, fmofp_plant.jsbsim_fdm), trimmed at this
+        # starting state, and owns the position too; it is stepped every frame (step_every_frame).
+        self.jsbsim = None
+        if fdm == "jsbsim":
+            self.speed = jsbsim_fdm.START_SPEED_KT
+            self.jsbsim = jsbsim_fdm.JsbsimFlight(self)
         if self.traffic is not None:
             self.traffic.populate(self.ownship_enu())
+
+    @property
+    def step_every_frame(self):
+        """True when the flight model is stepped each 50 Hz frame instead of at the walk's 10 Hz."""
+        return self.jsbsim is not None
 
     def ownship_enu(self):
         """Metres east, north and up of the aircraft from home, the traffic's frame."""
@@ -261,7 +284,11 @@ class PlantModel:
         self.angle_of_attack = min(25, self.angle_of_attack)
 
     def fly(self, dt):
-        """One step of the flight state: the dynamics model with --dynamics, the FCC's random walk otherwise."""
+        """One step of the flight state: JSBSim with --fdm jsbsim, the dynamics model with --dynamics, the FCC's
+        random walk otherwise."""
+        if self.jsbsim is not None:
+            self.jsbsim.step(self, dt, [e.thrust for e in self.engines.engines])
+            return
         if self.dynamics is None:
             self.adjust()
             return
@@ -269,13 +296,14 @@ class PlantModel:
         self.dynamics.step(self, dt, sum(e.thrust for e in engines) / len(engines))
 
     def surface_command(self, words):
-        """A PLANT_FCS_SURFACES received: the deflections the dynamics model flies. True when applied."""
-        if self.dynamics is None:
+        """A PLANT_FCS_SURFACES received: the deflections the flight model flies. True when applied."""
+        flown = self.jsbsim if self.jsbsim is not None else self.dynamics
+        if flown is None:
             return False
         status, message = PlantFcsSurfaces.decode(words)
         if status != Status.OK:
             return False
-        self.dynamics.command(message.payload)
+        flown.command(message.payload)
         return True
 
     def move(self, dt):
@@ -284,7 +312,11 @@ class PlantModel:
         The same dead-reckoning rates flightManagementSystem.update_flight_data
         derived (knots to feet per second to degrees per second), so the
         navigation terminal's prediction between fixes matches the motion.
+        With --fdm jsbsim the aircraft's position is JSBSim's: only the world moves.
         """
+        if self.jsbsim is not None:
+            self.move_world(dt)
+            return
         gs_kts = self.value("speed")
         heading_rad = math.radians(self.value("heading"))
         gs_dps_lat = (gs_kts * 1.68781) / (111_000 / 0.3048)
@@ -293,6 +325,10 @@ class PlantModel:
         self.longitude += gs_dps_lon * math.sin(heading_rad) * dt
         self.latitude = max(-90.0, min(90.0, self.latitude))
         self.longitude = (self.longitude + 180.0) % 360.0 - 180.0
+        self.move_world(dt)
+
+    def move_world(self, dt):
+        """The weather, the traffic and the ground scene, for dt seconds."""
         if self.weather is not None:
             self.weather.update(dt)
         if self.traffic is not None:
@@ -659,8 +695,11 @@ class PlantTerminal:
             self.publish_engine()
         if self.syncs % SYNCS_PER_GPS == 0:
             self.model.new_gps_epoch()
+        if self.model.step_every_frame:
+            self.model.fly(1.0 / SYNC_HZ)
         if self.syncs % SYNCS_PER_WALK == 0:
-            self.model.fly(1.0 / WALK_HZ)
+            if not self.model.step_every_frame:
+                self.model.fly(1.0 / WALK_HZ)
             self.model.move(1.0 / WALK_HZ)
             self.publish_gps()  # the receiver's output follows the aircraft; the epoch count says when a fix is new
         if self.syncs % SYNCS_PER_WEATHER == 0:
@@ -719,8 +758,10 @@ def main(argv=None):
     parser.add_argument("--seed", type=int, default=None, help="random seed, for repeatable runs")
     parser.add_argument("--terrain-ft", type=float, default=None,
                         help="flat terrain at this elevation everywhere (default: the hills of fmofp_plant.terrain)")
-    parser.add_argument("--lat", type=float, default=HOME_LATITUDE, help="starting latitude, degrees")
-    parser.add_argument("--lon", type=float, default=HOME_LONGITUDE, help="starting longitude, degrees")
+    parser.add_argument("--lat", type=float, default=None,
+                        help="starting latitude, degrees (default: 0, or Tinker AFB with --fdm jsbsim)")
+    parser.add_argument("--lon", type=float, default=None,
+                        help="starting longitude, degrees (default: 0, or Tinker AFB with --fdm jsbsim)")
     parser.add_argument("--gps-noise-m", type=float, default=3.0, help="pseudorange noise, 1 sigma")
     parser.add_argument("--gps-clock-bias-us", type=float, default=1.0, help="true receiver clock bias")
     parser.add_argument("--gps-outage", action="store_true", help="no satellite is ever visible")
@@ -739,17 +780,29 @@ def main(argv=None):
     parser.add_argument("--hold", type=parse_hold, default={}, help="name=value,... held constant")
     parser.add_argument("--dynamics", action="store_true",
                         help="fly the flight control computer's commanded deflections (PLANT_FCS_SURFACES) with the "
-                             "flight dynamics model instead of the random walk")
+                             "flight dynamics model instead of the random walk (--fdm dynamics)")
+    parser.add_argument("--fdm", choices=FDMS, default=None,
+                        help="the flight model: the random walk (default), unit 36's dynamics, or a JSBSim aircraft "
+                             "flown from the FCS's commanded deflections (needs requirements-flightsim.txt)")
     parser.add_argument("--quiet", action="store_true")
     args = parser.parse_args(argv)
+    fdm = args.fdm or ("dynamics" if args.dynamics else "walk")
+    if args.dynamics and fdm != "dynamics":
+        parser.error("--dynamics is --fdm dynamics: give one or the other")
+    if fdm == "jsbsim" and not jsbsim_fdm.available():
+        parser.error("--fdm jsbsim needs the jsbsim package: py -m pip install -r requirements-flightsim.txt")
+    home = (jsbsim_fdm.TINKER_LATITUDE, jsbsim_fdm.TINKER_LONGITUDE) if fdm == "jsbsim" else (HOME_LATITUDE,
+                                                                                              HOME_LONGITUDE)
+    latitude = home[0] if args.lat is None else args.lat
+    longitude = home[1] if args.lon is None else args.lon
 
     terrain = None if args.terrain_ft is None else FlatTerrain(args.terrain_ft)
-    model = PlantModel(seed=args.seed, terrain=terrain, latitude=args.lat, longitude=args.lon,
+    model = PlantModel(seed=args.seed, terrain=terrain, latitude=latitude, longitude=longitude,
                        gps_noise_m=args.gps_noise_m, gps_clock_bias_us=args.gps_clock_bias_us,
                        gps_outage=args.gps_outage, weather=not args.no_weather, traffic=not args.no_traffic,
                        ground=not args.no_ground, rf=not args.no_rf, satellite_after_s=args.satellite_after,
                        esm=not args.no_esm, scan_sensors=not args.no_sensors, electrical=not args.no_electrical,
-                       utilities=not args.no_utilities, dynamics=args.dynamics)
+                       utilities=not args.no_utilities, fdm=fdm)
     model.hold = args.hold
     plant = PlantTerminal(model, args.port_base)
     status = plant.init()
