@@ -12,7 +12,7 @@ target_link_libraries(fmofp_rt_stub PRIVATE ofp::rt_process ofp::bc ofp::icd ofp
 
 # Flight control: the first ported partition. The logic is a library so the
 # tests can drive it frame by frame; fmofp_fcs puts it on the bus.
-add_library(ofp_fcs STATIC fcs/src/flight_control.cpp)
+add_library(ofp_fcs STATIC fcs/src/flight_control.cpp fcs/src/control_laws.cpp)
 add_library(ofp::fcs ALIAS ofp_fcs)
 add_dependencies(ofp_fcs ofp_icd_generate)
 target_include_directories(ofp_fcs PUBLIC fcs/include)
@@ -20,6 +20,11 @@ target_link_libraries(ofp_fcs PUBLIC ofp::bus ofp::icd PRIVATE ofp::flight)
 
 add_executable(fmofp_fcs fcs/src/main.cpp)
 target_link_libraries(fmofp_fcs PRIVATE ofp::fcs ofp::rt_process ofp::bc ofp::warnings)
+
+# fmofp_fcs_tool steps the flight control logic from stdin, frame by frame, so a Python harness can fly the
+# plant's JSBSim aircraft with the real laws faster than real time (the flight simulator's FS2b). Test support.
+add_executable(fmofp_fcs_tool fcs/tools/fcs_tool.cpp)
+target_link_libraries(fmofp_fcs_tool PRIVATE ofp::fcs ofp::warnings)
 
 # Navigation: the GPS solver and the GPS / dead-reckoning fusion as a library,
 # fmofp_nav on the bus, and fmofp_nav_tool, which exposes the pure functions on

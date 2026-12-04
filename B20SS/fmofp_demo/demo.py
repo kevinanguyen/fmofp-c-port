@@ -58,7 +58,7 @@ from fmofp_bus.icd.enums import (Affiliation, AvionicsCommand, LruHealth, CommsC
                                  PowerCommand, RadioMode, SensorCommand, SensorId, SmsCommand, SurfaceCommand, EcsCommand,
                                  FdmCommand, GearPosition, HydraulicCommand,
                                  RwrBand, TargetKind, ThreatType, UnitKind, WaypointType, Weapon, AewcMode, EngineCommand, EngineSelect, FmsFlightMode, FuelTank, LockStatus, SarMode,
-                                 Ssm, ControlSurface,
+                                 Ssm, ControlSurface, FcsLaw,
                                  TargetingMode, TerminalState, TfrMode, TrackFilter, WeatherMode)
 from fmofp_bus.monitor import Monitor
 from fmofp_bus.status import Status
@@ -87,7 +87,24 @@ NAMES = {PLANT_RT: "plant", m.FcsStatus.RT: "FCS", m.NavSolution.RT: "nav", m.Fm
          m.DspTsdStatus.RT: "TSD", m.DspSmsStatus.RT: "SMS", m.MsnStatus.RT: "mission",
          m.ComStatus.RT: "comms", m.DefStatus.RT: "defensive", m.SnsStatus.RT: "sensors", m.PwrStatus.RT: "power",
          m.FsfStatus.RT: "surfaces", m.EcsStatus.RT: "ECS", m.HydStatus.RT: "hydraulics", m.AfrStatus.RT: "airframe",
-         m.FdmStatus.RT: "FDM", m.AvnStatus.RT: "avionics", m.CasAlerts.RT: "CAS", m.SmsStatus.RT: "stores"}
+         m.FdmStatus.RT: "FDM", m.AvnStatus.RT: "avionics", m.CasAlerts.RT: "CAS", m.SmsStatus.RT: "stores",
+         m.PilotInput.RT: "pilot"}
+PILOT_RT = m.PilotInput.RT
+# With --fdm jsbsim the pilot station (RT 29, py -m fmofp_pilot) flies the aircraft through the FCS's fly-by-wire NORMAL
+# law (FLIGHT_SIM.md's FS2b), in place of surface_events(), whose elevator and aileron commands NORMAL refuses: a
+# pull to a few degrees more pitch, held; a push back; a bank to the right, held; wings level. `SECONDS LAW PITCH ROLL
+# PEDALS` lines (fmofp_pilot.station.parse_script).
+PILOT_SCRIPT = """# the demo's stick (fmofp_demo): NORMAL from the start, hands off
+1 NORMAL 0 0 0
+53 NORMAL 40 0 0
+55 NORMAL 0 0 0
+58 NORMAL -40 0 0
+60 NORMAL 0 0 0
+64 NORMAL 0 50 0
+66 NORMAL 0 0 0
+70 NORMAL 0 -50 0
+72 NORMAL 0 0 0
+"""
 
 Event = namedtuple("Event", "seconds what message")
 
@@ -115,7 +132,7 @@ def mode_events(mode_name, seconds=0.5):
             for name, message in display_mode_commands(mode, cmd_seq=201)]
 
 
-def default_events():
+def default_events(fdm="dynamics"):
     """The scripted flight. The cmd_seq values start at 201 so they never collide with the radar display
     window's own numbering, which starts at 1 (a command with the same cmd_seq as the last one is ignored)."""
     return sorted([
@@ -239,7 +256,7 @@ def default_events():
               m.ComCmd(cmd_seq=203, command=CommsCommand.DATALINK_SEND, message_id=1, priority=2)),
         Event(86.0, "comms: a radio transmission (FAILED while the field strength is under 20 %)",
               m.ComCmd(cmd_seq=204, command=CommsCommand.RADIO_TRANSMIT, message_id=2)),
-    ] + surface_events() + briefing_events(), key=lambda event: event.seconds)
+    ] + (surface_events() if fdm != "jsbsim" else []) + briefing_events(), key=lambda event: event.seconds)
 
 
 def briefing_events():
@@ -449,6 +466,9 @@ class Dashboard:
             if fms is not None:
                 text += f" weapons {fms.weapons.name}"
             parts.append(text)
+        law = self.latest.get(m.FcsSurfaceStatus)
+        if law is not None and law.law != FcsLaw.SURFACE:  # the pilot station's stick (FS2a/FS2b)
+            parts.append(f"FCS {law.law.name} ail {law.ailerons:+.1f} el {law.elevator:+.1f} rud {law.rudder:+.1f}")
         gcas = self.latest.get(m.FcsGcasAlerts)
         if gcas is not None:
             codes = [code for bit, code in (("pullup", "PULLUP"), ("sink_rate", "SINK RATE"), ("terrain", "TERRAIN"),
@@ -653,6 +673,9 @@ def banner(args, terminals, events, log_dir, paths):
               "  SMS window: the weapon stations, colour-coded by state, and the signature strip; MASTER ARM follows\n"
               "    the FMS's weapons state (ARMED from the COMBAT event at 30 s); the stations are the stores\n"
               "    management terminal's (RT 28): a MK-82 released at 36 s, station 2 armed at 37 s.")
+    if args.fdm == "jsbsim" and not args.no_events:
+        print("  pilot station (RT 29): the stick through the FCS's NORMAL law, " + "; ".join(
+            line for line in PILOT_SCRIPT.splitlines() if line and not line.startswith("#")))
     if events:
         print("  scripted flight: " + "; ".join(f"{e.seconds:.0f} s {e.what}" for e in events))
     print("  stop with Ctrl-C" + (f"; runs for {args.seconds:.0f} s" if args.seconds > 0 else ""))
@@ -779,7 +802,8 @@ def main(argv=None):
         print(f"fmofp_demo: note: {shown(stale)} is newer than the binaries; rebuild if the C++ or the ICD changed")
     log_dir = args.log_dir or os.path.join(B20SS, "logs", "demo")
     os.makedirs(log_dir, exist_ok=True)
-    events = [] if args.no_events else default_events()
+    events = [] if args.no_events else default_events(args.fdm)
+    pilot = args.fdm == "jsbsim"  # the stick flies the JSBSim aircraft through the NORMAL law
     if args.mode and not args.no_displays:
         events = sorted(mode_events(args.mode) + events, key=lambda event: event.seconds)
     if args.seconds > 0.0:
@@ -787,7 +811,7 @@ def main(argv=None):
     script = os.path.join(log_dir, "events.txt")
     if events:
         write_script(script, events)
-    terminals = [PLANT_RT] + [rt for _, rt in PARTITIONS]
+    terminals = [PLANT_RT] + [rt for _, rt in PARTITIONS] + ([PILOT_RT] if pilot else [])
     if not args.no_displays:
         terminals += [rt for _, rt in DISPLAYS]
 
@@ -808,6 +832,12 @@ def main(argv=None):
         if args.hold:
             plant += ["--hold", args.hold]
         programs.start("plant", plant)
+        if pilot:
+            pilot_script = os.path.join(log_dir, "pilot.txt")
+            with open(pilot_script, "w", encoding="utf-8") as f:
+                f.write(PILOT_SCRIPT if not args.no_events else "")
+            programs.start("pilot", [sys.executable, "-m", "fmofp_pilot", "--port-base", str(args.port_base), "--quiet",
+                                     "--script", pilot_script])
         for name, _ in PARTITIONS:
             programs.start(name, [paths[name], "--port-base", str(args.port_base), "--quiet"])
         if not args.no_displays:

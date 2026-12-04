@@ -442,7 +442,7 @@ TEST(FlightControlLaw, DirectFlysTheSurfacesFromTheStickPercentForPercent) {
     EXPECT_EQ(Ssm::NORMAL, fc.surfaces().elevator_ssm);
 }
 
-TEST(FlightControlLaw, NormalIsFlownAsDirectUntilItsLawsExist) {
+TEST(FlightControlLaw, NormalWithoutTheRateGyrosIsFlownAsDirect) {
     FlightControl fc;
     flying(fc);
     const FcsPilotInput in = stick(FcsLaw::NORMAL, 20.0, 0.0, 0.0);
@@ -542,6 +542,64 @@ TEST(FlightControlLaw, TheLawEncodesInTheSurfaceStatus) {
     ASSERT_EQ(Status::kOk, FcsSurfaceStatus::decode(w, back));
     EXPECT_EQ(FcsLaw::DIRECT, back.law);
     EXPECT_DOUBLE_EQ(-100.0, back.elevator);
+}
+
+FcsRates gyros(double p = 0.0, double q = 0.0, double r = 0.0) {
+    FcsRates g{};
+    g.payload.roll_rate_ssm = Ssm::NORMAL;
+    g.payload.pitch_rate_ssm = Ssm::NORMAL;
+    g.payload.yaw_rate_ssm = Ssm::NORMAL;
+    g.payload.sideslip_ssm = Ssm::NORMAL;
+    g.payload.roll_rate = p;
+    g.payload.pitch_rate = q;
+    g.payload.yaw_rate = r;
+    return g;
+}
+
+TEST(FlightControlLaw, NormalFliesTheFlyByWireLawWhileItsInputsAreFresh) {
+    FlightControl fc;
+    flying(fc);
+    FcsSurfaceCmd trim{};
+    trim.surface = ControlSurface::ELEVATOR;
+    trim.cmd_seq = 1;
+    trim.position = -6.0;
+    fc.command_surface(trim);
+    const FcsSensors in = as_fcs(sensors(10000, 0));
+    const FcsRates r = gyros();
+    const FcsPilotInput hands_off = stick(FcsLaw::NORMAL, 0.0, 0.0, 0.0);
+    fc.fly(&hands_off, &r, 1);
+    EXPECT_EQ(FcsLaw::NORMAL, fc.surfaces().law);
+    EXPECT_DOUBLE_EQ(-6.0, fc.surfaces().elevator) << "engaged on the surfaces as they were";
+    const FcsPilotInput aft = stick(FcsLaw::NORMAL, 50.0, 0.0, 0.0);
+    fc.step(&in, nullptr, nullptr, 2);
+    fc.fly(&aft, &r, 2);
+    EXPECT_GT(fc.surfaces().elevator, -6.0) << "aft stick, a nose-up rate asked for";
+    EXPECT_NEAR(2.5, fc.normal_law().pitch_rate_demand_dps(), 0.01);
+    // The gyros stop: the law falls back to DIRECT, the stick on the surfaces.
+    std::uint32_t frame = 3;
+    for (; frame < 3 + fmofp::fcs::kRatesStaleFrames; ++frame) {
+        fc.step(&in, nullptr, nullptr, frame);
+        fc.fly(&aft, nullptr, frame);
+    }
+    EXPECT_EQ(FcsLaw::DIRECT, fc.surfaces().law);
+    EXPECT_DOUBLE_EQ(50.0, fc.surfaces().elevator);
+    // They come back: NORMAL again.
+    fc.step(&in, nullptr, nullptr, frame);
+    fc.fly(&aft, &r, frame);
+    EXPECT_EQ(FcsLaw::NORMAL, fc.surfaces().law);
+}
+
+TEST(FlightControlLaw, NormalNeedsItsSensorsVouchedFor) {
+    FlightControl fc;
+    flying(fc);
+    PlantSensors bad = sensors(10000, 0);
+    bad.aoa_ssm = Ssm::FAILURE_WARNING;
+    const FcsSensors in = as_fcs(bad);
+    fc.step(&in, nullptr, nullptr, 2);
+    const FcsRates r = gyros();
+    const FcsPilotInput normal = stick(FcsLaw::NORMAL, 0.0, 0.0, 0.0);
+    fc.fly(&normal, &r, 2);
+    EXPECT_EQ(FcsLaw::DIRECT, fc.surfaces().law) << "no angle of attack, no protection: DIRECT";
 }
 
 }  // namespace

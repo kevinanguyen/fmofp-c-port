@@ -12,6 +12,7 @@ add_executable(ofp_tests
     schedule_test.cpp
     bus_controller_test.cpp
     flight_control_test.cpp
+    control_laws_test.cpp
     gps_solver_test.cpp
     navigation_test.cpp
     flight_management_test.cpp

@@ -31,8 +31,12 @@ The aircraft's flight state is flown one of three ways (`py -m fmofp_plant --fdm
   requirements-flightsim.txt`): a six-degree-of-freedom JSBSim aircraft, the stock B747 until the B-2-like flying
   wing exists, flown from the same commanded deflections and stepped every frame. It starts trimmed at 10,000 ft and
   250 kt over Tinker AFB, heading north, the engines at the trimmed thrust; each engine's thrust is its two
-  throttles' setting. It is a real aircraft without fly-by-wire yet: more thrust climbs it, an engine pulled back
-  yaws it, and a bank left alone becomes a spiral dive (the demo's scripted flight shows all three). GPS fixes at
+  throttles' setting. Left to the FCS's surface commands it is a real aircraft without fly-by-wire: more thrust
+  climbs it, an engine pulled back yaws it, and a bank left alone becomes a spiral dive. With the demo's
+  `--fdm jsbsim` the pilot station (RT 29, `py -m fmofp_pilot`) flies it instead through the FCS's NORMAL
+  fly-by-wire law (FS2b): the stick commands pitch and roll rates and the law holds the attitude it is let go at
+  (a bank past 33 degrees rolls back to 33), the rudder trims the demo's asymmetric thrust away, and the angle of
+  attack, load factor and pitch are limited. The demo's PFD line shows `FCS NORMAL` and the surfaces it flies. GPS fixes at
   Tinker are poor (four coplanar satellites of the frozen constellation), and the mission's waypoints lie near
   0 N 0 E.
 

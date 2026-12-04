@@ -29,13 +29,13 @@ the others' work, merge `port/cpp` into this branch (never the other way until D
 |---|---|---|---|
 | FS1 | JSBSim flight model in the plant behind `--fdm jsbsim`, airborne over Tinker, nav checked there | 1.5 | DONE 2026-12-03 (nav measured, its fix is FS6) |
 | FS2a | The fly-by-wire's plumbing: rate gyros (PLANT_RATES), the pilot station (RT 29), the FCS's laws SURFACE / DIRECT / NORMAL, the surfaces at 50 Hz (ICD v1.30) | 1 | DONE 2026-12-03 |
-| FS2b | Fly-by-wire control laws in the C++ FCS (NORMAL: rate command, attitude hold, protections, yaw damper and turn coordination; gains tuned against JSBSim with an `fmofp_fcs_tool`) | 1 | open |
+| FS2b | Fly-by-wire control laws in the C++ FCS (NORMAL: rate command, attitude hold, protections, yaw damper and turn coordination; gains tuned against JSBSim with an `fmofp_fcs_tool`) | 1 | DONE 2026-12-03 |
 | FS3 | The out-the-window view (CesiumJS, Photorealistic 3D Tiles) and pilot input over the bus | 2 | open |
 | FS4 | The B20SS flying-wing model for JSBSim (four engines, split rudders, elevons) | 1.5 | open |
 | FS5 | Real terrain around Tinker for terrain-following and the ground collision warning | 1 | open |
 | FS6 | GPS that works at Tinker: a constellation the frozen 12 cannot give (plant and C++ nav, an ICD change), and the mission's waypoints near Tinker | 1 | open |
 
-**Done: 2.5 / 9 = 27.8 %.** Next: FS2b (the laws), then FS6. FS2 became FS2a and FS2b on 2026-12-03 (1 each: the
+**Done: 3.5 / 9 = 38.9 %.** Next: FS6 (GPS at Tinker), then FS3. FS2 became FS2a and FS2b on 2026-12-03 (1 each: the
 plumbing found larger than the 1.5 first estimated). The weights are the agent's estimates, on `CLAUDE.md` section 2's scale.
 
 ## Known going in
@@ -122,3 +122,35 @@ plumbing found larger than the 1.5 first estimated). The weights are the agent's
   110-150 and 405-450) caught none; each is now a full second (its run 460 frames, was 450). `test_engine_e2e`
   wanted Main Left at exactly 10000 kg in the status after its top-up; it now allows the 5 kg it burns before the
   1 Hz sample. Nothing they test changed. (When this branch merges, Alee's and Kevin's tests get these edits too.)
+
+### 2026-12-03 - FS2b done: the fly-by-wire NORMAL law - by Derek's agent
+- *The law* (`ofp/partitions/fcs/control_laws.hpp/.cpp`, `NormalLaw`, new flight logic, no heap): pitch rate command
+  (full aft 5 deg/s) with attitude hold captured at stick release and the coordinated turn's pitch rate; roll rate
+  command (full 15 deg/s) with bank hold up to 33 deg (beyond, it rolls back to 33) and never past 60; elevator and
+  ailerons PI on the rate errors (the integrators are the trim, clamped at full travel); a yaw damper toward the
+  turn's yaw rate with sideslip PI (an engine out trimmed away) and the pedals on top; protections on the pitch-rate
+  demand (AoA 12, nz -1..2.5, pitch -15..30), the hold giving way while one pushes; gains scaled with
+  (250 kt / airspeed)^2, clamped 0.25..4. Engages bumpless on the surfaces as they are.
+- *The FCS*: NORMAL is flown while the sensors (pitch, roll, airspeed, AoA, g) and the rate gyros (p, q, r) are fresh
+  and NORMAL (sideslip optional), DIRECT otherwise and reported so. No ICD message changed; the `fcs_law` NORMAL doc
+  text was updated (v1.30 still).
+- *Tuning*: `fmofp_fcs_tool` (new, test support) steps the FCS's logic one frame a stdin line, so Python closes the
+  loop round the JSBSim B747 at 50 Hz faster than real time. Measured: hands off within 3 ft for 60 s; 50 % aft for
+  2 s, +3.7 deg of pitch, held; 10 deg of bank held within 1.5 deg for 20 s; 36 deg let go, back to 33.2; full aft,
+  pitch 30.3, AoA 12.8, nz 1.8; engine 2 to 20 %: roll under 0.2 deg, heading 0.85 deg, beta trimmed to 0 with
+  -12 % rudder, where DIRECT hands off spirals to 35 deg of bank and loses 1500 ft. The gains are the B747's; FS4
+  retunes them for the flying wing. The bank hold drifts a little in some cases (accepted).
+- *The demo*: with `--fdm jsbsim` it runs the pilot station (RT 29) with a NORMAL stick script (`PILOT_SCRIPT`: a pull,
+  a push, a bank right, wings level) in place of the FCS's elevator and aileron events, which NORMAL refuses; the
+  dashboard shows `FCS NORMAL` and the surfaces. Checked headless for 80 s: 20 terminals, no retries, the demo's
+  asymmetric thrust held by -22 % rudder.
+- *Tests*: `control_laws_test.cpp` (12 gtests: signs, holds, the 33/60 bank limits, each protection and the hold's
+  give-way, the turn formulas, the yaw terms, the integrators' trim and stops, the schedule); `FlightControlLaw`
+  gains NORMAL flown while fresh and DIRECT when the gyros stop or the AoA is not vouched for (the FS2a test renamed
+  `NormalWithoutTheRateGyrosIsFlownAsDirect`); `test_fcs_normal_law.py` (6, the closed loop above, needs jsbsim and
+  `FMOFP_FCS_TOOL`, which `verify.sh` now exports).
+- *Files*: `ofp/partitions/fcs/` (control_laws new, flight_control, tools/fcs_tool.cpp new),
+  `ofp/partitions/CMakeLists.txt`, `ofp/tests/` (control_laws_test.cpp new, flight_control_test.cpp,
+  CMakeLists.txt), `fmofp_bus/tests/test_fcs_normal_law.py` (new), `fmofp_demo/demo.py`, `fmofp_pilot/__init__.py`,
+  `icd/fmofp_icd.xml` (doc text), the generated `fmofp_bus/icd/` and `icd/ICD_TABLES.md`, `icd/README.md`,
+  `ofp/README.md`, the user manual's chapters 10 and 12, `verify.sh`, this file.

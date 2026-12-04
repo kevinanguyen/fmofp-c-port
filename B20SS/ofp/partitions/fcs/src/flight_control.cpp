@@ -200,11 +200,17 @@ void FlightControl::fly(const icd::FcsPilotInput* pilot_input, const icd::FcsRat
         have_pilot_ && frame - last_pilot_frame_ < kPilotStaleFrames && usable(last_pilot_.inputs_ssm);
     const bool flying = status_.state == TerminalState::NORMAL || status_.state == TerminalState::DEGRADED;
 
+    const bool sensors_fresh = have_sensors_ && frame - last_sensor_frame_ < kSensorStaleFrames;
+    NormalLawInputs law_in{};
+    const bool normal_ready = normal_inputs(sensors_fresh, law_in);
+
     icd::FcsLaw flown = icd::FcsLaw::SURFACE;
     if (pilot_fresh && flying) {
         switch (last_pilot_.law_request) {
+            case icd::FcsLaw::NORMAL:
+                flown = normal_ready ? icd::FcsLaw::NORMAL : icd::FcsLaw::DIRECT;
+                break;
             case icd::FcsLaw::DIRECT:
-            case icd::FcsLaw::NORMAL:  // flown as DIRECT until FS2b's laws exist
                 flown = icd::FcsLaw::DIRECT;
                 break;
             case icd::FcsLaw::SURFACE:
@@ -213,7 +219,22 @@ void FlightControl::fly(const icd::FcsPilotInput* pilot_input, const icd::FcsRat
         }
     }
 
-    if (flown == icd::FcsLaw::DIRECT) {
+    if (flown == icd::FcsLaw::NORMAL) {
+        if (surfaces_.law != icd::FcsLaw::NORMAL) {
+            SurfaceDemand present{};
+            present.ailerons = surfaces_.ailerons;
+            present.elevator = surfaces_.elevator;
+            present.rudder = surfaces_.rudder;
+            normal_.engage(law_in, present);
+        }
+        const SurfaceDemand d = normal_.step(law_in, kFrameSeconds);
+        surfaces_.ailerons = d.ailerons;
+        surfaces_.elevator = d.elevator;
+        surfaces_.rudder = d.rudder;
+        surfaces_.ailerons_ssm = Ssm::NORMAL;
+        surfaces_.elevator_ssm = Ssm::NORMAL;
+        surfaces_.rudder_ssm = Ssm::NORMAL;
+    } else if (flown == icd::FcsLaw::DIRECT) {
         surfaces_.ailerons = std::clamp(last_pilot_.stick_roll, -100.0, 100.0);
         surfaces_.elevator = std::clamp(last_pilot_.stick_pitch, -100.0, 100.0);
         surfaces_.rudder = std::clamp(last_pilot_.pedals, -100.0, 100.0);
@@ -227,6 +248,31 @@ void FlightControl::fly(const icd::FcsPilotInput* pilot_input, const icd::FcsRat
         surfaces_.rudder = 0.0;
     }
     surfaces_.law = flown;
+}
+
+bool FlightControl::normal_inputs(bool sensors_fresh, NormalLawInputs& in) const noexcept {
+    const icd::PlantSensors& s = last_sensors_;
+    const icd::PlantRates& r = last_rates_;
+    if (!sensors_fresh || !rates_fresh_ || !usable(s.pitch_ssm) || !usable(s.roll_ssm) || !usable(s.airspeed_ssm) ||
+        !usable(s.aoa_ssm) || !usable(s.g_ssm) || !usable(r.roll_rate_ssm) || !usable(r.pitch_rate_ssm) ||
+        !usable(r.yaw_rate_ssm)) {
+        return false;
+    }
+    in.pitch_deg = s.pitch;
+    in.roll_deg = s.roll;
+    in.airspeed_kt = s.airspeed;
+    in.altitude_ft = usable(s.altitude_ssm) ? s.altitude : 0.0;
+    in.aoa_deg = s.angle_of_attack;
+    in.nz_g = s.g_force;
+    in.p_dps = r.roll_rate;
+    in.q_dps = r.pitch_rate;
+    in.r_dps = r.yaw_rate;
+    in.beta_valid = usable(r.sideslip_ssm);
+    in.beta_deg = in.beta_valid ? r.sideslip : 0.0;
+    in.stick_pitch_pct = last_pilot_.stick_pitch;
+    in.stick_roll_pct = last_pilot_.stick_roll;
+    in.pedals_pct = last_pilot_.pedals;
+    return true;
 }
 
 void FlightControl::invalidate_outputs() noexcept {

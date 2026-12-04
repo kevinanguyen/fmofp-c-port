@@ -115,7 +115,7 @@
     <enum id="fcs_law" bits="4" doc="The flight control law the flight control computer flies the surfaces by (v1.30, the flight simulator's FS2a, FLIGHT_SIM.md). SURFACE, the fail-safe zero, is the computer as it was before: FCS_SURFACE_CMD sets each surface">
       <value name="SURFACE" value="0" doc="FCS_SURFACE_CMD sets each surface's deflection (the power-up law, and the law whenever the pilot station's input is stale or invalid)"/>
       <value name="DIRECT" value="1" doc="The surfaces follow the pilot station's stick and pedals, percent for percent"/>
-      <value name="NORMAL" value="2" doc="Fly-by-wire: the stick commands rates and holds attitudes, with protections (FS2b; until then flown as DIRECT and reported as DIRECT)"/>
+      <value name="NORMAL" value="2" doc="Fly-by-wire: the stick commands pitch and roll rates and the law holds the attitude it is let go at, with angle of attack, load factor, pitch and bank protections, a yaw damper and turn coordination (FS2b); flown as DIRECT, and reported so, while a sensor or rate gyro it needs is missing"/>
     </enum>
     <enum id="track_filter" bits="4" doc="Which tracks the targeting radar reports; classes from radar_data_fusion (HOSTILE, FRIENDLY, UNKNOWN)">
       <value name="ALL" value="0"/>

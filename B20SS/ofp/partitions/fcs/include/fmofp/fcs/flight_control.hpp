@@ -5,6 +5,7 @@
 #include <cstdint>
 
 #include <fmofp/bus/remote_terminal.hpp>
+#include <fmofp/fcs/control_laws.hpp>
 #include <fmofp/bus/status.hpp>
 #include <fmofp/icd/messages.hpp>
 
@@ -47,6 +48,8 @@ constexpr std::uint32_t kEngineStaleFrames = 30;
 // frames, as the sensors are (v1.30, the flight simulator's FS2a).
 constexpr std::uint32_t kPilotStaleFrames = 3;
 constexpr std::uint32_t kRatesStaleFrames = 3;
+// The partition's frame, the laws' time step (50 Hz).
+constexpr double kFrameSeconds = 0.02;
 // FCS_PERF_STATUS.fuel_efficiency's largest encodable value.
 constexpr double kMaxFuelEfficiency = 65.535;
 
@@ -78,8 +81,9 @@ public:
 
     // The flight control law's frame (v1.30, FS2a), after step(). `pilot_input` is the FCS_PILOT_INPUT received
     // this frame and `gyros` the FCS_RATES, each null if none arrived. The law is the one the pilot station asks for
-    // while its input is fresh and vouched for and the computer is NORMAL or DEGRADED, SURFACE otherwise; NORMAL is
-    // flown as DIRECT until its laws exist (FS2b). Under DIRECT the ailerons, elevator and rudder follow the stick
+    // while its input is fresh and vouched for and the computer is NORMAL or DEGRADED, SURFACE otherwise. NORMAL
+    // (FS2b, control_laws.hpp) is flown while the sensors and rate gyros it needs are fresh and vouched for, and
+    // falls back to DIRECT when they are not; it engages on the surfaces as they are. Under DIRECT the ailerons, elevator and rudder follow the stick
     // and pedals percent for percent; leaving DIRECT puts those three back to neutral, so a lost stick cannot hold a
     // deflection. FCS_SURFACE_STATUS.law reports the law flown.
     void fly(const icd::FcsPilotInput* pilot_input, const icd::FcsRates* gyros, std::uint32_t frame) noexcept;
@@ -105,6 +109,7 @@ public:
     // The rate gyros as last received, and whether they are fresh this frame (for FS2b's laws).
     [[nodiscard]] const icd::PlantRates& rates() const noexcept { return last_rates_; }
     [[nodiscard]] bool rates_fresh() const noexcept { return rates_fresh_; }
+    [[nodiscard]] const NormalLaw& normal_law() const noexcept { return normal_; }
 
     // The two decision functions, exposed so tests can table them against the Python.
     static icd::FcsGcasAlerts evaluate_gcas(const icd::PlantSensors& s, const TerrainClearance& clearance,
@@ -130,6 +135,10 @@ private:
     icd::EngEngineStatus last_engine_{};
     bool have_engine_{false};
     std::uint32_t last_engine_frame_{0};
+    // The NORMAL law's inputs from the last sensors, rates and pilot input; false when one it needs is missing.
+    [[nodiscard]] bool normal_inputs(bool sensors_fresh, NormalLawInputs& in) const noexcept;
+
+    NormalLaw normal_{};
     icd::PilotInput last_pilot_{};
     bool have_pilot_{false};
     std::uint32_t last_pilot_frame_{0};

@@ -77,7 +77,7 @@ export_binaries() {
     # Python's subprocess wants native paths on Windows (K:/..., not /k/...).
     WB="$(cygpath -m "$BUILD" 2>/dev/null || echo "$BUILD")"
     export FMOFP_BC="$WB/bc/fmofp_bc$exe"
-    for p in fcs nav nav_tool fms radar radar_tool engine engine_tool mission mission_tool comms defensive defensive_tool sensor sensor_tool power power_tool surfaces surfaces_tool ecs hydraulics airframe fdm utilities_tool avionics avionics_tool cas cas_tool stores stores_tool; do
+    for p in fcs fcs_tool nav nav_tool fms radar radar_tool engine engine_tool mission mission_tool comms defensive defensive_tool sensor sensor_tool power power_tool surfaces surfaces_tool ecs hydraulics airframe fdm utilities_tool avionics avionics_tool cas cas_tool stores stores_tool; do
         export "FMOFP_$(echo "$p" | tr '[:lower:]' '[:upper:]')=$WB/partitions/fmofp_$p$exe"
     done
 }

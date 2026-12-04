@@ -428,6 +428,11 @@ FCS's `FCS_SURFACE_CMD` pitching the JSBSim aircraft up over the bus.
 (`py -m fmofp_pilot`, RT 29), each flight model's `PLANT_RATES`, and over the bus the station asking the real FCS
 for its DIRECT law, the FCS flying the plant's surfaces from the stick at 50 Hz, and the SURFACE law with neutral
 surfaces once the stick is let go. The FCS's law logic is `flight_control_test.cpp`'s `FlightControlLaw` tests.
+`test_fcs_normal_law.py` holds FS2b, the NORMAL fly-by-wire law closed round the JSBSim aircraft faster than real
+time (`fmofp_fcs_tool`, the FCS's logic stepped one frame a line; `FMOFP_FCS_TOOL`, skipped without it or jsbsim):
+hands off it holds altitude, the stick's rates and the holds where it is let go, a steep bank back to 33 degrees,
+full aft stick held to the pitch, angle of attack and load factor limits, and an engine out trimmed away where
+DIRECT spirals. The law itself, term by term, is `control_laws_test.cpp`.
 `test_cli_shortcuts.py` holds the prompt's unit 35 commands: `do NAME` (upstream's canned messages by name, each
 an ICD command: `do wx SURVEILLANCE 150`, `do tgt-lock 3`, `do attitude roll=10`; `do` lists them), `mode
 DAY|NIGHT|NVG [display ...]` (every display's mode command; the demo's `--mode`), and `test SUITE` (upstream's

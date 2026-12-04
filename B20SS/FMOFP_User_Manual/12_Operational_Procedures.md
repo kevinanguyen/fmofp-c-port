@@ -23,7 +23,7 @@ and plays the scripted flight. Ctrl-C stops everything. `py FMOFP/Main.py` does 
 | `--no-events` | no scripted flight |
 | `--hold heading=0,speed=450` | plant quantities held (the default; `--hold ""` frees them) |
 | `--walk` | the plant's random walk instead of the flight dynamics |
-| `--fdm dynamics|walk|jsbsim` | the plant's flight model (jsbsim: a JSBSim aircraft over Tinker AFB, no holds by default; chapter 10) |
+| `--fdm dynamics|walk|jsbsim` | the plant's flight model (jsbsim: a JSBSim aircraft over Tinker AFB, no holds by default; the pilot station, RT 29, flies a scripted stick through the FCS's NORMAL law; chapter 10) |
 | `--seed N` | a repeatable sky, traffic and ground |
 | `--theme classic|modern|night` | the displays' theme (modern: the holographic PFD and MFD) |
 | `--mode day|night|nvg` | every display's lighting mode at 0.5 s |

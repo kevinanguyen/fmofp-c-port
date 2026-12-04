@@ -485,7 +485,7 @@ The flight control law the flight control computer flies the surfaces by (v1.30,
 |---|---|---|---|
 | 0 | SURFACE |  | FCS_SURFACE_CMD sets each surface's deflection (the power-up law, and the law whenever the pilot station's input is stale or invalid) |
 | 1 | DIRECT |  | The surfaces follow the pilot station's stick and pedals, percent for percent |
-| 2 | NORMAL |  | Fly-by-wire: the stick commands rates and holds attitudes, with protections (FS2b; until then flown as DIRECT and reported as DIRECT) |
+| 2 | NORMAL |  | Fly-by-wire: the stick commands pitch and roll rates and the law holds the attitude it is let go at, with angle of attack, load factor, pitch and bank protections, a yaw damper and turn coordination (FS2b); flown as DIRECT, and reported so, while a sensor or rate gyro it needs is missing |
 
 ### `track_filter` (4 bits)
 
