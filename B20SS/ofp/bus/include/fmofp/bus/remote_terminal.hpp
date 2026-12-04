@@ -100,7 +100,7 @@ public:
     void request_service(std::uint8_t sa) noexcept;
     void set_subsystem_flag(bool set) noexcept { subsystem_flag_ = set; }
     void set_terminal_flag(bool set) noexcept { terminal_flag_ = set; }
-    void set_bit(const BitWord& bit) noexcept { bit_ = bit; }
+    void set_bit(const BitWord& word) noexcept { bit_ = word; }
     [[nodiscard]] const BitWord& bit() const noexcept { return bit_; }
 
     // Each returns true once per event, then false until the next one. The

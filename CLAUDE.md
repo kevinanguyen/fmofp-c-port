@@ -194,7 +194,8 @@ person may continue it in their next session; when it is green it is rebased ont
   `main` (the default branch: fast-forwarded to `port/cpp` that day, it had been the Python of 2026-09-29; it does
   not follow by itself, so whoever wants it current pushes `port/cpp` onto it again, fast-forward only) and
   `port/flight-sim` (Dclothier's, the third contributor: a flight simulator view for the interns; created
-  2026-11-18 at `c55ff8c`, nothing of its own yet; not ours to touch). **Deleted that day**: `bug/SSTR-001` to
+  2026-11-18 at `c55ff8c`; since 2026-12-03 its own plan and units are `FLIGHT_SIM.md` on that branch, outside this
+  file's meter (section 8); not ours to touch). Derek's machine is set up and green (section 7, 2026-12-03). **Deleted that day**: `bug/SSTR-001` to
   `-007` and `intern-canonical`, the Python-era training tickets; a `git bundle` of them is on Kevin's machine
   only (`.claude/archive/sstr-python-era/`, outside the repository). Wherever this file still says those branches
   are on the fork, or that item 1 of the punch list waits on Kevin, this line is the newer one. **Next, Kevin's
@@ -1374,6 +1375,21 @@ SSTR authoring (what the program shows, and what a planted bug can and cannot do
   letters missing (it counts lit pixels). A display ticket with a C++ cause first needs the picture to depend on
   something a partition computes, through a subclass in `fmofp_display` (`holographic.rewrite_methods` replaces a
   frozen method's fixed list without copying the method).
+
+- cppcheck 2.22 (MSYS2's on 2026-11-17) reports `shadowFunction` where 2.21 did not: `set_bit(const BitWord& bit)`
+  beside the accessor `bit()` in `remote_terminal.hpp` failed the gate on a new machine. Same rule as section 4.3:
+  the parameter is `word` (2026-12-03).
+
+Working on Derek's machine (Windows 11, set up 2026-11-17)
+- Python 3.13.17 from python.org by winget (`Python.Python.3.13`), the requirements in its user site. The `py`
+  launcher is `%LOCALAPPDATA%\Programs\Python\Launcher\py.exe`, on the PATH of shells started after the install
+  only: in an older Git Bash, `export PATH="/c/Users/dpclo/AppData/Local/Programs/Python/Launcher:$PATH"` before
+  `verify.sh`, or it falls back to `python3`, the Store shim.
+- MSYS2 by winget (`MSYS2.MSYS2`), section 5.2's packages: g++ 16.2, cmake 4.5, ninja 1.13.2, gtest 1.18,
+  **cppcheck 2.22**, gcovr 8.8. No clang-tidy or gdb yet. The clone sits under OneDrive, in a path with spaces.
+- `.vs/` (Visual Studio's) is in the clone and ignored by git: leave it.
+- `core.autocrlf` is true: `verify.sh icd` leaves the four `fmofp_bus/icd` files and `ICD_TABLES.md` "modified"
+  with an empty `git diff --ignore-cr-at-eol`, as on the other two machines: `git restore` them.
 
 ---
 
@@ -3260,6 +3276,20 @@ done before this file existed are condensed from the private session notes.
 - *Files*: this file.
 - *Tests and numbers*: `verify.sh icd` OK (documents only). Meter unchanged, 37.5 / 37.5 = 100 %.
 
+### 2026-12-03 - Derek's machine set up; the gate green; the flight simulator kept on its own branch - by Derek's agent
+- *What*: the first session on Derek's machine (2026-11-17, Windows 11): section 5's setup (Python 3.13 and
+  MSYS2 by winget, section 6's notes), then `verify.sh` until green. One finding: cppcheck 2.22 reports
+  `shadowFunction` on `remote_terminal.hpp`'s `set_bit` parameter, renamed `word` (section 6). Paused, then
+  resumed 2026-12-03 after units 33-38 and the SSTR work had landed; nothing of this session was pushed before.
+- *The flight simulator*: Derek's units (a JSBSim flight model behind `--fdm jsbsim` beside unit 36's
+  `--dynamics`, fly-by-wire in the C++ FCS, a CesiumJS out-the-window view with pilot input over the bus, a B-2
+  flying-wing model, terrain around Tinker AFB) are planned and tracked in `FLIGHT_SIM.md` on `port/flight-sim`,
+  not in section 2 (section 8). Each finished unit lands here as one green commit and is logged here then.
+- *Files*: `B20SS/ofp/bus/include/fmofp/bus/remote_terminal.hpp` (one parameter renamed), this file.
+- *Tests and numbers*: `verify.sh` OK (icd cpp py load) on 2026-11-17 at `6b45b36` plus the rename: Python 329
+  OK in 71 s, ctest 2/2, cppcheck clean, load 111 messages for 25 terminals, 8680 us. On `86e4c61` plus the
+  rename, 2026-12-03: OK again, Python 390 OK in 98 s, ctest 2/2, cppcheck clean, load 111 messages, 8784 us. Meter unchanged, 37.5 / 37.5 = 100 %.
+
 ---
 
 ## 8. Decisions (append-only: date, who, what, why)
@@ -3538,3 +3568,12 @@ done before this file existed are condensed from the private session notes.
   the tickets exist. Pictures of terminal output are images of the captured text, and say so.
 - 2026-11-29, Kevin ("veyr veyr very well done! go ahead and push the changes"): `radar-init` is accepted as
   built, the waiting radars and the start-up report included, and is pushed.
+- 2026-12-03, Derek: the flight simulator (his units, decided 2026-11-17: the pilot flies through C++ fly-by-wire
+  control laws in the FCS; the aircraft as close to a B-2 as possible, a custom JSBSim flying-wing model with a
+  stock JSBSim aircraft until it is ready; the flight starts at Tinker AFB; the view is CesiumJS over Google
+  Photorealistic 3D Tiles in the browser, joystick or keyboard input sent back over the bus) is tracked in
+  `FLIGHT_SIM.md` on `port/flight-sim`, outside this file's meter, which stays at 100 %: Kevin's entry of
+  2026-11-29 already holds the branch as separate work, and the unit numbers first chosen (33-37) were taken.
+  JSBSim joins the plant as a third flight model (`--fdm jsbsim`); the random walk stays the default and unit 36's
+  `--dynamics` is unchanged. Built on `port/flight-sim`; each finished unit lands on `port/cpp` as one green
+  commit. No Google API key is ever committed.
