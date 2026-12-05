@@ -25,7 +25,7 @@ pushed; never delete a line.
 |---|---|---|---|---|---|---|---|---|
 | radar-init | No Initialization of Radar Systems | Kevin | 2026-11-29 | `partitions/radar/src/main.cpp`, `start_radars()` | The demo's `start-up report:` lines; the four radars' state before their first command | The targeting, SAR, TFR and AEWC radars wait, INITIALIZING, until their first command (2 s into a scripted flight), then lag about a second | none | pushed 2026-11-29 |
 | nav-cardinals | Navigation Display Missing Cardinal Directions | Kevin | 2026-12-05 | `partitions/fms/src/flight_management.cpp`, a new `fill_compass_rose()`; five new fields `rose_*` in `FMS_FLIGHT_DATA` | The N, E, S, W letters on the MFD's Navigation page; the `rose_*` fields | Nothing else: every other field of `FMS_FLIGHT_DATA` is untouched | v1.30 | pushed 2026-12-05 |
-| nav-ring | Navigation Display Missing Compass Presentation | Kevin | 2026-12-05 | `partitions/mission/src/mission_computer.cpp`, where `MSN_STATUS` is filled: the line that vouches for the navigation display's range scale; one new field `nav_range` in the eight spare bits of `MSN_STATUS` | The ring (circle) on the MFD's Navigation page and its range label; the `nav_range` field | Nothing else: the letters on that page are `nav-cardinals`' and stay; every other field of `MSN_STATUS` is untouched | v1.31 | being built, local on Kevin's machine |
+| nav-ring | Navigation Display Missing Compass Presentation | Kevin | 2026-12-05 | `partitions/mission/src/mission_computer.cpp`, where `MSN_STATUS` is filled: the line that vouches for the navigation display's range scale; one new field `nav_range` in the eight spare bits of `MSN_STATUS` | The ring (circle) on the MFD's Navigation page and its range label; the `nav_range` field | Nothing else: the letters on that page are `nav-cardinals`' and stay; every other field of `MSN_STATUS` is untouched | v1.31 | built 2026-12-05, awaiting Kevin's review, local on Kevin's machine |
 
 ## How the branches are laid out
 
@@ -75,14 +75,15 @@ Rough bands: 5-7 is 1 point, 8-11 is 2, 12-16 is 3, 17-21 is 5, 22-25 is 10.
 |---|---|---|---|
 | 1 | Some of several repeated lines missing | 1 | radar-init |
 | 2 | A block of code missing, to be written with a helper and the pattern around it | 1 | nav-cardinals |
+| 2 | A condition the wrong way round (the two outcomes exchanged) | 1 | nav-ring |
 
 ## What is out of service or changed while each bug is in (the independence table)
 
 | SSTR | File and function | What it changes that others must not rely on | What it leaves alone |
 |---|---|---|---|
 | radar-init | `B20SS/ofp/partitions/radar/src/main.cpp`, `start_radars()` | Before their first command the targeting, SAR, terrain-following and AEWC radars report INITIALIZING (not NORMAL) and so does the radar terminal's TERM_STATUS; the start-up report has one line, not six. For a second or so after a radar's first command its picture can lag the clean build (its first block is empty; the SAR waits for the next ground scene). | Every radar works normally from its first mode command or the mission phase's allocation (2 s into the scripted flight). Avionics fault table, crew alerts and every other terminal are as in the clean build. |
-
 | nav-cardinals | `B20SS/ofp/partitions/fms/src/flight_management.cpp`, `fill_compass_rose()` | The five `rose_*` fields of `FMS_FLIGHT_DATA` read zero with `rose_ssm` FAILURE_WARNING; the MFD's Navigation page has no N, E, S, W. | Every other field of `FMS_FLIGHT_DATA` (heading, position, attitude, speeds) and every other terminal and window; the avionics fault count and the crew alerts are as in the clean build. |
+| nav-ring | `B20SS/ofp/partitions/mission/src/mission_computer.cpp`, the last statement of `fill_status()` | `MSN_STATUS.nav_range` reads 0 while the mission computer runs; the MFD's Navigation page has no ring and no range label. | The letters on the same page; every other field of `MSN_STATUS` (phase, route, distance and bearing to the next waypoint, the briefing counts); the Mission page, the TSD, the radars' mission allocation; the avionics fault count and the crew alerts are as in the clean build. |
 
 **Rules that follow for later SSTRs**: none may put its bug in `start_radars()` or the lines of `main.cpp`
 around it; none may have a symptom that is "radar X shows INITIALIZING / NORMAL at start-up" or that is read
@@ -91,8 +92,11 @@ be checked against the lag noted above. From `nav-cardinals`: none may put its b
 `bearing_from_nose()`; none may have a symptom on the Navigation page's letters; **a bug that makes the FMS's
 sensed heading stale, invalid or not finite would also take the letters away** (the rose needs a good heading),
 so a later ticket about the heading must be confined so that the FMS still has one, or the two tickets are
-told to Kevin as a clash. The Navigation page's circle is still fixed Python drawing: a ticket about the circle
-(the Python-era SSTR-003) has no C++ cause yet.
+told to Kevin as a clash. From `nav-ring`: none may put its bug in `fill_status()`'s last statement or in
+`nav_display_range()`; none may have a symptom on the Navigation page's ring or its range label; **a bug that
+leaves the mission computer neither NORMAL nor DEGRADED, or that stops the MFD hearing `MSN_STATUS`, would
+also take the ring away**, so a later ticket about the mission computer's state must be told to Kevin as a
+clash. The MFD's Navigation page now has two tickets (letters, ring): no third on that page.
 
 ## The entries
 
@@ -129,3 +133,27 @@ told to Kevin as a clash. The Navigation page's circle is still fixed Python dra
   bug in: six lines, FAILURE_WARNING; this fixed, radar bug in: one line, NORMAL; clean: six lines, NORMAL. The
   five radars were operating by 6 s in all four.
 - **Branches**: `sstr/nav-cardinals/bug` `ca16f68`, `sstr/nav-cardinals/fix` `d868734`.
+
+### nav-ring: "Navigation Display Missing Compass Presentation"
+
+- **Status**: built locally 2026-12-05, awaiting Kevin's review before any push. Details: `nav-ring/README.md`
+  (with a suggested title for the port: "Compass Ring Missing on MFD Navigation Page").
+- **Points**: 2. Reach 1, trail 3, disguise 2, fix 1, knowledge 2 = 9.
+- **Kind**: a condition the wrong way round (the two outcomes of one `? :` exchanged).
+- **Where**: `B20SS/ofp/partitions/mission/src/mission_computer.cpp`, the last statement of `fill_status()`. One
+  file, one line.
+- **Seen**: on the MFD window as soon as it opens (it opens on Navigation): no ring and no range label; the
+  letters are there.
+- **Prep in the clean code**: ICD v1.31, `MSN_STATUS.nav_range` (the navigation display's range scale, chosen
+  by the mission computer), the MFD's Navigation page drawing its ring and range label from it (commit
+  `e506863`, local until Kevin agrees).
+- **Tests the bug fails** (to leave out of the interns' copy): gtest
+  `MissionComputerTest.TheNavRangeIsVouchedForOnlyWhileRunning`; Python `test_mission_e2e` and `test_display_e2e`
+  (its subtest "the navigation display's range scale").
+- **Together-check, 2026-12-05** (section 9.6 of the root `CLAUDE.md`, by hand, 12 s scripted flights, the three
+  probes read on each build): clean: out, out, out; this bug alone: radar out, letters out, ring in; all three
+  bugs: in, in, in; all but this one: radar in, letters in, ring out. **Merge check**: the three reference fixes
+  applied as patches to the all-bugs tree in all six orders, each exactly, the result equal to the clean tree
+  each time.
+- **Numbering**: at least four numbers away from `nav-cardinals` (the same window).
+- **Branches**: `sstr/nav-ring/bug` `9e12b7e`, `sstr/nav-ring/fix` `ac00427`.

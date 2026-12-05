@@ -113,8 +113,10 @@ person may continue it in their next session; when it is green it is rebased ont
 - **ICD** v1.30 since `nav-cardinals`' clean-code addition of 2026-12-05 (the FMS's compass rose: `rose_ssm` and
   `rose_north`, `rose_east`, `rose_south`, `rose_west` in `FMS_FLIGHT_DATA`, 21 words to 25; no message, relay or
   listener added; **RT 13, the MFD, has no free receive subaddress left**, so anything new for the MFD rides in a
-  message it already hears). v1.30 was reviewed and pushed on 2026-12-05; **the next change takes v1.31** (claim
-  it in `sstr/LEDGER.md`'s claims table or here before using it). `B20SS/icd/fmofp_icd.xml`: 28 terminals, 168 message definitions
+  message it already hears). v1.30 was reviewed and pushed on 2026-12-05. **v1.31 is `nav-ring`'s**
+  (`MSN_STATUS.nav_range`, the navigation display's range scale, in that message's eight spare bits; nothing
+  added), built on Kevin's machine and on `origin` only once that SSTR is reviewed and pushed; **the next change
+  takes v1.32** (claim it in `sstr/LEDGER.md`'s claims table or here before using it). `B20SS/icd/fmofp_icd.xml`: 28 terminals, 168 message definitions
   (218 after per-terminal expansion), 58 message relays (15 broadcast), 24 block streams (12 layouts, 12 relayed
   copies), 9 mode codes, 89/89 legacy types mapped. The bus controller has a **command port** at `port_base + 34`
   since v1.23 (ICD README section 7): a client queues a receive transaction and is acknowledged with the
@@ -168,7 +170,8 @@ person may continue it in their next session; when it is green it is rebased ont
   before that part: 2-3 overruns with 23 terminals (13 right after the gate), 0 with 22; after it, with the
   optimised build (2026-11-11, section 7): three runs, 1500 frames each, 0 overruns in all three, worst frame 11.5, 9.5 and 9.7 ms (24-26 ms on the debug build the day before), 23/23 answering, 19 scripted commands sent; after unit 29 (2026-11-14, section 7): four runs, 0 overruns in each, worst frame 7.6-8.3 ms, every terminal's worst answer under 1.8 ms; after the repairs of that day, the machine hours into builds: four runs, 0 overruns in each, worst frame 11.7-14.9 ms. **That rise was the machine that afternoon, not the repairs** (measured 2026-11-17, section 7): the code before the repairs and each step after them, flown in turn with two fixed plant seeds, thirty flights: 0 overruns in every one, the five versions' median worst frame 6.8 to 7.6 ms (7.0 before the repairs, 7.4 at the head), the radar computer's mean answer 40 us and its worst 1.0 to 1.6 ms for every version; the one flight flown while the desktop was busy read 18.9 ms. `fmofp_bc --report` now says which terminal held each overrun frame up (section
   5.5).
-- **Tests**: Python 397 OK and 370 gtests with the compass rose of 2026-12-05 (393 and 368 after Alee's punch
+- **Tests**: Python 400 OK and 372 gtests with `nav-ring`'s range ring (local until pushed); 397 and 370 with
+  the compass rose of 2026-12-05 (393 and 368 after Alee's punch
   list phase 1; 390 since the radar start-up report of 2026-11-29; 388 before; `fmofp_bus/tests`, about 75 s on Kevin's machine, 90 s on Alee's); C++
   ctest 2/2 (355 hand-written gtests + generated ICD round-trip tests) on the debug build and on the optimised
   one, cppcheck clean; the whole Python suite also passes against the optimised build (`PRESET=<preset>-release
@@ -235,7 +238,9 @@ person may continue it in their next session; when it is green it is rebased ont
   the letters are that ticket's) and the circle is fixed Python drawing with no C++ behind it. **Kevin chose
   its own ticket ("Separate ring ticket", section 8): claimed as `nav-ring`, ICD v1.31 reserved**: the circle
   becomes the navigation display's range ring, its scale chosen by the mission computer and carried in
-  `MSN_STATUS`'s spare bits; the fault goes in the mission computer's C++. Being built on Kevin's machine;
+  `MSN_STATUS`'s spare bits; the fault goes in the mission computer's C++. Built on Kevin's machine
+  2026-12-05 (the clean addition `e506863` on the local `port/cpp`, `sstr/nav-ring/bug` `9e12b7e`,
+  `sstr/nav-ring/fix` `ac00427`, the write-up and pictures in `sstr/nav-ring/`; 2 points);
   until section 7 says it was reviewed and pushed it is local work awaiting his review. **The next ICD change
   after it takes v1.32.** **Since 2026-12-05 Alee authors SSTRs too,
   with his own agent: section 9 is the method for both agents, and the claims table at the head of
@@ -1423,6 +1428,21 @@ SSTR authoring (what the program shows, and what a planted bug can and cannot do
   detached `origin/port/cpp`, `git push origin HEAD:port/cpp`, then `git branch -f port/cpp <new>` (only while
   the main tree is not on `port/cpp`). The builder's local branches are rebased onto it afterwards
   (`git rebase --onto`), their code unchanged.
+- A message with spare bits takes a new field without growing: `nav-ring`'s `nav_range` is `MSN_STATUS`'s
+  eight spare bits, so no word, relay or load changed. Look for a `spare_N` in a message the display already
+  hears before adding words.
+- Gating part of a frozen method without copying it: `holographic.rewrite_methods`' "guards" kind wraps the
+  statements from one assignment up to another in `if self.<test>():` and can append a call inside the test
+  (`nav_rose.NAV_REWRITES`: the ring's two statements, then the range label). It refuses unless the run is the
+  expected number of statements in one block. Variables the rest of the method needs (`center`, `radius`) must
+  be assigned outside the guarded run.
+- A status struct that is not rebuilt each frame can still be safe from stale values: `MissionComputer::
+  fill_status()` writes every field on every call and runs at the end of every `step()`, `init()` and
+  `reset()`. Ask the builder which of the two it is before planting "the field is never vouched for".
+- The merge check on a CRLF checkout: `git apply --cached --check` against the index, not the working files
+  (the worktree's line endings make an exact patch look fuzzy).
+- Two tickets on one window: take three pictures at review, expected, this bug alone, and every bug in. The
+  last is what the interns' code shows and was Kevin's original "actual" for `nav-ring`.
 
 - cppcheck 2.22 (MSYS2's on 2026-11-17) reports `shadowFunction` where 2.21 did not: `set_bit(const BitWord& bit)`
   beside the accessor `bit()` in `remote_terminal.hpp` failed the gate on a new machine. Same rule as section 4.3:
@@ -3546,6 +3566,61 @@ done before this file existed are condensed from the private session notes.
   run 47571148695 green.
 - *Files*: this file.
 - *Tests and numbers*: `verify.sh icd` OK (documents only). Meter unchanged, 37.5 / 37.5 = 100 %.
+
+### 2026-12-05 - the third SSTR built: nav-ring (ICD v1.31, the navigation display's range ring; the scale vouched for the wrong way round) - by Kevin's agent
+- *State*: **local on Kevin's machine, awaiting his review** (section 9.2 rule 3). The entry after this one will
+  say when it was pushed; until then `origin` has none of it but its claim (`92eb731`).
+- *Between the last entry and this one*: Kevin told how the interns will work (section 8: a shared parent
+  branch per team of up to four; tickets handed out by number, the same to every team), which became section
+  9.2's rules 10 and 11 and the merge check of 9.6; then chose "Separate ring ticket".
+- *CI*: `41c53fe` (the push of `nav-cardinals`, the first run with ICD v1.30) run 47576390284 all green, the
+  lint and `linux-asan` among them; `698e6a2` run 47576743348 green.
+- *The clean code first* (`e506863`, ICD v1.31): `MSN_STATUS`'s eight spare bits (word 7, bits 7-0) are
+  `nav_range`, the navigation display's range scale in nm; no word, message or relay added, the load unchanged.
+  In the mission computer: `nav_display_range(route_active, distance_nm)` (declared in the header with its
+  constants: the smallest of 10, 20, 40, 80, 160 that holds the distance to the next waypoint, 160 beyond, 40
+  with no waypoint ahead or a distance that is not finite or is negative) and, as the last statement of
+  `fill_status()`, the scale vouched for only while the computer is running (NORMAL or DEGRADED), else
+  `kNavRangeNone` (0). The standard MFD's Navigation page draws its ring only while its `BCAST_MSN_STATUS` is
+  fresh with a range above 0, and then a label (`10 NM`) at the ring's lower right
+  (`holographic.rewrite_methods` gained a "guards" kind; `nav_rose.py`; the frozen file not edited; the letters'
+  rewrite untouched and independent). Tests: gtests for the scale and the vouching; feed, render (all four
+  combinations of letters and ring), display e2e and mission e2e tests. `ofp/README.md`, the manual's MFD
+  chapter, the ICD README (v1.31 paragraph, a section 2 row, the table, the revision row).
+- *The bug* (`sstr/nav-ring/bug`, `9e12b7e`): that statement's two outcomes exchanged
+  (`running ? kNavRangeNone : nav_display_range(...)`): one line, one file, the comment above it left saying
+  what it should do. A running mission computer sends 0 and the MFD draws no ring and no label; the letters
+  stay. *The fix* (`sstr/nav-ring/fix`, `ac00427`): the outcomes back; the diff of the clean commit and the fix
+  branch is empty.
+- *Points*: 2: reach 1, trail 3, disguise 2, fix 1, knowledge 2 = 9. Suggested title for the port: "Compass
+  Ring Missing on MFD Navigation Page" (the write-up has the description).
+- *How*: an Opus 5.5 subagent built to a written design and ran the evidence; the agent read the diffs, the
+  gate log, the bug build's test logs and the three pictures itself. `origin` had not moved, so no rebase.
+- *Evidence*: `msg MSN_STATUS` at 6 s of a scripted flight: clean `nav_range = 10`, bug 0, the state NORMAL in
+  both; with `--no-events` clean 40, bug 0. Forty-second flights, bug beside clean: the dashboard's fields
+  alike, `AVN` identical every second, 25/25 answering; the differences are the plant's draws (no seed). Three
+  pictures from the real MFD window: ring, label and letters; letters only; with all three bugs in, nothing
+  under the title (Kevin's original "actual").
+- *Together-check and merge check* (section 9.6, by hand; three tickets now): four builds, the three probes on
+  each: clean out/out/out; this bug alone out/out/in; all three in/in/in; all but this one in/in/out. Both
+  earlier bugs cherry-picked without conflict. The three reference fixes applied as patches to the all-bugs
+  tree in all six orders, each exactly, the result the clean tree each time.
+- *Warnings / lessons*: section 6's five new lines. On the bug build `test_engine_e2e` failed once on one
+  unanswered plant poll (a 46 ms frame) and passed alone: a timing flake, not the bug's. The vouching statement
+  is 118 columns (the file already has 51 lines over the format's 100). The main tree's two build folders hold
+  v1.31 binaries, which is what the local `port/cpp` is.
+- *Files*: `B20SS/icd/{fmofp_icd.xml, README.md, ICD_TABLES.md}`, `B20SS/fmofp_bus/icd/*.py`,
+  `B20SS/ofp/partitions/mission/{include/fmofp/mission/mission_computer.hpp, src/mission_computer.cpp}`,
+  `B20SS/ofp/tests/{mission_computer_test.cpp, icd_messages_test.cpp}`, `B20SS/fmofp_display/{holographic.py,
+  nav_rose.py, systems_feed.py}`, `B20SS/fmofp_bus/tests/{test_display_e2e.py, test_display_feeds.py,
+  test_display_render.py, test_messages.py, test_mission_e2e.py}`, `B20SS/ofp/README.md`,
+  `B20SS/FMOFP_User_Manual/08_Multi_Function_Display.md`; `sstr/LEDGER.md`, `sstr/nav-ring/{README.md,
+  actual.png, expected.png, actual_all_bugs.png}`; this file.
+- *Tests and numbers*: `verify.sh` OK (icd cpp py load) on the clean commit: Python 400 OK (was 397), ctest 2/2
+  (372 gtests, was 370), cppcheck clean, load 111 messages for 25 terminals, 8760 us (unchanged). On the bug
+  branch: one gtest and two Python tests fail, as they should; it builds clean under `-Werror` and cppcheck
+  finds nothing. Not run: the lint and `linux-asan` (CI's, at the push); the NIGHT theme in a live window.
+  Meter unchanged, 37.5 / 37.5 = 100 %.
 
 ---
 
