@@ -245,7 +245,10 @@ person may continue it in their next session; when it is green it is rebased ont
   and anything else that names a planted bug is checked before it goes; (5) decide then whether the frozen
   Python logic the C++ was translated from goes along (it is a line-for-line reference for ported logic); (6)
   the `sstr/` folder (the ledger, each SSTR's write-up and pictures) does not go, and each entry of
-  `sstr/LEDGER.md` lists the tests its bug fails.
+  `sstr/LEDGER.md` lists the tests its bug fails; (7) the interns work three or four to a shared parent branch
+  and merge each finished ticket into it (Kevin, 2026-12-05, section 9.2 rule 10): the held-back tests are the
+  instructors' acceptance check once a parent branch has every fix (it should then equal the clean code), and
+  the expected and actual pictures of tickets that share a window are taken from the all-bugs build.
 - **2026-12-05 (Alee's agent, section 7)**: upstream's C24.1 fixed in the C++ FMS (empty `FMS_ATTITUDE_CMD` and
   `FMS_NAV_UPDATE_CMD` now `REJECTED_INVALID`; ICD README section 2), and `PRODUCTION_READINESS.md`, an analysis of
   what the port needs before a production release, put to both humans. Its first two findings are theirs to
@@ -3866,6 +3869,13 @@ done before this file existed are condensed from the private session notes.
 - 2026-12-05, Kevin ("Yes, push it"): `nav-cardinals` is accepted as built (the compass rose in
   `FMS_FLIGHT_DATA`, ICD v1.30, the letters turning with the heading; the missing block in the FMS as the
   fault; 2 points) and is pushed.
+- 2026-12-05, Kevin (how the interns will work): as an intern finishes a ticket they merge their solution into
+  a parent branch shared with about three other interns; they work the tickets together, and the goal is that
+  once every ticket is implemented their parent branch is a fully working program. What his agent drew from
+  it, either human may change it: section 9.2 rule 10 (fixes merge in any order without a conflict, touch only
+  hand-written C++ source, and together give back the clean code) and the merge check of section 9.6. It does
+  not by itself settle the clash put to him the same day (the compass ticket: its own ticket, joined with
+  `nav-cardinals`, or left out); that choice is still his.
 
 ---
 
@@ -3929,6 +3939,20 @@ Section 6's "SSTR authoring" lines are what the building has taught so far.
    file. It is a suggestion: the human decides the ticket's words. It goes in the review and in the write-up
    (`sstr/<name>/README.md`, "Suggested title and description for the port"), with a note on whether any
    wording would make the ticket easier or harder.
+10. **The interns merge their fixes into one shared branch** (Kevin, 2026-12-05). Three or four interns share a
+    parent branch; each fixes a ticket and merges it in, in whatever order they finish, and when every ticket is
+    merged the parent branch must be the whole, working program. So, beyond rule 2:
+    - any set of fixes, merged in any order, must build and fly: a fix never relies on another fix being in or
+      out;
+    - **two fixes must merge without a conflict**: not the same lines, not neighbouring lines (git treats
+      changes a line or two apart as one conflict), and as a rule not the same function; keep some unchanged
+      lines of code between any two tickets' places in one file;
+    - **a fix touches only hand-written C++ source**: never the ICD (`fmofp_icd.xml`), a generated file, a
+      build file or a document, where two interns' edits would collide and where a regeneration rewrites whole
+      files. Whatever a ticket needs in the ICD goes into the clean code before the bug is planted;
+    - every fix merged gives exactly the clean code: the sum of the reference fixes on the all-bugs tree is the
+      clean tree, and the full gate, with the tests that were held back, passes on it. That is the cohort's
+      final acceptance test.
 
 ### 9.3 The steps for one SSTR
 
@@ -4021,6 +4045,10 @@ on `origin`. Four things, in order, keep one from leaning on another.
    as one ticket of more points: rule 2 of 9.2).
    When all the tickets exist, before `sstr/interns` is made: the full table, every bug in and each single fix
    in turn, every probe read each time.
+   - *The merge check* (rule 10 of 9.2), each time a ticket is added and again at the end: on the all-bugs
+     tree, apply every ticket's fix as a patch, in several shuffled orders. Every patch must apply exactly
+     (no fuzz, no conflict) in every order, and the tree with all of them applied must equal the clean tree.
+     It is text only, needs no build, and is the first thing the together-check script does.
 
 A script that does the together-check from the probes (`sstr/`) is to be written with the second ticket; until
 it exists the steps above are done by hand, as they were for the first two.
