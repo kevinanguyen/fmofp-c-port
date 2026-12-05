@@ -908,7 +908,7 @@ void MissionComputer::fill_status() noexcept {
     const bool running = status_.state == TerminalState::NORMAL || status_.state == TerminalState::DEGRADED;
     // The navigation display's range scale (MSN_STATUS.nav_range). It is vouched for only while the
     // mission computer is running; 0 tells the display that no scale is vouched for, and it draws no ring.
-    status_.nav_range = running ? kNavRangeNone : nav_display_range(status_.route_active, status_.distance_to_next);
+    status_.nav_range = running ? nav_display_range(status_.route_active, status_.distance_to_next) : kNavRangeNone;
 }
 
 void MissionComputer::fill_plan() noexcept {
