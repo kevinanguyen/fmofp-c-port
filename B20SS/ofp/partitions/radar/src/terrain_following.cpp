@@ -245,9 +245,7 @@ void TerrainFollowing::apply_mode(const icd::RdrTfrModeCmd& cmd) noexcept {
     const TfrMode requested = cmd.requested_state == TerminalState::NORMAL ? cmd.requested_mode : TfrMode::NONE;
     mode_transition_ = requested != mode_ && requested != TfrMode::NONE;
     mode_ = requested;
-    if (std::isfinite(cmd.set_clearance)) {
-        set_clearance_ft_ = std::fmin(kMaxSetClearanceFt, std::fmax(kMinSetClearanceFt, cmd.set_clearance));
-    }
+    set_clearance_ft_ = std::fmin(kMaxSetClearanceFt, std::fmax(kMinSetClearanceFt, cmd.set_clearance));
     profile_unassessed_ = have_profile_;  // the next assessment republishes the block for the new settings
 }
 

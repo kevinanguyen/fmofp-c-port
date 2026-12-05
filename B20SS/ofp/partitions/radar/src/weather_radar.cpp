@@ -202,9 +202,7 @@ void WeatherRadar::apply_mode(const icd::RdrWxModeCmd& cmd) noexcept {
     status_.state = cmd.requested_state;
     mode_ = cmd.requested_state == TerminalState::NORMAL ? cmd.requested_mode : WeatherMode::NONE;
     set_range_km(cmd.range_km);
-    if (std::isfinite(cmd.tilt)) {
-        tilt_deg_ = std::fmin(kMaxTiltDeg, std::fmax(kMinTiltDeg, cmd.tilt));
-    }
+    tilt_deg_ = std::fmin(kMaxTiltDeg, std::fmax(kMinTiltDeg, cmd.tilt));
     scan_.range_km = range_km_;
     scan_.tilt = tilt_deg_;
     scanning_ = false;  // the next frame starts a scan with the new settings
