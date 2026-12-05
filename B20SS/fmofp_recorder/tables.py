@@ -14,7 +14,7 @@ tactical and velocity data, the display commands), deleted in unit 29.
 """
 
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional
 
 from fmofp_bus.icd import messages as m

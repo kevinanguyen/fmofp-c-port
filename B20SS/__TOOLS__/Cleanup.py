@@ -15,7 +15,6 @@ project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 sys.path.insert(0, project_root)
 B20SS_path = os.path.join(project_root, '')
 sys.path.insert(0, B20SS_path)
-import FMOFP.Utils.common.fetching as fetching
 import logging
 logger = logging
 

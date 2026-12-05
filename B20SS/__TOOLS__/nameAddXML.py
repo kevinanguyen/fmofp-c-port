@@ -1,4 +1,9 @@
+import logging
 import os
+
+# The script logged through a name it never defined (a NameError on its first error and at its end).
+logging.basicConfig(level=logging.INFO, format="%(message)s")
+logger = logging.getLogger(__name__)
 
 # Specify the root directory to search
 root_directory = 'FMOFP'

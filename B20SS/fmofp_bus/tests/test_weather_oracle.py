@@ -18,10 +18,7 @@ Needs FMOFP_RADAR_TOOL pointing at the binary (CI sets it) and scipy.
 """
 
 import math
-import os
 import random
-import subprocess
-import time
 import unittest
 from unittest import mock
 

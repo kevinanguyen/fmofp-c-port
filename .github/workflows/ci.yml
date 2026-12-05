@@ -298,5 +298,11 @@ jobs:
         # repo config is the same failure waiting to happen. The gate also
         # no longer excludes B20SS/FMOFP/Tests -- it passes clean, so there
         # was nothing left for the exclusion to protect.
+        #
+        # Punch list Q3 (December 2026): all of B20SS, not only the frozen
+        # FMOFP: the port's own Python (fmofp_bus, fmofp_plant,
+        # fmofp_display, fmofp_demo, fmofp_cli, fmofp_scenario,
+        # fmofp_recorder, icd/tools, install.py, __TOOLS__) was never linted.
+        # The vendored wheels stay out through pyproject.toml.
         run: |
-          ruff check B20SS/FMOFP
+          ruff check B20SS

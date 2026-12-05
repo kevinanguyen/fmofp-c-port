@@ -135,11 +135,9 @@ pipelines:
             name: Lint (ruff)
             image: python:3.11-slim
             script:
-              # Matches .github/workflows/ci.yml: F821-focused selector,
-              # and NO `|| true` — a lint job that can't fail gates nothing.
-              # `--ignore F811` removed in step with the GitHub workflow
-              # (story C10.1) — see that file for why.
+              # Matches .github/workflows/ci.yml: no flags (the selector and
+              # the exclusions are pyproject.toml's [tool.ruff.lint]; this
+              # step had kept its own --select, which had drifted from it),
+              # all of B20SS (punch list Q3), and NO `|| true`.
               - pip install ruff
-              - ruff check B20SS/FMOFP
-                  --select E9,F821,F7,F6
-                  --exclude B20SS/FMOFP/Tests
+              - ruff check B20SS

@@ -19,8 +19,7 @@ import unittest
 
 from fmofp_bus.briefing import brief_command, key_of, pack, text_of, unpack
 from fmofp_bus.icd import messages as m
-from fmofp_bus.icd.enums import (AewcMode, BriefingCommand, CmdStatus, MissionCommand, MissionPhase, SarMode,
-                                 TargetingMode, TerminalState, TfrMode, WeatherMode)
+from fmofp_bus.icd.enums import (BriefingCommand, CmdStatus, MissionCommand, MissionPhase, TerminalState)
 from fmofp_bus.monitor import Monitor
 from fmofp_bus.status import Status
 from fmofp_bus.tests._support import binary_env, free_port_base, needs

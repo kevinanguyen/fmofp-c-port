@@ -28,10 +28,8 @@ import argparse
 import os
 import platform
 import re
-import shutil
 import subprocess
 import sys
-import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 

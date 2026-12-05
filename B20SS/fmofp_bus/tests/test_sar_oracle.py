@@ -10,7 +10,6 @@ is checked against the plant's frame and its levels against the ICD's rules.
 Needs FMOFP_RADAR_TOOL (CI sets it), numpy and scipy.
 """
 
-import math
 import os
 import sys
 import unittest

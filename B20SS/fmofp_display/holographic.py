@@ -24,7 +24,7 @@ import math
 from fmofp_bus.icd import blocks as b
 from fmofp_bus.icd import messages as m
 from fmofp_bus.icd.enums import TerminalState
-from fmofp_display.systems_feed import STATIONS, STORE_KINDS
+from fmofp_display.systems_feed import STATIONS
 from fmofp_display.terminal import STALE_AFTER_S
 
 M_PER_NM = 1852.0

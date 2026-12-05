@@ -56,7 +56,7 @@ from collections import namedtuple
 from fmofp_bus.avionics import key_fields
 from fmofp_bus.icd import messages as m
 from fmofp_bus.icd.enums import (Affiliation, AvionicsCommand, LruHealth, CommsCommand, DefensiveCommand, EcmMode, MissionCommand, MissionPhase,
-                                 PowerCommand, RadioMode, SensorCommand, SensorId, SmsCommand, SurfaceCommand, EcsCommand,
+                                 PowerCommand, SensorCommand, SensorId, SmsCommand, SurfaceCommand, EcsCommand,
                                  FdmCommand, GearPosition, HydraulicCommand,
                                  RwrBand, TargetKind, ThreatType, UnitKind, WaypointType, Weapon, AewcMode, EngineCommand, EngineSelect, FmsFlightMode, FuelTank, LockStatus, SarMode,
                                  Ssm, ControlSurface,

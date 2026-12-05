@@ -1,10 +1,8 @@
 import os
 import ast
 import sys
-import json
-import unittest
-from typing import Dict, Tuple, List, Set, Optional
-from collections import defaultdict, Counter
+from typing import Dict
+from collections import Counter
 
 # Add parent directory to Python path
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -261,7 +259,7 @@ def write_metrics_to_file(metrics_by_file, output_format="text"):
         for module, count in top_imports:
             f.write(f"{module}: {count} imports\n")
             
-    logger.info(f"Code analysis written to code_analysis.txt")
+    logger.info("Code analysis written to code_analysis.txt")
 
 def write_structure_to_file(output_format="text"):
     """Write project structure with improved format"""

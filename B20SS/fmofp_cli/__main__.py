@@ -16,7 +16,7 @@ from fmofp_bus.bus_view import BusView
 from fmofp_bus.command_port import CommandClient
 from fmofp_bus.rt_process import COMMAND_PORT_OFFSET, DEFAULT_PORT_BASE, MONITOR_PORT_OFFSET
 from fmofp_bus.status import Status
-from fmofp_cli.cli import HELP, DebugCli
+from fmofp_cli.cli import DebugCli
 
 
 def no_bus(view, args):
