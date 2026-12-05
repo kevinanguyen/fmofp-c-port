@@ -147,6 +147,13 @@ void EcsControl::command(const icd::EcsCmd& cmd, std::uint32_t frame) noexcept {
         return;
     }
     cmd_status_ = icd::CmdStatus::ACCEPTED;
+    // Every ECS command carries a value. The setters already ignore a non-finite one; say so in the answer
+    // rather than report a command that changed nothing as ACCEPTED (the bus cannot carry one; a caller can).
+    if (!std::isfinite(cmd.value)) {
+        cmd_status_ = icd::CmdStatus::REJECTED_INVALID;
+        fill_status(frame);
+        return;
+    }
     switch (cmd.command) {
         case icd::EcsCommand::SET_OXYGEN_RATE:
             set_oxygen_rate(cmd.value);

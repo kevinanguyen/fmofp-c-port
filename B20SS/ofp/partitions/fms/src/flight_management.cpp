@@ -431,7 +431,8 @@ void FlightManagement::command_maneuver(const icd::FmsManeuverCmd& cmd) noexcept
         return;
     }
     maneuver_status_.last_cmd_seq = cmd.cmd_seq;
-    maneuver_status_.maneuver = cmd.maneuver;
+    // Echo only a maneuver the ICD defines: an out-of-range value is refused below and must not be reported.
+    maneuver_status_.maneuver = icd::is_valid(cmd.maneuver) ? cmd.maneuver : icd::Maneuver::NONE;
     AttitudeRequest r;
     const CmdStatus s = std::isfinite(cmd.dive_angle)
                             ? maneuver_request(cmd.maneuver, cmd.dive_angle, profile(status_.flight_mode), r)

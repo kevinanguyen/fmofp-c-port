@@ -7,6 +7,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <limits>
 
 #include <fmofp/surfaces/flight_surfaces.hpp>
 
@@ -255,6 +256,21 @@ TEST(FlightSurfaces, StateFollowsTheSensorsAndTheSurfacesKeepMoving) {
     fs.step(&bad, 8);
     fs.step(&bad, 9);
     EXPECT_EQ(TerminalState::DEGRADED, fs.state());
+}
+
+// A non-finite value changed nothing and was still answered ACCEPTED (SET_TRIM alone refused it); all refuse it now.
+TEST(FlightSurfaces, NonFiniteValuesAreRefused) {
+    FlightSurfaces fs;
+    ASSERT_EQ(Status::kOk, fs.init());
+    fs.command(command(1, SurfaceCommand::SET_FLAPS, 15.0), 10);
+    ASSERT_EQ(CmdStatus::ACCEPTED, fs.status().surface_cmd_status);
+    fs.command(command(2, SurfaceCommand::SET_FLAPS, std::numeric_limits<double>::quiet_NaN()), 11);
+    EXPECT_EQ(CmdStatus::REJECTED_INVALID, fs.status().surface_cmd_status);
+    EXPECT_EQ(15.0, fs.flap_cmd());
+    fs.command(command(3, SurfaceCommand::SET_SPEEDBRAKE, std::numeric_limits<double>::infinity()), 12);
+    EXPECT_EQ(CmdStatus::REJECTED_INVALID, fs.status().surface_cmd_status);
+    fs.command(command(4, SurfaceCommand::SET_RUDDER, -std::numeric_limits<double>::infinity()), 13);
+    EXPECT_EQ(CmdStatus::REJECTED_INVALID, fs.status().surface_cmd_status);
 }
 
 TEST(FlightSurfaces, CommandsFollowTheSequenceRuleAndReportTheirOutcome) {

@@ -354,6 +354,17 @@ void PowerManagement::command(const icd::PwrCmd& cmd, std::uint32_t frame) noexc
     }
     frame_ = frame;
     cmd_status_ = icd::CmdStatus::ACCEPTED;
+    // The bus cannot carry a non-finite value (every double is decoded from a scaled integer); a direct caller
+    // can, and an infinite generator output or a NaN setpoint must not be taken (ofp/CLAUDE.md: check
+    // floating-point inputs at module boundaries).
+    const bool takes_value = cmd.command == icd::PowerCommand::SET_GENERATOR_OUTPUT ||
+                             cmd.command == icd::PowerCommand::HVAC_SETPOINT ||
+                             cmd.command == icd::PowerCommand::HVAC_AIRFLOW;
+    if (takes_value && !std::isfinite(cmd.value)) {
+        cmd_status_ = icd::CmdStatus::REJECTED_INVALID;
+        fill_status(frame);
+        return;
+    }
     switch (cmd.command) {
         case icd::PowerCommand::SET_GENERATOR_OUTPUT:
             set_generator_output(cmd.value, cmd.cmd_seq);

@@ -234,7 +234,9 @@ void TerrainFollowing::command_mode(const icd::RdrTfrModeCmd& cmd) noexcept {
 }
 
 void TerrainFollowing::apply_mode(const icd::RdrTfrModeCmd& cmd) noexcept {
-    if (!commandable(cmd.requested_state) || !icd::is_valid(cmd.requested_mode)) {
+    // A non-finite set clearance refuses the command (it used to keep the old one and read as accepted).
+    if (!commandable(cmd.requested_state) || !icd::is_valid(cmd.requested_mode) ||
+        !std::isfinite(cmd.set_clearance)) {
         status_.cmd_rejected = true;
         return;
     }

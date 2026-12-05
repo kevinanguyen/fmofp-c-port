@@ -399,6 +399,20 @@ TEST(FlightManagement, CommandsFollowTheSequenceRuleAndTheModeInForce) {
 
 // C24.1: a command with none of its fields present asks for nothing and is refused, not COMPLETED, and leaves
 // what is in force alone (the Python reported SUCCESS and echoed the attitude back).
+// An undefined maneuver was refused but echoed in the status; the status reports NONE for it now.
+TEST(FlightManagement, AnUndefinedManeuverIsRefusedAndNotEchoed) {
+    FlightManagement fm;
+    ASSERT_EQ(Status::kOk, fm.init());
+    FmsManeuverCmd m{};
+    m.cmd_seq = 1;
+    m.maneuver = static_cast<Maneuver>(250);
+    ASSERT_FALSE(fmofp::icd::is_valid(m.maneuver));
+    fm.command_maneuver(m);
+    EXPECT_EQ(CmdStatus::REJECTED_INVALID, fm.maneuver_status().status);
+    EXPECT_EQ(Maneuver::NONE, fm.maneuver_status().maneuver);
+    EXPECT_EQ(1, fm.maneuver_status().last_cmd_seq);
+}
+
 TEST(FlightManagement, CommandsWithNoFieldPresentAreRejected) {
     FlightManagement fm;
     ASSERT_EQ(Status::kOk, fm.init());

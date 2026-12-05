@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <limits>
 #include <memory>
 
 #include <fmofp/bus/block.hpp>
@@ -74,6 +75,22 @@ TEST_F(WeatherRadarTest, ReadyWithNoModeAndAnEmptyBlock) {
     EXPECT_EQ(0U, radar->products().vil_count);
     EXPECT_EQ(WeatherMode::NONE, radar->products().mode);
     EXPECT_TRUE(radar->status().healthy);
+}
+
+// A non-finite range or tilt kept the old setting and read as accepted; it refuses the command now, as the AEWC
+// and SAR radars do.
+TEST_F(WeatherRadarTest, NonFiniteRangeOrTiltIsRefused) {
+    radar->command_mode(command(1, TerminalState::NORMAL, WeatherMode::SURVEILLANCE, 150.0));
+    ASSERT_FALSE(radar->status().cmd_rejected);
+    radar->command_mode(command(2, TerminalState::NORMAL, WeatherMode::MAPPING,
+                                std::numeric_limits<double>::quiet_NaN()));
+    EXPECT_TRUE(radar->status().cmd_rejected);
+    EXPECT_EQ(WeatherMode::SURVEILLANCE, radar->mode()) << "a refused command changes nothing";
+    icd::RdrWxModeCmd tilted = command(3, TerminalState::NORMAL, WeatherMode::MAPPING);
+    tilted.tilt = std::numeric_limits<double>::infinity();
+    radar->command_mode(tilted);
+    EXPECT_TRUE(radar->status().cmd_rejected);
+    EXPECT_EQ(WeatherMode::SURVEILLANCE, radar->mode());
 }
 
 TEST_F(WeatherRadarTest, SurveillanceScansInSixtyFrames) {

@@ -228,6 +228,13 @@ void FlightSurfaces::command(const icd::FsfCmd& cmd, std::uint32_t frame) noexce
     }
     frame_ = frame;
     cmd_status_ = icd::CmdStatus::ACCEPTED;
+    // Every surface command carries a value. The setters already ignore a non-finite one; answer
+    // REJECTED_INVALID, as SET_TRIM always did, rather than ACCEPTED for a command that changed nothing.
+    if (!std::isfinite(cmd.value)) {
+        cmd_status_ = icd::CmdStatus::REJECTED_INVALID;
+        fill_outputs(frame);
+        return;
+    }
     switch (cmd.command) {
         case icd::SurfaceCommand::SET_FLAPS:
             set_flaps(cmd.value);

@@ -6,6 +6,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <memory>
 
 #include <fmofp/radar/terrain_following.hpp>
@@ -217,6 +218,18 @@ TEST(TerrainFollowing, StartsReadyWithoutGuidance) {
     EXPECT_EQ(Ssm::NO_COMPUTED_DATA, tfr->guidance().clearance_ssm);
     EXPECT_DOUBLE_EQ(kDefaultSetClearanceFt, tfr->guidance().set_clearance);
     EXPECT_FALSE(tfr->take_products_update());
+}
+
+// A non-finite set clearance kept the old one and read as accepted; it refuses the command now.
+TEST(TerrainFollowing, NonFiniteSetClearanceIsRefused) {
+    auto tfr = std::make_unique<TerrainFollowing>();
+    ASSERT_EQ(Status::kOk, tfr->init());
+    tfr->command_mode(command(1, TerminalState::NORMAL, TfrMode::TERRAIN_FOLLOWING, 984.0));
+    ASSERT_FALSE(tfr->status().cmd_rejected);
+    tfr->command_mode(command(2, TerminalState::NORMAL, TfrMode::TFR_SEARCH, std::numeric_limits<double>::quiet_NaN()));
+    EXPECT_TRUE(tfr->status().cmd_rejected);
+    EXPECT_EQ(TfrMode::TERRAIN_FOLLOWING, tfr->mode()) << "a refused command changes nothing";
+    EXPECT_DOUBLE_EQ(984.0, tfr->set_clearance_ft());
 }
 
 TEST(TerrainFollowing, AssessesEachProfileAndPublishesTheBlockAtItsCadence) {

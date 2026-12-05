@@ -191,7 +191,10 @@ void WeatherRadar::command_mode(const icd::RdrWxModeCmd& cmd) noexcept {
 }
 
 void WeatherRadar::apply_mode(const icd::RdrWxModeCmd& cmd) noexcept {
-    if (!commandable(cmd.requested_state) || !icd::is_valid(cmd.requested_mode)) {
+    // A non-finite range or tilt refuses the command, as the AEWC and SAR radars refuse theirs; it used to keep
+    // the old setting and read as accepted. The bus cannot carry one; a direct caller can.
+    if (!commandable(cmd.requested_state) || !icd::is_valid(cmd.requested_mode) || !std::isfinite(cmd.range_km) ||
+        !std::isfinite(cmd.tilt)) {
         status_.cmd_rejected = true;
         return;
     }

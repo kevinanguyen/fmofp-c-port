@@ -9,6 +9,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <limits>
 
 #include <fmofp/power/power_management.hpp>
 
@@ -278,6 +279,24 @@ TEST(PowerManagement, StepRunsTheBookkeepingOncePerReadingAndTracksFreshness) {
     pm.reset();
     EXPECT_EQ(TerminalState::INITIALIZING, pm.state());
     EXPECT_DOUBLE_EQ(100.0, pm.main_battery().charge_pct());
+}
+
+// A value the bus cannot carry (every double is decoded from a scaled integer) but a direct caller can: refused,
+// and nothing changes (ofp/CLAUDE.md, "check floating-point inputs at module boundaries").
+TEST(PowerManagement, NonFiniteValuesAreRefused) {
+    PowerManagement pm;
+    ASSERT_EQ(Status::kOk, pm.init());
+    const double inf = std::numeric_limits<double>::infinity();
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    pm.command(command(1, PowerCommand::SET_GENERATOR_OUTPUT, inf), 10);
+    EXPECT_EQ(CmdStatus::REJECTED_INVALID, pm.status().power_cmd_status);
+    EXPECT_FALSE(pm.gen_cmd().override) << "an infinite output must not be held";
+    pm.command(command(2, PowerCommand::HVAC_SETPOINT, nan), 11);
+    EXPECT_EQ(CmdStatus::REJECTED_INVALID, pm.status().power_cmd_status);
+    pm.command(command(3, PowerCommand::HVAC_AIRFLOW, nan), 12);
+    EXPECT_EQ(CmdStatus::REJECTED_INVALID, pm.status().power_cmd_status);
+    pm.command(command(4, PowerCommand::APU_STOP, nan), 13);  // takes no value: unaffected
+    EXPECT_EQ(CmdStatus::ACCEPTED, pm.status().power_cmd_status);
 }
 
 TEST(PowerManagement, CommandsReachTheComponentsAndReportTheirOutcome) {

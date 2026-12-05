@@ -5,6 +5,7 @@
 #include <gtest/gtest.h>
 
 #include <cstdint>
+#include <limits>
 
 #include <fmofp/ecs/ecs_control.hpp>
 
@@ -133,6 +134,19 @@ TEST(EcsControl, AFrameRunsOnePassPerNewReadingAndFollowsTheFreshness) {
     const PlantCabin third = reading(3, 22.0, 101.3, 98.0);
     ecs.step(&third, 4 + kCabinStaleFrames + 1);
     EXPECT_EQ(TerminalState::NORMAL, ecs.state());
+}
+
+// A non-finite value changed nothing and was still answered ACCEPTED; it is refused now.
+TEST(EcsControl, NonFiniteValuesAreRefused) {
+    EcsControl ecs;
+    ASSERT_EQ(Status::kOk, ecs.init());
+    ecs.command(command(1, EcsCommand::SET_OXYGEN_RATE, 2.5), 10);
+    ASSERT_EQ(CmdStatus::ACCEPTED, ecs.status().ecs_cmd_status);
+    ecs.command(command(2, EcsCommand::SET_OXYGEN_RATE, std::numeric_limits<double>::quiet_NaN()), 11);
+    EXPECT_EQ(CmdStatus::REJECTED_INVALID, ecs.status().ecs_cmd_status);
+    EXPECT_EQ(2.5, ecs.oxygen_rate());
+    ecs.command(command(3, EcsCommand::SET_HUMIDITY, std::numeric_limits<double>::infinity()), 12);
+    EXPECT_EQ(CmdStatus::REJECTED_INVALID, ecs.status().ecs_cmd_status);
 }
 
 TEST(EcsControl, CommandsFollowTheSequenceRuleAndReportTheirOutcome) {

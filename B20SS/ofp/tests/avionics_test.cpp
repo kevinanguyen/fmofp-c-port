@@ -6,6 +6,7 @@
 #include <gtest/gtest.h>
 
 #include <cstdint>
+#include <limits>
 #include <string>
 
 #include <fmofp/avionics/avionics.hpp>
@@ -353,6 +354,20 @@ TEST(AvionicsTerminal, RunsTheOneHertzPassOncePerReport) {
     a.step(&third, 400);
     EXPECT_EQ(TerminalState::NORMAL, a.state());
     EXPECT_EQ(LruHealth::NOMINAL, a.status().overall_health);
+}
+
+// The bus decoder refuses an LRU health out of range; a direct caller's is refused too and stores nothing.
+TEST(AvionicsTerminal, AForcedFaultWithAnUndefinedHealthIsRefused) {
+    Avionics a;
+    ASSERT_EQ(fmofp::Status::kOk, a.init());
+    const AvnBusHealth report = report_of(healthy_view(), 1);
+    a.step(&report, 1);
+    const auto undefined = static_cast<LruHealth>(std::numeric_limits<std::uint8_t>::max());
+    ASSERT_FALSE(fmofp::icd::is_valid(undefined));
+    a.command(command(1, AvionicsCommand::FORCE_FAULT, "flight_control_computer", undefined), 2);
+    EXPECT_EQ(CmdStatus::REJECTED_INVALID, a.status().avionics_cmd_status);
+    EXPECT_EQ(0U, a.status().forced_count);
+    EXPECT_EQ(0x0000U, a.status().lru_forced_mask);
 }
 
 TEST(AvionicsTerminal, CommandsAreAppliedOncePerSequence) {

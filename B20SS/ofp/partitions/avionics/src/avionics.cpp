@@ -734,7 +734,10 @@ void Avionics::command(const icd::AvnCmd& cmd, std::uint32_t frame) noexcept {
             (void)tests_.run_all(view_);
             break;
         case icd::AvionicsCommand::FORCE_FAULT:
-            if (lrus_.force_fault(key.data(), cmd.health) == kMaxLrus) {
+            // The bus decoder refuses an LRU health out of range; a direct caller must not store one either.
+            if (!icd::is_valid(cmd.health)) {
+                cmd_status_ = icd::CmdStatus::REJECTED_INVALID;
+            } else if (lrus_.force_fault(key.data(), cmd.health) == kMaxLrus) {
                 cmd_status_ = icd::CmdStatus::FAILED;  // no declared slot left
                 if (refused_ < 255U) {
                     ++refused_;
