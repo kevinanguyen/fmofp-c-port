@@ -23,6 +23,8 @@
 #include <fmofp/osal/udp.hpp>
 #include <fmofp/rt/rt_process.hpp>
 
+#include "free_port_base.hpp"
+
 namespace {
 
 using fmofp::Status;
@@ -38,7 +40,8 @@ using fmofp::osal::kNsPerMs;
 using fmofp::osal::Nanoseconds;
 using fmofp::osal::now;
 
-constexpr std::uint16_t kPortBase = 52000;
+// 52000, or just below it if Windows has reserved the block (free_port_base.hpp).
+const std::uint16_t kPortBase = fmofp::test::free_port_base(52000);
 
 // A stub terminal on its own thread: answers the bus, and on every sync
 // refreshes its TERM_STATUS with the sync word it just received.

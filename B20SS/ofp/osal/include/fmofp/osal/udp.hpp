@@ -28,10 +28,14 @@ public:
     UdpSocket& operator=(const UdpSocket&) = delete;
 
     // Binds to 127.0.0.1:port for receiving; the same socket sends.
-    // kIoError if the port is taken or the OS refuses.
+    // kIoError if the port is taken or the OS refuses (on Windows, also a
+    // port inside a range the system has reserved). Port 0 lets the OS
+    // choose a free port; local_port() then says which.
     [[nodiscard]] Status open(std::uint16_t port) noexcept;
     void close() noexcept;
     [[nodiscard]] bool is_open() const noexcept { return handle_ >= 0; }
+    // The port this socket is bound to, 0 while closed.
+    [[nodiscard]] std::uint16_t local_port() const noexcept { return port_; }
 
     [[nodiscard]] Status send_to(std::uint16_t port, const std::uint8_t* data,
                                  std::size_t length) noexcept;
@@ -44,6 +48,7 @@ public:
 
 private:
     std::int64_t handle_{-1};
+    std::uint16_t port_{0};
 };
 
 }  // namespace fmofp::osal

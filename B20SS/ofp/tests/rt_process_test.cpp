@@ -12,6 +12,8 @@
 #include <fmofp/osal/udp.hpp>
 #include <fmofp/rt/rt_process.hpp>
 
+#include "free_port_base.hpp"
+
 namespace {
 
 using fmofp::Status;
@@ -19,7 +21,8 @@ using fmofp::osal::kNsPerMs;
 using fmofp::rt::RtProcess;
 using fmofp::rt::RtProcessConfig;
 
-constexpr std::uint16_t kPortBase = 52300;  // beside the bus controller tests' 52000
+// Beside the bus controller tests' 52000, or just below it if Windows has reserved the block.
+const std::uint16_t kPortBase = fmofp::test::free_port_base(52300);
 constexpr std::uint8_t kRt = 24;            // a free address
 
 RtProcessConfig config() {

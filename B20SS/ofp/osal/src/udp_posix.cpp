@@ -46,7 +46,14 @@ Status UdpSocket::open(std::uint16_t port) noexcept {
         ::close(fd);
         return Status::kIoError;
     }
+    sockaddr_in bound{};
+    socklen_t bound_len = sizeof bound;
+    if (::getsockname(fd, reinterpret_cast<sockaddr*>(&bound), &bound_len) != 0) {
+        ::close(fd);
+        return Status::kIoError;
+    }
     handle_ = fd;
+    port_ = ntohs(bound.sin_port);
     return Status::kOk;
 }
 
@@ -55,6 +62,7 @@ void UdpSocket::close() noexcept {
         ::close(static_cast<int>(handle_));
         handle_ = -1;
     }
+    port_ = 0;
 }
 
 Status UdpSocket::send_to(std::uint16_t port, const std::uint8_t* data, std::size_t length) noexcept {

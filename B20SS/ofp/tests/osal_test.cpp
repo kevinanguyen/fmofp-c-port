@@ -18,9 +18,6 @@ using fmofp::osal::sleep_for;
 using fmofp::osal::sleep_until;
 using fmofp::osal::UdpSocket;
 
-// Ports well above the bus's 51000 block so a running simulator cannot clash.
-constexpr std::uint16_t kPortA = 58101;
-constexpr std::uint16_t kPortB = 58102;
 
 // Generous: CI machines stall, and a late wake-up is not a bug of this code.
 constexpr Nanoseconds kLateTolerance = 100 * kNsPerMs;
@@ -69,26 +66,47 @@ class Udp : public ::testing::Test {
 protected:
     void SetUp() override {
         ASSERT_EQ(Status::kOk, fmofp::osal::init());
-        ASSERT_EQ(Status::kOk, a.open(kPortA));
-        ASSERT_EQ(Status::kOk, b.open(kPortB));
+        // Port 0: the OS picks free ports. A fixed number could sit inside a
+        // range Windows reserves for Hyper-V, WSL or Docker, and the binds
+        // would fail on that machine only (CLAUDE.md section 6).
+        ASSERT_EQ(Status::kOk, a.open(0));
+        ASSERT_EQ(Status::kOk, b.open(0));
+        port_a = a.local_port();
+        port_b = b.local_port();
+        ASSERT_NE(0U, port_a);
+        ASSERT_NE(0U, port_b);
+        ASSERT_NE(port_a, port_b);
     }
     UdpSocket a;
     UdpSocket b;
+    std::uint16_t port_a{0};
+    std::uint16_t port_b{0};
 };
+
+TEST(UdpPort, IsTheBoundPortAndZeroWhenClosed) {
+    ASSERT_EQ(Status::kOk, fmofp::osal::init());
+    UdpSocket s;
+    EXPECT_EQ(0U, s.local_port());
+    ASSERT_EQ(Status::kOk, s.open(0));
+    const std::uint16_t chosen = s.local_port();
+    EXPECT_NE(0U, chosen);
+    s.close();
+    EXPECT_EQ(0U, s.local_port());
+}
 
 TEST_F(Udp, DatagramArrivesIntactWithTheSendersPort) {
     std::array<std::uint8_t, 76> out{};
     for (std::size_t i = 0; i < out.size(); ++i) {
         out[i] = static_cast<std::uint8_t>(i * 3U);
     }
-    ASSERT_EQ(Status::kOk, a.send_to(kPortB, out.data(), out.size()));
+    ASSERT_EQ(Status::kOk, a.send_to(port_b, out.data(), out.size()));
 
     std::array<std::uint8_t, kMaxDatagramBytes> in{};
     std::size_t len = 0;
     std::uint16_t from = 0;
     ASSERT_EQ(Status::kOk, b.receive(in.data(), in.size(), len, 500 * kNsPerMs, &from));
     ASSERT_EQ(out.size(), len);
-    EXPECT_EQ(kPortA, from);
+    EXPECT_EQ(port_a, from);
     for (std::size_t i = 0; i < out.size(); ++i) {
         EXPECT_EQ(out[i], in[i]) << "byte " << i;
     }
@@ -105,7 +123,7 @@ TEST_F(Udp, ReceiveTimesOutWhenNothingIsSent) {
 
 TEST_F(Udp, OversizedDatagramIsDroppedAndReported) {
     std::array<std::uint8_t, 64> out{};
-    ASSERT_EQ(Status::kOk, a.send_to(kPortB, out.data(), out.size()));
+    ASSERT_EQ(Status::kOk, a.send_to(port_b, out.data(), out.size()));
     std::array<std::uint8_t, 32> small{};
     std::size_t len = 0;
     EXPECT_EQ(Status::kBadLength, b.receive(small.data(), small.size(), len, 500 * kNsPerMs, nullptr));
@@ -115,19 +133,19 @@ TEST_F(Udp, OversizedDatagramIsDroppedAndReported) {
 
 TEST_F(Udp, RejectsBadArguments) {
     std::array<std::uint8_t, kMaxDatagramBytes + 1> too_big{};
-    EXPECT_EQ(Status::kInvalidArgument, a.send_to(kPortB, too_big.data(), too_big.size()));
-    EXPECT_EQ(Status::kInvalidArgument, a.send_to(kPortB, too_big.data(), 0));
-    EXPECT_EQ(Status::kInvalidArgument, a.send_to(kPortB, nullptr, 4));
+    EXPECT_EQ(Status::kInvalidArgument, a.send_to(port_b, too_big.data(), too_big.size()));
+    EXPECT_EQ(Status::kInvalidArgument, a.send_to(port_b, too_big.data(), 0));
+    EXPECT_EQ(Status::kInvalidArgument, a.send_to(port_b, nullptr, 4));
     std::size_t len = 0;
     EXPECT_EQ(Status::kInvalidArgument, a.receive(nullptr, 16, len, 0, nullptr));
     UdpSocket closed;
     EXPECT_FALSE(closed.is_open());
-    EXPECT_EQ(Status::kInvalidArgument, closed.send_to(kPortB, too_big.data(), 4));
+    EXPECT_EQ(Status::kInvalidArgument, closed.send_to(port_b, too_big.data(), 4));
 }
 
 TEST_F(Udp, APortCannotBeOpenedTwice) {
     UdpSocket c;
-    EXPECT_EQ(Status::kIoError, c.open(kPortA));
+    EXPECT_EQ(Status::kIoError, c.open(port_a));
     EXPECT_FALSE(c.is_open());
 }
 
