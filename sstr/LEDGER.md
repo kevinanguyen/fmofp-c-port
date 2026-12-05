@@ -12,6 +12,18 @@ partition feeds, the clean code is changed first so that a partition does, and t
 This folder holds answers. It is removed, with everything else that names a planted bug, on the day the work
 moves to the interns' Bitbucket repository (root `CLAUDE.md`, section 1).
 
+## Claims (who is building what: write your line and push it BEFORE you build)
+
+Two people author SSTRs, each with their own agent (root `CLAUDE.md`, section 9). An SSTR stays on its author's
+machine, unpushed, until its human has reviewed it, so this table is the only way the other side knows what is
+taken. A claim reserves the ticket, the place in the code and, if the clean code needs a new message or field,
+the ICD version. Change the status when it is pushed; never delete a line.
+
+| Working name | Ticket (the description's title) | Who | Claimed | Where the bug will sit | ICD version reserved | Status |
+|---|---|---|---|---|---|---|
+| radar-init | No Initialization of Radar Systems | Kevin | 2026-11-29 | `partitions/radar/src/main.cpp`, `start_radars()` | none | pushed 2026-11-29 |
+| nav-cardinals | Navigation Display Missing Cardinal Directions | Kevin | 2026-12-05 | `partitions/fms/src/flight_management.cpp`, a new `fill_compass_rose()`; five new fields `rose_*` in `FMS_FLIGHT_DATA`; the MFD's Navigation page drawn from them | v1.30 | being built, local on Kevin's machine |
+
 ## How the branches are laid out
 
 | Branch | What it is |

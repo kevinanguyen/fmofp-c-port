@@ -16,7 +16,8 @@ Sections 7 and 8 are append-only.
 
 Contents: 0 session protocol · 1 current state · 2 the units (progress meter, with the open
 units' details) · 3 how a unit is ported · 4 rules · 5 machines, tools, commands · 6 gotchas
-· 7 unit log · 8 decisions.
+· 7 unit log · 8 decisions · 9 SSTR authoring (how either agent builds a training ticket; at the
+end of the file).
 
 ---
 
@@ -218,9 +219,12 @@ person may continue it in their next session; when it is green it is rebased ont
   received 2026-11-29, "Navigation Display Missing Cardinal Directions"** (the MFD's Navigation page without its
   N, E, S, W): the page is static Python today. **Kevin decided on 2026-12-05 that every SSTR is debugged in
   C++ (section 8): no SSTR's fix is in Python.** So this one is being built the C++ way under the working name
-  `nav-cardinals`: the FMS computes a compass rose, a new message carries it to the MFD (ICD v1.30), the MFD
-  window draws the letters from it, and the fault is planted in the FMS's C++. Until section 7 has an entry
-  saying it was reviewed and pushed, it is local work on Kevin's machine awaiting his review.
+  `nav-cardinals`: the FMS computes a compass rose, carried in `FMS_FLIGHT_DATA` (five new fields, ICD v1.30
+  reserved: the MFD has no free receive subaddress for a message of its own), the MFD window draws the letters
+  from it, and the fault is planted in the FMS's C++. Until section 7 has an entry saying it was reviewed and
+  pushed, it is local work on Kevin's machine awaiting his review. **Since 2026-12-05 Alee authors SSTRs too,
+  with his own agent: section 9 is the method for both agents, and the claims table at the head of
+  `sstr/LEDGER.md` says who is building what, where, and with which ICD version. Claim before you build.**
 - **For the day the SSTRs move to the interns' Bitbucket repository** (Kevin, 2026-11-29; nothing to do before
   then, and none of it applies to this GitHub fork, where bugs, fixes and tests all stay in the open): (1) the
   tests give the answers away: a planted bug makes a named gtest or Python test fail, so what the interns get
@@ -3392,6 +3396,26 @@ done before this file existed are condensed from the private session notes.
   red here), cppcheck clean, load 111 messages for 25 terminals, 8784 us; `lint: OK (44 flight sources, no
   finding)`; `ruff check B20SS` clean. Meter unchanged, 37.5 / 37.5 = 100 %.
 
+### 2026-12-05 - every SSTR in C++; the SSTR method written down for both agents; nav-cardinals claimed - by Kevin's agent
+- *What*: section 0.1 on Kevin's machine: tree clean, the pull brought Derek's and Alee's thirteen commits
+  (`583f96e` to `3ac81b2`: Derek's machine, the C24.1 fix in the FMS, the production-readiness analysis, the
+  punch list's nine quick fixes), every change to this file read, upstream unchanged; the five generated ICD
+  files checked out again once for the new `eol=lf` rule. Then three things, no code changed in any of them:
+  (1) Kevin's decision that every SSTR is debugged in C++ (section 8; the agent had gone as far as accepting a
+  few Python display tickets on 2026-11-29: withdrawn). (2) Kevin: Alee will author SSTRs too, with his own
+  agent: **section 9** is the method written down, and `sstr/LEDGER.md` gains a claims table. (3) The second
+  ticket, `nav-cardinals`, is claimed there and is being built on Kevin's machine: not in this commit.
+- *nav-cardinals so far* (local, unreviewed): the first design, a new `FMS_COMPASS_ROSE` message relayed to the
+  MFD, could not be made: **RT 13 has no free receive subaddress** (1 to 29 are all its own or broadcasts it
+  hears; the builder stopped and said so before changing anything). The rose rides in `FMS_FLIGHT_DATA`
+  instead (`rose_ssm` in a spare of word 1, four new words), which the MFD already hears; ICD v1.30 is reserved
+  for it in the claims table.
+- *Warnings / lessons*: this commit was made in a scratch worktree at a detached `origin/port/cpp` and pushed
+  as `HEAD:port/cpp`, because the main tree was on the builder's local branch with work in progress; the local
+  `port/cpp` was then moved to it. The builder's three local branches are rebased onto it before their review.
+- *Files*: this file (sections 1, 7, 8, the new section 9), `sstr/LEDGER.md` (the claims table).
+- *Tests and numbers*: `verify.sh icd` OK (documents only). Meter unchanged, 37.5 / 37.5 = 100 %.
+
 ---
 
 ## 8. Decisions (append-only: date, who, what, why)
@@ -3690,3 +3714,115 @@ done before this file existed are condensed from the private session notes.
   JSBSim joins the plant as a third flight model (`--fdm jsbsim`); the random walk stays the default and unit 36's
   `--dynamics` is unchanged. Built on `port/flight-sim`; each finished unit lands on `port/cpp` as one green
   commit. No Google API key is ever committed.
+- 2026-12-05, Kevin: Alee joins the SSTR authoring, with his own agent (Fable 5.2), working the way Kevin and his
+  agent have ("style sstrs like how im doing with you"). Section 9 is that way written down for both agents; the
+  claims table at the head of `sstr/LEDGER.md` keeps the two from taking the same ticket, the same place in the
+  code or the same ICD version. Kevin holds the 20 descriptions and their screenshots and hands Alee the ones
+  that are his. Decided by Kevin's agent in writing it down, either human may change it: a claim is pushed
+  before building; each human reviews the SSTRs of his own agent before they are pushed (Kevin's standing rule
+  of 2026-11-29, taken as the rule for both until Alee says otherwise); Alee's agent has no access to the
+  Python-era bundle, which is on Kevin's machine only, so an old solution reaches it only if a human pastes it.
+
+---
+
+## 9. SSTR authoring: how either agent builds a training ticket
+
+An SSTR is a training ticket for interns and new hires: a fault planted in the C++ and its reference fix. The
+human supplies the ticket; the agent does everything else. This section is the method Kevin and his agent
+settled between 2026-11-29 and 2026-12-05, for Kevin's agent and Alee's alike. The rules behind it are section
+8's entries of those dates; the records are `sstr/LEDGER.md` (every SSTR, the claims, the scores, what each bug
+takes away) and `sstr/<name>/README.md` (one ticket's write-up; `sstr/radar-init/README.md` is the model).
+Section 6's "SSTR authoring" lines are what the building has taught so far.
+
+### 9.1 What the human gives, and what the words mean
+
+- A title and a short description of a discrepancy ("Upon initialization ... the system fails to ..."), and two
+  screenshots: **the first is what happens now (the bug), the second what should happen**. They were made on
+  the old Python program, so the port may show the same thing elsewhere or not at all yet. Sometimes also the
+  old ticket's Python solution: keep its spirit (what the intern had to notice or write), not its code.
+- "Recreating the bug" means: an intern runs the program (`py -m fmofp_demo` from `B20SS/`) and clicks or types
+  until they see the described behaviour themselves. No special test is to be needed.
+- The intern later writes an analysis report, a system design and an implementation report. Those are not the
+  agent's part. The agent's part: the story points, the planted bug, its fix, the proof, the pictures.
+
+### 9.2 The rules that do not bend
+
+1. **Every bug and every fix is in the C++ under `B20SS/ofp/`.** Never in Python, the display classes included.
+   If the symptom is in a picture no partition feeds, first change the clean code so that a partition does (a
+   field or message in the ICD, the window drawing it through a subclass in `fmofp_display`; the frozen display
+   files are not edited), then plant the bug in that C++. If no honest C++ cause can be made, say so to the
+   human before building anything.
+2. **Every SSTR is independent.** No ticket may need another fixed first. With every bug of every SSTR in the
+   code at once, the program must build, start and fly, and an intern must be able to reproduce any one of them
+   from a first start. So: no bug crashes a process, stops the bus or blanks a whole window; no two bugs show on
+   the same readout; no bug feeds a value another bug's symptom depends on; no two bugs sit in the same function.
+   A thing a bug takes away should wait, not die (section 6). A clash is told to the human, who may join two
+   tickets into one of more points.
+3. **Nothing of an SSTR is pushed before its human has reviewed it**: told what the bug is, which file, what the
+   solution is, and shown expected and actual pictures from the port. Local commits and branches are fine.
+4. **Variety**: within one point value the same kind of bug twice, three times at the very most (the ledger's
+   table of kinds).
+5. **Numbers come last.** Build under a working name (`radar-init`, `nav-cardinals`). SSTR-001 upward is given
+   in one pass when all tickets exist, easiest first by the ledger's scores, and the branches are renamed then.
+   There is no SSTR-000.
+6. The fork being public is no concern: bug, fix, write-up and tests all stay in the open here. What must be
+   hidden is hidden on the day the work moves to the interns' Bitbucket repository (section 1's list); until
+   then only keep the ledger's list of the tests each bug fails.
+7. Subagents: section 4.9 (Opus 5.5 only, never Fable; a brief of goal, scope, context, return; check what
+   they report).
+
+### 9.3 The steps for one SSTR
+
+1. **Start**: the session protocol (section 0.1), then read `sstr/LEDGER.md` whole.
+2. **Investigate** before proposing (read-only subagents do this well): where is the symptom seen in the port
+   today, on which window, dashboard field or prompt command; which partition computes what is shown, in which
+   function; what the program shows at launch and after the scripted events; whether anything heals or hides
+   the fault (a mode command, the mission phase at two seconds); which tests cover it.
+3. **Check the ledger** for a clash (rule 2, rule 4) and tell the human of any.
+4. **Propose** to the human in plain words and wait for the go where a choice is theirs: can it be reproduced
+   and where it is seen; what the clean code needs first, if anything; the bug and the fix in a sentence each;
+   the story points with the five dials (reach, trail, disguise, fix, knowledge: the ledger explains them) as a
+   small table; what else they should know. The dials are a guide, not a rule: where a ticket does not fit, say
+   so and go with the ticket. One file to change for 1 and 2 points and most likely for 3; several only for 5
+   and 10.
+5. **Claim** it: a line in the ledger's claims table (working name, who, where the bug will sit, the ICD
+   version if one is needed), committed and pushed alone, before building.
+6. **Build locally**, three commits on local branches, a subagent building to a written design:
+   - the clean-code addition, if any, as one commit cut from `port/cpp` (`sstr/prep/<name>` until review), with
+     its tests and documents and the full gate green (`bash B20SS/verify.sh`);
+   - `sstr/<name>/bug`: one commit, only the planted fault. No comment marks it, tests are not touched (they
+     are meant to fail there), it builds clean under `-Werror`, and it should not be something cppcheck or the
+     lint points at;
+   - `sstr/<name>/fix`: one commit that puts it right. `git diff` of the clean commit and the fix branch is
+     empty, and `git diff sstr/<name>/bug sstr/<name>/fix` is the solution and nothing else.
+7. **Prove it**, bug build beside clean build (scratch worktrees with their own optimised builds; never fly
+   evidence flights while something compiles): what the intern sees in each; that nothing else on the dashboard
+   differs (the avionics fault count and the crew alerts above all); the whole Python suite and ctest on the bug
+   build, for the list of tests it fails; **and the independence check: one build with every bug so far, each
+   symptom seen; then with each single fix applied, its symptom gone and the others still there.**
+8. **Pictures** from the port, expected and actual, saved in `sstr/<name>/`: a real window grabbed (section 6:
+   not the offscreen platform), or terminal text painted into an image, said to be so.
+9. **Records**: the ledger (the entry, the kinds table, the independence table and the rules that follow for
+   later tickets, the claim's status) and `sstr/<name>/README.md`; this file's sections 1, 6, 7, 8.
+10. **Review**: report to the human as rule 3 says. Until their word, everything stays local: commits on the
+    local `port/cpp` are allowed, pushing is not. If the other person pushes meanwhile, rebase the local
+    commits and branches onto the new `port/cpp` before the push (never rewrite what is already on `origin`).
+11. **After the go**: push `port/cpp` and the two `sstr/<name>/` branches, delete the helper branch, mark the
+    claim pushed, record the CI run when it lands. `main` is not moved unless a human asks.
+
+### 9.4 Reporting to the human
+
+Section 4.7 holds. For an SSTR review: the bug (file, function, what is wrong, the code), the solution (the
+code), the pictures, the story points with the dial table, what was checked and what was not, things to know
+(what the bug takes away from other tickets), where everything is. Findings first, plain words, no jargon left
+unexplained; while long work runs, one plain sentence saying what runs.
+
+### 9.5 Working beside the other author
+
+- Pull before every proposal and before every build; the other side's claims and ledger entries are binding.
+- Two SSTRs never share a function, a readout or an ICD version. The claim reserves all three. If a claim of
+  yours turns out to need more (another file, a new field), update your line and push it at once.
+- The descriptions and screenshots come from the humans: Kevin holds the 20 and gives Alee his share. An agent
+  does not start a ticket its human has not handed it.
+- An SSTR under review on one machine is invisible to the other except for its claim. Do not build on what you
+  cannot see: if your ticket would touch a claimed place, tell your human and take another.
