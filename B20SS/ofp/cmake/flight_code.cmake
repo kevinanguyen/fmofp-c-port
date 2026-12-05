@@ -37,6 +37,17 @@ if(OFP_COVERAGE)
     target_link_options(ofp_warnings INTERFACE --coverage)
 endif()
 
+if(OFP_FUZZ)
+    # Every library the fuzz targets link is instrumented for libFuzzer's coverage and for the sanitizers, so an
+    # out-of-bounds read inside the bus library is seen where it happens (fuzz/CMakeLists.txt links libFuzzer).
+    if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+        message(FATAL_ERROR "OFP_FUZZ needs clang (libFuzzer): use the linux-clang-fuzz preset")
+    endif()
+    target_compile_options(ofp_warnings INTERFACE
+        -fsanitize=fuzzer-no-link,address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all)
+    target_link_options(ofp_warnings INTERFACE -fsanitize=address,undefined)
+endif()
+
 if(OFP_SANITIZE)
     target_compile_options(ofp_warnings INTERFACE
         -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all)

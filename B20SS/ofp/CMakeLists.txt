@@ -24,6 +24,7 @@ option(OFP_BUILD_TESTS "Build the GoogleTest unit tests" ON)
 option(OFP_COVERAGE "Instrument for gcov/gcovr" OFF)
 option(OFP_SANITIZE
     "Build with AddressSanitizer and UndefinedBehaviorSanitizer (Linux; not available with MinGW GCC)" OFF)
+option(OFP_FUZZ "Link the fuzz targets with libFuzzer (clang only; fuzz/CMakeLists.txt)" OFF)
 
 include(cmake/flight_code.cmake)
 
@@ -61,6 +62,9 @@ add_subdirectory(partitions)
 if(OFP_BUILD_TESTS)
     find_package(Threads REQUIRED)
     add_subdirectory(tests)
+endif()
+if(OFP_BUILD_TESTS OR OFP_FUZZ)
+    add_subdirectory(fuzz)
 endif()
 
 # `cmake --build <dir> --target cppcheck` runs cppcheck over everything in the

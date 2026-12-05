@@ -49,6 +49,17 @@
       "displayName": "Coverage build (gcov/gcovr), any GCC host",
       "inherits": "base",
       "cacheVariables": { "OFP_COVERAGE": "ON" }
+    },
+    {
+      "name": "linux-clang-fuzz",
+      "displayName": "Linux clang, the fuzz targets with libFuzzer, ASan and UBSan (fuzz/CMakeLists.txt)",
+      "inherits": "linux-gcc",
+      "cacheVariables": {
+        "CMAKE_CXX_COMPILER": "clang++",
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "OFP_FUZZ": "ON",
+        "OFP_BUILD_TESTS": "OFF"
+      }
     }
   ],
   "buildPresets": [
@@ -57,7 +68,8 @@
     { "name": "linux-asan", "configurePreset": "linux-asan" },
     { "name": "windows-ucrt64-release", "configurePreset": "windows-ucrt64-release" },
     { "name": "linux-gcc-release", "configurePreset": "linux-gcc-release" },
-    { "name": "coverage", "configurePreset": "coverage", "targets": ["all", "coverage"] }
+    { "name": "coverage", "configurePreset": "coverage", "targets": ["all", "coverage"] },
+    { "name": "linux-clang-fuzz", "configurePreset": "linux-clang-fuzz" }
   ],
   "testPresets": [
     { "name": "windows-ucrt64", "configurePreset": "windows-ucrt64", "output": { "outputOnFailure": true } },
