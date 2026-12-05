@@ -16,13 +16,15 @@ moves to the interns' Bitbucket repository (root `CLAUDE.md`, section 1).
 
 Two people author SSTRs, each with their own agent (root `CLAUDE.md`, section 9). An SSTR stays on its author's
 machine, unpushed, until its human has reviewed it, so this table is the only way the other side knows what is
-taken. A claim reserves the ticket, the place in the code and, if the clean code needs a new message or field,
-the ICD version. Change the status when it is pushed; never delete a line.
+taken. A claim reserves the ticket, the place in the code, the readout the symptom shows on, whatever the bug
+takes away from others and, if the clean code needs a new message or field, the ICD version (root `CLAUDE.md`,
+section 9.6). Read the other author's claims as if they were already in the code. Change the status when it is
+pushed; never delete a line.
 
-| Working name | Ticket (the description's title) | Who | Claimed | Where the bug will sit | ICD version reserved | Status |
-|---|---|---|---|---|---|---|
-| radar-init | No Initialization of Radar Systems | Kevin | 2026-11-29 | `partitions/radar/src/main.cpp`, `start_radars()` | none | pushed 2026-11-29 |
-| nav-cardinals | Navigation Display Missing Cardinal Directions | Kevin | 2026-12-05 | `partitions/fms/src/flight_management.cpp`, a new `fill_compass_rose()`; five new fields `rose_*` in `FMS_FLIGHT_DATA`; the MFD's Navigation page drawn from them | v1.30 | being built, local on Kevin's machine |
+| Working name | Ticket (the description's title) | Who | Claimed | Where the bug will sit | What the intern sees (the readout it owns) | What it takes away or delays for others | ICD version reserved | Status |
+|---|---|---|---|---|---|---|---|---|
+| radar-init | No Initialization of Radar Systems | Kevin | 2026-11-29 | `partitions/radar/src/main.cpp`, `start_radars()` | The demo's `start-up report:` lines; the four radars' state before their first command | The targeting, SAR, TFR and AEWC radars wait, INITIALIZING, until their first command (2 s into a scripted flight), then lag about a second | none | pushed 2026-11-29 |
+| nav-cardinals | Navigation Display Missing Cardinal Directions | Kevin | 2026-12-05 | `partitions/fms/src/flight_management.cpp`, a new `fill_compass_rose()`; five new fields `rose_*` in `FMS_FLIGHT_DATA` | The N, E, S, W letters on the MFD's Navigation page; the `rose_*` fields | Nothing else: every other field of `FMS_FLIGHT_DATA` is untouched | v1.30 | being built, local on Kevin's machine |
 
 ## How the branches are laid out
 

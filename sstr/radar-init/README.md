@@ -130,6 +130,19 @@ Known small differences on a radar woken by its first command: its first data bl
 frame it wakes (a clean radar sent its empty block at start-up), and the SAR waits up to a second for the next
 ground scene. Both pass within about a second.
 
+## Probe (how anyone, or any agent, tells whether this bug is in a build)
+
+From that build's `B20SS/` folder:
+
+```
+py -m fmofp_demo --headless --seconds 5
+```
+
+Read the lines between `start-up report:` and the first line that begins `t=`.
+
+- **The bug is in**: exactly one line begins `  radar:`, and it is `  radar: weather radar initialized`.
+- **The bug is out**: six lines begin `  radar:`, the last of them `  radar: all radars initialized`.
+
 ## Tests
 
 Clean code with the start-up report (`cd811d0`): the full gate green, Python 390 tests, C++ unit tests 2/2,

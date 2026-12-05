@@ -3722,6 +3722,12 @@ done before this file existed are condensed from the private session notes.
   before building; each human reviews the SSTRs of his own agent before they are pushed (Kevin's standing rule
   of 2026-11-29, taken as the rule for both until Alee says otherwise); Alee's agent has no access to the
   Python-era bundle, which is on Kevin's machine only, so an old solution reaches it only if a human pastes it.
+- 2026-12-05, Kevin (asking how two authors working in parallel keep each SSTR from relying on another) and
+  his agent, which wrote the answer as section 9.6; either human may change it: an SSTR is always cut from the
+  clean code, never from another SSTR; a claim reserves the function, the readout and what the bug takes away;
+  every write-up has a probe; before every push a together-check builds everything on `origin` with the new
+  bug, with and without it, and whoever pushes second runs it again with the other's ticket in. A script for
+  the together-check is owed (section 9.6's last line).
 
 ---
 
@@ -3826,3 +3832,39 @@ unexplained; while long work runs, one plain sentence saying what runs.
   does not start a ticket its human has not handed it.
 - An SSTR under review on one machine is invisible to the other except for its claim. Do not build on what you
   cannot see: if your ticket would touch a claimed place, tell your human and take another.
+
+### 9.6 How two authors keep every SSTR independent (Kevin, 2026-12-05)
+
+The danger of working in parallel: each ticket is proven alone on its author's machine, and the two first meet
+on `origin`. Four things, in order, keep one from leaning on another.
+
+1. **By construction.** `sstr/<name>/bug` is the clean code plus that one bug, and its fix is proven against
+   the clean code (the diff of the two is empty). No SSTR is ever built on top of another's bug or another's
+   fix, so none can need another fixed first in order to be implemented. Never cut an SSTR branch from another
+   SSTR's branch.
+2. **By the claim, before building.** The claim says three things and each is reserved: where the bug will
+   sit (file and function), **what the intern will see** (the window, field or line the symptom shows on) and
+   **what the bug takes away or delays** for anyone else (a radar that waits, a value that reads zero). Read
+   the other author's claims as if they were already in the code: do not take a ticket whose symptom shows on
+   a claimed readout, whose bug would sit in a claimed function, or whose reproduction needs something a claim
+   takes away. If your human's ticket can only be done that way, both humans are told before anything is built.
+3. **By the probe.** Every SSTR's write-up has a "Probe" section: one command against a running aircraft and
+   the exact output that means "the bug is in" and the exact output that means "the bug is out". It is how an
+   agent checks a ticket it did not write, with no window to look at.
+4. **By the together-check, before every push.** `git fetch` first. Then, in scratch worktrees with their own
+   optimised builds:
+   - *Everything in*: the clean `port/cpp` as it is on `origin` now (rebased over, with your clean-code
+     addition), plus every `origin/sstr/*/bug` commit cherry-picked on, plus your new bug. A cherry-pick that
+     does not apply cleanly is two bugs in the same lines: stop. It must build under `-Werror`, start and fly
+     (all terminals answering), and every SSTR's probe, the other author's included, must read "in".
+   - *Everything in but yours*: the same without your new bug: your probe reads "out", every other reads "in".
+   - *Only yours* is your bug branch itself: your probe "in", every other "out".
+   Write the three results in the ledger entry. **Whoever pushes second carries this**: if the other author
+   pushed an SSTR while yours waited for review, run the together-check again with theirs in it before you
+   push. A failure is told to both humans; the later ticket gives way (moved, narrowed, or joined to the other
+   as one ticket of more points: rule 2 of 9.2).
+   When all the tickets exist, before `sstr/interns` is made: the full table, every bug in and each single fix
+   in turn, every probe read each time.
+
+A script that does the together-check from the probes (`sstr/`) is to be written with the second ticket; until
+it exists the steps above are done by hand, as they were for the first two.
