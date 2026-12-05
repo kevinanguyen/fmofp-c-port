@@ -16,6 +16,7 @@
 #include <fmofp/icd/version.hpp>
 #include <fmofp/rt/rt_process.hpp>
 #include <fmofp/stores/stores_management.hpp>
+#include <fmofp/version.hpp>
 
 namespace {
 
@@ -109,6 +110,10 @@ fmofp::stores::StoresManagement g_stores;
 }  // namespace
 
 int main(int argc, char** argv) {
+    if (fmofp::version_requested(argc, argv)) {
+        fmofp::print_version("fmofp_stores");
+        return 0;
+    }
     Options o;
     if (!parse(argc, argv, o)) {
         std::fprintf(stderr, "usage: fmofp_stores [--port-base N] [--syncs N] [--quiet]\n");

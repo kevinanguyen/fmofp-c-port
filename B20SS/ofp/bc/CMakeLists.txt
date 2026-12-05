@@ -12,4 +12,4 @@ target_include_directories(ofp_bc PUBLIC include)
 target_link_libraries(ofp_bc PUBLIC ofp::bus ofp::osal ofp::icd PRIVATE ofp::flight)
 
 add_executable(fmofp_bc src/main.cpp)
-target_link_libraries(fmofp_bc PRIVATE ofp::bc ofp::warnings)
+target_link_libraries(fmofp_bc PRIVATE ofp::bc ofp::version ofp::warnings)

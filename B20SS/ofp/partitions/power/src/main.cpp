@@ -18,6 +18,7 @@
 #include <fmofp/icd/version.hpp>
 #include <fmofp/power/power_management.hpp>
 #include <fmofp/rt/rt_process.hpp>
+#include <fmofp/version.hpp>
 
 namespace {
 
@@ -112,6 +113,10 @@ fmofp::power::PowerManagement g_power;
 }  // namespace
 
 int main(int argc, char** argv) {
+    if (fmofp::version_requested(argc, argv)) {
+        fmofp::print_version("fmofp_power");
+        return 0;
+    }
     Options o;
     if (!parse(argc, argv, o)) {
         std::fprintf(stderr, "usage: fmofp_power [--port-base N] [--syncs N] [--quiet]\n");

@@ -19,6 +19,7 @@
 #include <fmofp/icd/messages.hpp>
 #include <fmofp/icd/version.hpp>
 #include <fmofp/rt/rt_process.hpp>
+#include <fmofp/version.hpp>
 
 namespace {
 
@@ -112,6 +113,10 @@ fmofp::airframe::AirframeManager g_airframe;
 }  // namespace
 
 int main(int argc, char** argv) {
+    if (fmofp::version_requested(argc, argv)) {
+        fmofp::print_version("fmofp_airframe");
+        return 0;
+    }
     Options o;
     if (!parse(argc, argv, o)) {
         std::fprintf(stderr, "usage: fmofp_airframe [--port-base N] [--syncs N] [--quiet]\n");

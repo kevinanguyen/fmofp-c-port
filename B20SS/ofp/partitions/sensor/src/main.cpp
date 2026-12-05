@@ -21,6 +21,7 @@
 #include <fmofp/icd/version.hpp>
 #include <fmofp/rt/rt_process.hpp>
 #include <fmofp/sensor/sensor_management.hpp>
+#include <fmofp/version.hpp>
 
 namespace {
 
@@ -116,6 +117,10 @@ fmofp::sensor::SensorManagement g_sensor;
 }  // namespace
 
 int main(int argc, char** argv) {
+    if (fmofp::version_requested(argc, argv)) {
+        fmofp::print_version("fmofp_sensor");
+        return 0;
+    }
     Options o;
     if (!parse(argc, argv, o)) {
         std::fprintf(stderr, "usage: fmofp_sensor [--port-base N] [--syncs N] [--quiet]\n");

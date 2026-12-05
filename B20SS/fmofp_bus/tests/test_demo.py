@@ -96,6 +96,27 @@ class DashboardTest(unittest.TestCase):
         self.assertEqual(TerminalState.NORMAL, dash.latest[(m.TermStatus, m.FcsStatus.RT)].state)
 
 
+@needs("FMOFP_BC", "FMOFP_FMS")
+class VersionTest(unittest.TestCase):
+    """Every bus program answers --version with its release, its commit and its ICD (punch list Q9)."""
+
+    def test_every_program_the_demo_runs_answers_version(self):
+        from fmofp_bus.icd.messages import ICD_MAJOR, ICD_MINOR
+        from fmofp_demo import demo as demo_module
+        build = os.path.dirname(os.path.dirname(os.environ["FMOFP_BC"]))
+        paths = binaries(build)
+        reference = demo_module.program_version(paths["bc"])
+        self.assertIsNotNone(reference, "fmofp_bc --version")
+        self.assertRegex(reference, r"^fmofp_bc \d+\.\d+\.\d+ \(commit [0-9a-z-]+, ICD \d+\.\d+ \w+\)$")
+        self.assertIn(f"ICD {ICD_MAJOR}.{ICD_MINOR} ", reference, "the ICD the C++ was generated from")
+        for name, path in paths.items():
+            version = demo_module.program_version(path)
+            self.assertIsNotNone(version, name)
+            self.assertTrue(version.startswith(f"fmofp_{name} "), version)
+            self.assertEqual(reference.split(" ", 1)[1], version.split(" ", 1)[1], f"{name} built as the rest")
+        self.assertEqual(1, len(demo_module.version_report(paths)), "no program reported as built otherwise")
+
+
 class PortCheckTest(unittest.TestCase):
     """The demo checks its bus's ports before it starts anything (a reserved or taken range gave every C++
     partition its own start-up error before)."""

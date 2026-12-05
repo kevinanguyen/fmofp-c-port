@@ -19,6 +19,7 @@
 #include <fmofp/icd/version.hpp>
 #include <fmofp/rt/rt_process.hpp>
 #include <fmofp/surfaces/flight_surfaces.hpp>
+#include <fmofp/version.hpp>
 
 namespace {
 
@@ -114,6 +115,10 @@ surfaces::FlightSurfaces g_surfaces;
 }  // namespace
 
 int main(int argc, char** argv) {
+    if (fmofp::version_requested(argc, argv)) {
+        fmofp::print_version("fmofp_surfaces");
+        return 0;
+    }
     Options o;
     if (!parse(argc, argv, o)) {
         std::fprintf(stderr, "usage: fmofp_surfaces [--port-base N] [--syncs N] [--quiet]\n");

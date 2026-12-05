@@ -325,6 +325,34 @@ def binaries(build_dir):
     return paths
 
 
+def program_version(path):
+    """What the program says to --version (its release, the commit it was built from, its ICD), or None."""
+    try:
+        # child_env: the MSYS2 runtime DLLs on the PATH, as for the programs the demo starts.
+        result = subprocess.run([path, "--version"], capture_output=True, text=True, timeout=10,
+                                env=child_env(True))
+    except (OSError, subprocess.SubprocessError):
+        return None
+    line = result.stdout.strip()
+    return line if result.returncode == 0 and line else None
+
+
+def version_report(paths):
+    """Lines for the banner: the controller's version, and any program built from another commit or ICD."""
+    versions = {name: program_version(path) for name, path in paths.items()}
+    reference = versions.get("bc")
+    if reference is None:
+        return ["  flight software: the bus controller does not answer --version (built before it existed?)"]
+    lines = [f"  flight software: {reference}"]
+    built_as = reference.split(" ", 1)[1]
+    odd = sorted(name for name, version in versions.items()
+                 if name != "bc" and (version is None or version.split(" ", 1)[1] != built_as))
+    if odd:
+        lines.append("  note: built from another commit or ICD than the controller, or no answer: " + ", ".join(odd)
+                     + " (rebuild)")
+    return lines
+
+
 def missing_binaries(paths):
     return [path for path in paths.values() if not os.path.isfile(path)]
 
@@ -684,6 +712,8 @@ class Dashboard:
 def banner(args, terminals, events, log_dir, paths):
     print(f"fmofp_demo: {len(terminals)} terminals on port base {args.port_base}, binaries from "
           f"{shown(os.path.dirname(paths['bc']))}, logs in {shown(log_dir)}")
+    for line in version_report(paths):
+        print(line)
     if not args.no_displays and not args.headless:
         print("  radar display window: weather picture left, terrain picture right; its WX, TFR, TGT, AEWC and SAR buttons\n"
               "    set the radars' modes, the spinboxes the terrain-following set clearance, the track to lock and the\n"

@@ -15,6 +15,7 @@
 #include <fmofp/icd/messages.hpp>
 #include <fmofp/icd/version.hpp>
 #include <fmofp/rt/rt_process.hpp>
+#include <fmofp/version.hpp>
 
 namespace {
 
@@ -89,6 +90,10 @@ Status load_term_status(fmofp::bus::RemoteTerminal& terminal, fmofp::bus::Word l
 }  // namespace
 
 int main(int argc, char** argv) {
+    if (fmofp::version_requested(argc, argv)) {
+        fmofp::print_version("fmofp_rt_stub");
+        return 0;
+    }
     Options o;
     if (!parse(argc, argv, o)) {
         std::fprintf(stderr, "usage: fmofp_rt_stub --rt N [--port-base N] [--syncs N] [--quiet]\n");

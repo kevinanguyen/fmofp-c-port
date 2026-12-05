@@ -22,6 +22,7 @@
 #include <fmofp/bc/icd_schedule.hpp>
 #include <fmofp/bc/schedule.hpp>
 #include <fmofp/bus/status.hpp>
+#include <fmofp/version.hpp>
 
 namespace {
 
@@ -254,6 +255,10 @@ void print_timing(const fmofp::bc::BusController& bc) {
 }  // namespace
 
 int main(int argc, char** argv) {
+    if (fmofp::version_requested(argc, argv)) {
+        fmofp::print_version("fmofp_bc");
+        return 0;
+    }
     Options o;
     if (!parse(argc, argv, o)) {
         std::fprintf(stderr,

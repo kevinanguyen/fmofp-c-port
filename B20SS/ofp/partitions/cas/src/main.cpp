@@ -23,6 +23,7 @@
 #include <fmofp/icd/messages.hpp>
 #include <fmofp/icd/version.hpp>
 #include <fmofp/rt/rt_process.hpp>
+#include <fmofp/version.hpp>
 
 namespace {
 
@@ -180,6 +181,10 @@ fmofp::cas::Received take_all(bus::RemoteTerminal& terminal, Frame& f, bus::Bloc
 }  // namespace
 
 int main(int argc, char** argv) {
+    if (fmofp::version_requested(argc, argv)) {
+        fmofp::print_version("fmofp_cas");
+        return 0;
+    }
     Options o;
     if (!parse(argc, argv, o)) {
         std::fprintf(stderr, "usage: fmofp_cas [--port-base N] [--syncs N] [--quiet]\n");

@@ -17,6 +17,7 @@
 #include <fmofp/icd/messages.hpp>
 #include <fmofp/icd/version.hpp>
 #include <fmofp/rt/rt_process.hpp>
+#include <fmofp/version.hpp>
 
 namespace {
 
@@ -110,6 +111,10 @@ fmofp::ecs::EcsControl g_ecs;
 }  // namespace
 
 int main(int argc, char** argv) {
+    if (fmofp::version_requested(argc, argv)) {
+        fmofp::print_version("fmofp_ecs");
+        return 0;
+    }
     Options o;
     if (!parse(argc, argv, o)) {
         std::fprintf(stderr, "usage: fmofp_ecs [--port-base N] [--syncs N] [--quiet]\n");

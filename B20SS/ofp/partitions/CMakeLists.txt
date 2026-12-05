@@ -4,7 +4,8 @@
 add_library(ofp_rt_process STATIC common/src/rt_process.cpp)
 add_library(ofp::rt_process ALIAS ofp_rt_process)
 target_include_directories(ofp_rt_process PUBLIC common/include)
-target_link_libraries(ofp_rt_process PUBLIC ofp::bus ofp::osal PRIVATE ofp::flight)
+# ofp::version: every partition's main answers --version (fmofp/version.hpp).
+target_link_libraries(ofp_rt_process PUBLIC ofp::bus ofp::osal ofp::version PRIVATE ofp::flight)
 
 add_executable(fmofp_rt_stub rt_stub/src/main.cpp)
 add_dependencies(fmofp_rt_stub ofp_icd_generate)

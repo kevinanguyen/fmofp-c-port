@@ -41,6 +41,21 @@ endif()
 add_subdirectory(bus)
 add_subdirectory(osal)
 add_subdirectory(icd)
+
+# --version for the bus programs (punch list Q9): fmofp/version.hpp, written at every build from the tree's git
+# commit (cmake/version.cmake rewrites it only when it changes), with PROJECT_VERSION and the ICD version.
+set(OFP_VERSION_DIR "${CMAKE_BINARY_DIR}/version/include")
+add_custom_target(ofp_version_header ALL
+    COMMAND "${CMAKE_COMMAND}" "-DOFP_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}" "-DOFP_VERSION=${PROJECT_VERSION}"
+            "-DOUT=${OFP_VERSION_DIR}/fmofp/version.hpp" -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/version.cmake"
+    BYPRODUCTS "${OFP_VERSION_DIR}/fmofp/version.hpp"
+    VERBATIM)
+add_library(ofp_version INTERFACE)
+add_library(ofp::version ALIAS ofp_version)
+target_include_directories(ofp_version INTERFACE "${OFP_VERSION_DIR}")
+target_link_libraries(ofp_version INTERFACE ofp::icd)
+add_dependencies(ofp_version ofp_version_header)
+
 add_subdirectory(bc)
 add_subdirectory(partitions)
 if(OFP_BUILD_TESTS)
