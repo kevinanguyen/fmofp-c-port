@@ -263,6 +263,156 @@ jobs:
           cd B20SS
           python3 -m unittest discover -s fmofp_bus/tests -t . -v
 
+      # The binaries for job port-python (punch list C2). A tar keeps the executable bits an artifact's zip
+      # would drop.
+      - name: Keep the binaries for the Python matrix
+        if: matrix.preset == 'linux-gcc'
+        run: |
+          cd B20SS/ofp/build/linux-gcc
+          tar -czf "$GITHUB_WORKSPACE/ofp-linux-gcc.tgz" bc/fmofp_bc partitions/fmofp_*
+      - uses: actions/upload-artifact@v4
+        if: matrix.preset == 'linux-gcc'
+        with:
+          name: ofp-linux-gcc
+          path: ofp-linux-gcc.tgz
+          retention-days: 3
+
+  # The port's own Python suite (fmofp_bus/tests: oracles, end-to-end over the real bus, displays) on every
+  # Python the project supports, against the linux-gcc binaries above (punch list C2). The cpp job runs it once,
+  # on the runner's system Python; the Test Suite legs run the legacy FMOFP/Tests only. One leg also measures
+  # the port's Python coverage and holds it to pyproject.toml's floor (punch list C7).
+  port-python:
+    name: Port suite (Python ${{ matrix.python-version }})
+    needs: cpp
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            libgl1 libegl1 libxkbcommon0 libfontconfig1 libfreetype6 libdbus-1-3 libglib2.0-0
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r B20SS/requirements.txt
+          if [ "${{ matrix.python-version }}" = "3.12" ]; then pip install coverage; fi
+      - uses: actions/download-artifact@v4
+        with:
+          name: ofp-linux-gcc
+      - name: The binaries
+        run: |
+          mkdir -p B20SS/ofp/build/linux-gcc
+          tar -xzf ofp-linux-gcc.tgz -C B20SS/ofp/build/linux-gcc
+          B="$GITHUB_WORKSPACE/B20SS/ofp/build/linux-gcc"
+          echo "FMOFP_BC=$B/bc/fmofp_bc" >> "$GITHUB_ENV"
+          for f in "$B"/partitions/fmofp_*; do
+            n=$(basename "$f"); n=${n#fmofp_}
+            echo "FMOFP_$(echo "$n" | tr '[:lower:]' '[:upper:]')=$f" >> "$GITHUB_ENV"
+          done
+      - name: Port suite
+        if: matrix.python-version != '3.12'
+        env:
+          QT_QPA_PLATFORM: offscreen
+        working-directory: B20SS
+        run: python -m unittest discover -s fmofp_bus/tests -t .
+      - name: Port suite, with the coverage floor
+        if: matrix.python-version == '3.12'
+        env:
+          QT_QPA_PLATFORM: offscreen
+        working-directory: B20SS
+        run: |
+          python -m coverage run --rcfile=../pyproject.toml -m unittest discover -s fmofp_bus/tests -t .
+          python -m coverage report --rcfile=../pyproject.toml
+
+  # The C++ and the port's suite on Windows, the platform the project ships on (punch list C1, C2): MSYS2
+  # UCRT64 as on the developers' machines, the windows-ucrt64 preset, its unit and fuzz tests, then the port's
+  # Python suite against those binaries. cppcheck and the lint run on Linux only (the same sources). GitHub only:
+  # Bitbucket Cloud has no Windows runners (CLAUDE.md section 8).
+  windows:
+    name: Windows C++ and port suite (Python ${{ matrix.python-version }})
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.13"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install Python dependencies
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r B20SS/requirements.txt
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: false
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-gtest
+      - name: Configure, build and test the C++
+        shell: msys2 {0}
+        working-directory: B20SS/ofp
+        run: |
+          # The ICD generator is standard-library Python: the runner's, named, so CMake does not look in MSYS2.
+          cmake --preset windows-ucrt64 -DPython3_EXECUTABLE="$(cygpath -m "$pythonLocation")/python.exe"
+          cmake --build --preset windows-ucrt64
+          ctest --preset windows-ucrt64
+          echo "UCRT64_BIN=$(cygpath -m /ucrt64/bin)" >> "$(cygpath -u "$GITHUB_ENV")"
+      - name: Port suite
+        shell: bash
+        working-directory: B20SS
+        env:
+          QT_QPA_PLATFORM: offscreen
+          PYTHONIOENCODING: utf-8
+        run: |
+          # The MinGW runtime first on PATH, so the binaries load its libstdc++ and not Git's; Python by its
+          # full path, so the runner's (with PyQt6) runs whatever else is on PATH.
+          export PATH="$(cygpath -u "$UCRT64_BIN"):$PATH"
+          B="$(cygpath -m "$GITHUB_WORKSPACE")/B20SS/ofp/build/windows-ucrt64"
+          export FMOFP_BC="$B/bc/fmofp_bc.exe"
+          for f in "$B"/partitions/fmofp_*.exe; do
+            n=$(basename "$f" .exe); n=${n#fmofp_}
+            export "FMOFP_$(echo "$n" | tr '[:lower:]' '[:upper:]')=$f"
+          done
+          "$(cygpath -u "$pythonLocation")/python.exe" -m unittest discover -s fmofp_bus/tests -t .
+
+  # The parsers' fuzz targets under libFuzzer, ASan and UBSan for a minute each (punch list C5). Every other
+  # build runs the same targets over a fixed set of inputs as ctest tests (fuzz/fuzz_driver.cpp).
+  fuzz:
+    name: Fuzz (clang, libFuzzer)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install toolchain
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y clang cmake ninja-build python3
+      - name: Build the fuzz targets
+        working-directory: B20SS/ofp
+        run: |
+          cmake --preset linux-clang-fuzz
+          cmake --build --preset linux-clang-fuzz --target fuzz_transport fuzz_remote_terminal fuzz_block_receiver
+      - name: Fuzz, a minute a target
+        working-directory: B20SS/ofp/build/linux-clang-fuzz/fuzz
+        run: |
+          for t in transport remote_terminal block_receiver; do
+            echo "== fuzz_$t"
+            ./fuzz_$t -max_total_time=60 -print_final_stats=1
+          done
+
   lint:
     name: Lint
     runs-on: ubuntu-latest

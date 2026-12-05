@@ -14,6 +14,7 @@ Rules for the code are in [`CLAUDE.md`](CLAUDE.md).
 | `bc/` | The bus controller: the 20 ms schedule, the frame loop with sync and timing, the transaction engine, and the `fmofp_bc` process, which can also send commands to terminals at given frames from a script or from a client of its command port (the scenario engine, the debug CLI, the tests: ICD README section 7) | `ofp::bc`, `fmofp_bc` |
 | `partitions/` | `common/`: the socket loop every partition runs around its terminal. `rt_stub/`: a stand-in terminal that answers `TERM_STATUS`. `fcs/`: flight control, the first ported partition (GCAS alerts, envelope monitoring, mode and surface commands). `nav/`: navigation (the GPS position solver, the GPS / dead-reckoning fusion), plus `fmofp_nav_tool`, which puts its arithmetic on stdin/stdout for the Python oracle tests. `fms/`: flight management (flight modes and their envelopes, attitude commands and maneuvers, autopilot targets, thrust and gear, the flight data the displays read, energy maneuverability). `radar/`: the radar computer with the weather radar, the terrain-following radar, the targeting radar and the AEWC radar ported, and the cross-radar track fusion: the sensor model that renders the plant's weather, the signal processing (VIL, rain rate, storm cells, precipitation areas, wind shear, turbulence), the 1.2 s scan and the products block; the clearance assessment, path optimiser and terrain warnings over the plant's terrain profile, the guidance and the elevation block; the track table over the plant's traffic with the signature analyser, the stealth detector, the lock and the track filter; the AEWC's own track table over the same traffic out to 400 km, with its radar equation, its sectors and their priorities and its electronic protection; and the fusion's epochs over both radars' tracks; plus `fmofp_radar_tool` for the oracle tests. `engine/`: engine management (the commanded thrust of each engine, the autothrottle and the asymmetry check; the tanks, fuel lines, transfer policy and fuel monitor; the assessment of the engines' measurements; the engine model itself runs in the plant), plus `fmofp_engine_tool`. `mission/`: the mission computer (the route and its progress, the designated targets, the order of battle, the phase), plus `fmofp_mission_tool`. `comms/`: communications (the radio, satcom and data-link state and controls over the plant's RF environment). `defensive/`: defensive systems (the radar warning receiver's contact table over the fused air tracks and the plant's ESM intercepts, the chaff and flare dispensers with the automatic salvo and its cooldown, the ECM mode), plus `fmofp_defensive_tool`. `sensor/`: sensor management (the six sensors' states and the health rule, the sensor data fusion's contact table over the plant's radar, LIDAR, infrared and ESM detections), plus `fmofp_sensor_tool`. `power/`: power management (the main, APU and emergency batteries charged or discharged by the plant's electrical balance, the avionics coolant loop with its fan controller, the cabin's HVAC, the generator hold and the component controls), plus `fmofp_power_tool`. `surfaces/`: the flight surfaces (the ten control surfaces moved toward their commands at their slew rates: the ailerons and elevators from the sensed roll and pitch, the slats from the angle of attack, the flaps, speedbrake, rudder and trim from `FSF_CMD`), plus `fmofp_surfaces_tool`. `ecs/`, `hydraulics/`, `airframe/`, `fdm/`: the four small utilities (the cabin's three checks, climate copy and oxygen generator; the hydraulic pressure monitor and backup switch; the airframe readings and the landing gear state the FMS commands; the flight data recorder over the FMS flight data heard by broadcast, with its storage cards), plus `utilities_tool/` (`fmofp_utilities_tool`, the four on stdin for the oracle tests). Each is a pure library plus a process | `ofp::rt_process`, `fmofp_rt_stub`, `ofp::fcs`, `fmofp_fcs`, `ofp::nav`, `fmofp_nav`, `fmofp_nav_tool`, `ofp::fms`, `fmofp_fms`, `ofp::radar`, `fmofp_radar`, `fmofp_radar_tool`, `ofp::engine`, `fmofp_engine`, `fmofp_engine_tool`, `ofp::mission`, `fmofp_mission`, `fmofp_mission_tool`, `ofp::comms`, `fmofp_comms`, `ofp::defensive`, `fmofp_defensive`, `fmofp_defensive_tool`, `ofp::sensor`, `fmofp_sensor`, `fmofp_sensor_tool`, `ofp::power`, `fmofp_power`, `fmofp_power_tool`, `ofp::surfaces`, `fmofp_surfaces`, `fmofp_surfaces_tool`, `ofp::ecs`, `fmofp_ecs`, `ofp::hydraulics`, `fmofp_hydraulics`, `ofp::airframe`, `fmofp_airframe`, `ofp::fdm`, `fmofp_fdm`, `fmofp_utilities_tool`, `ofp::avionics`, `fmofp_avionics`, `fmofp_avionics_tool` (`avionics/`: the LRU health monitor, the built-in tests, the fitness rule and the software configuration, RT 1), `ofp::cas`, `fmofp_cas`, `fmofp_cas_tool` (`cas/`: the crew alerting rules the EICAS display used to run, RT 26), `ofp::stores`, `fmofp_stores`, `fmofp_stores_tool` (`stores/`: the SMS's stations, master arm, release and jettison, RT 28) |
 | `tests/` | GoogleTest unit tests for the hand-written code, including the Phase 1 gate run in-process | `ofp_tests` |
+| `fuzz/` | Fuzz targets for the parsers that take bytes from outside a program: the datagram decoder, a remote terminal handling any frame, the block receiver (Other targets, below) | `fuzz_transport`, `fuzz_remote_terminal`, `fuzz_block_receiver` |
 | `cmake/` | The compiler flags every target gets | `ofp::warnings`, `ofp::flight` |
 
 ## Running the bus
@@ -29,7 +30,10 @@ bc/fmofp_bc --rt 1 --rt 2 --port-base 53000 --frames 150 --strict
 ```
 
 `--strict` makes `fmofp_bc` exit 1 if any terminal failed to answer or any frame
-overran. Leave out `--frames` to run until killed; add `--report` for a line per
+overran; `--strict-allow N` lets each terminal leave up to N polls unanswered first
+(the Python end-to-end tests pass 2, for a busy machine; a malformed answer or an
+overrun still fails). `--version` prints the release, the commit the program was
+built from and its ICD, as every partition does. Leave out `--frames` to run until killed; add `--report` for a line per
 major frame and `--free-run` to go as fast as the terminals answer. Default ports
 follow the ICD (base 51000: terminal *n* at 51000+*n*, the controller at 51032,
 the monitor at 51033, the command port at 51034); a different `--port-base` lets two
@@ -541,6 +545,20 @@ clang-tidy installed (`pacman -S mingw-w64-ucrt-x86_64-clang-tools-extra` in UCR
 `apt-get install clang-tidy` on Linux); without it the target does not exist. To keep a
 line as it is, say why on it: `// NOLINT(check-name): reason`. CI runs it on the
 `linux-gcc` leg.
+
+The fuzz targets (`fuzz/`) feed the code that reads bytes from outside a program with
+inputs it was not written for: `bus::decode_frame`, a `RemoteTerminal` handling any
+series of frames, the `BlockReceiver` fed descriptors and segments of any version and
+index. In every ordinary build each links `fuzz/fuzz_driver.cpp` and runs as a ctest
+test over a fixed set of pseudo-random inputs (`fuzz_transport --iterations N` for more;
+under `linux-asan` with the sanitizers). With clang, the `linux-clang-fuzz` preset links
+libFuzzer and instruments every library for ASan and UBSan:
+`build/linux-clang-fuzz/fuzz/fuzz_transport -max_total_time=60`. CI runs a minute each.
+
+A long flight watched for leaks: `py -m fmofp_demo.soak --minutes 240` from `B20SS/`
+(the headless demo with the recorder, the training scenario every ten minutes, every
+program's memory and handles sampled once a minute into `logs/soak/samples.csv`, a
+verdict in `summary.json`). Build the optimised preset first: the demo flies it.
 
 The intern's reading list is `docs/`: `docs/ARCHITECTURE.md` first, then
 `docs/DEBUGGING.md` (one partition under gdb: a unit test, the stdin tool, on the bus).

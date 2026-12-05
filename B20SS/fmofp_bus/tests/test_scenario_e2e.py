@@ -14,6 +14,7 @@ Needs FMOFP_BC, FMOFP_MISSION, FMOFP_DEFENSIVE and FMOFP_AVIONICS (CI sets them)
 
 import os
 import subprocess
+import sys
 import threading
 import time
 import unittest
@@ -34,6 +35,10 @@ PLANT_RT = m.PlantSensors.RT
 EICAS_RT = m.DspEicasStatus.RT
 TSD_RT = m.DspTsdStatus.RT
 BINARIES = ("FMOFP_MISSION", "FMOFP_DEFENSIVE", "FMOFP_AVIONICS")
+# How far behind the engine's decision its command may be acknowledged, in bus frames. The bus free runs while the
+# engine is Python: a frame count is a measure of Python's speed. Under coverage.py's tracing (CI's coverage leg,
+# punch list C7) Python runs several times slower and the gap was 45 frames, so the bound widens there.
+ACK_FRAMES = 100 if "coverage" in sys.modules else 25
 TERMINALS = (PLANT_RT, m.MsnStatus.RT, m.DefStatus.RT, m.AvnStatus.RT, EICAS_RT, TSD_RT)
 WARM_UP_FRAME = 125  # every terminal NORMAL, the avionics' first bus-health report in (root CLAUDE.md section 6)
 
@@ -135,7 +140,7 @@ class ScenarioEndToEndTest(unittest.TestCase):
             # The controller free runs: against the optimised build a frame takes a millisecond or two, and the
             # engine (Python, reading the monitor) is several frames behind by the time its command is taken
             # (9 and 11 seen where 5 was allowed). Half a second of bus time still says "acknowledged at once".
-            self.assertLessEqual(abs(firing.ack.frame - firing.frame), 25, describe(firing))
+            self.assertLessEqual(abs(firing.ack.frame - firing.frame), ACK_FRAMES, describe(firing))
         self.assertIn(f"bc: command port: received={expected} queued={expected} refused=0 malformed=0", output)
 
     def latest(self, snapshot, cls):

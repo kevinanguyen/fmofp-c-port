@@ -3,6 +3,13 @@ image: python:3.11-slim
 # FMOFP Bitbucket Pipelines CI
 # Mirrors .github/workflows/ci.yml — keep the two in sync when editing either.
 #
+# What each file runs (punch list C8, December 2026):
+#   both    the ICD check; the C++ (linux-gcc: build, ctest with the fuzz drivers, cppcheck, clang-tidy;
+#           linux-gcc-release; coverage floors; linux-asan); the port's Python suite once, with its coverage
+#           floor; the fuzz targets under libFuzzer; the legacy suites on Python 3.10-3.14; ruff over B20SS.
+#   GitHub  only: the Windows C++ build and the port's suite on Windows (Bitbucket Cloud has no Windows
+#           runners), and the port's suite on each Python 3.10-3.14 (here once, on Ubuntu's python3).
+#
 # Reconciled August 2026 (production-readiness follow-up): this file had
 # drifted from the GitHub workflow it claims to mirror —
 #   * it hardcoded PyQt6==6.7.* while requirements.txt (the declared single
@@ -73,7 +80,7 @@ pipelines:
               - apt-get update -qq
               - apt-get install -y --no-install-recommends
                   g++ cmake ninja-build libgtest-dev cppcheck clang-tidy gcovr python3 python3-numpy python3-scipy git
-                  python3-pyqt6 libgl1 libegl1 libxkbcommon0 libfontconfig1 libdbus-1-3 libglib2.0-0
+                  python3-pyqt6 python3-coverage libgl1 libegl1 libxkbcommon0 libfontconfig1 libdbus-1-3 libglib2.0-0
               - git config --global --add safe.directory '*'
               - python3 B20SS/icd/tools/icd_tool.py check
               - python3 B20SS/icd/tools/icd_tool.py render
@@ -125,11 +132,27 @@ pipelines:
               - export FMOFP_STORES=$(pwd)/ofp/build/linux-gcc/partitions/fmofp_stores
               - export FMOFP_STORES_TOOL=$(pwd)/ofp/build/linux-gcc/partitions/fmofp_stores_tool
               - export QT_QPA_PLATFORM=offscreen
-              - python3 -m unittest discover -s fmofp_bus/tests -t . -v
+              # The port's suite under coverage, held to pyproject.toml's floor (punch list C7).
+              - python3 -m coverage run --rcfile=../pyproject.toml -m unittest discover -s fmofp_bus/tests -t . -v
+              - python3 -m coverage report --rcfile=../pyproject.toml
               - cd ofp
               - cmake --preset linux-asan
               - cmake --build --preset linux-asan
               - ctest --preset linux-asan
+
+        - step:
+            # Matches the `fuzz` job in .github/workflows/ci.yml (punch list C5).
+            name: Fuzz (clang, libFuzzer)
+            image: ubuntu:24.04
+            script:
+              - export DEBIAN_FRONTEND=noninteractive
+              - apt-get update -qq
+              - apt-get install -y clang cmake ninja-build python3
+              - cd B20SS/ofp
+              - cmake --preset linux-clang-fuzz
+              - cmake --build --preset linux-clang-fuzz --target fuzz_transport fuzz_remote_terminal fuzz_block_receiver
+              - cd build/linux-clang-fuzz/fuzz
+              - for t in transport remote_terminal block_receiver; do ./fuzz_$t -max_total_time=60 -print_final_stats=1 || exit 1; done
 
         - step:
             name: Lint (ruff)
