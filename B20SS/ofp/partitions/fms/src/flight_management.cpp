@@ -550,12 +550,6 @@ void FlightManagement::fill_compass_rose(icd::FmsFlightData& d) const noexcept {
         d.rose_ssm = Ssm::NO_COMPUTED_DATA;
         return;
     }
-    // The cardinal points
-    d.rose_north = bearing_from_nose(0.0, sensors_.heading);
-    d.rose_east = bearing_from_nose(90.0, sensors_.heading);
-    d.rose_south = bearing_from_nose(180.0, sensors_.heading);
-    d.rose_west = bearing_from_nose(270.0, sensors_.heading);
-    d.rose_ssm = Ssm::NORMAL;
 }
 
 }  // namespace fmofp::fms
