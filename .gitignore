@@ -3,6 +3,9 @@ __pycache__/
 *.py[cod]
 *$py.class
 *.so
+# coverage.py's data (the port suite's coverage floor, pyproject.toml)
+.coverage
+.coverage.*
 
 # Virtual Environment
 venv/
