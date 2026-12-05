@@ -232,8 +232,12 @@ person may continue it in their next session; when it is green it is rebased ont
   review on Kevin's machine. Owed by Kevin's agent: the together-check script (section 9.6's last line).
   **Third description received 2026-12-05, "Navigation Display Missing Compass Presentation"** (the MFD's
   Navigation page with neither its circle nor its letters): **it clashes with `nav-cardinals`** (the same page;
-  the letters are that ticket's) and the circle is fixed Python drawing with no C++ behind it. Put to Kevin
-  (section 7's last entry), nothing built or claimed, awaiting his choice. **Since 2026-12-05 Alee authors SSTRs too,
+  the letters are that ticket's) and the circle is fixed Python drawing with no C++ behind it. **Kevin chose
+  its own ticket ("Separate ring ticket", section 8): claimed as `nav-ring`, ICD v1.31 reserved**: the circle
+  becomes the navigation display's range ring, its scale chosen by the mission computer and carried in
+  `MSN_STATUS`'s spare bits; the fault goes in the mission computer's C++. Being built on Kevin's machine;
+  until section 7 says it was reviewed and pushed it is local work awaiting his review. **The next ICD change
+  after it takes v1.32.** **Since 2026-12-05 Alee authors SSTRs too,
   with his own agent: section 9 is the method for both agents, and the claims table at the head of
   `sstr/LEDGER.md` says who is building what, where, and with which ICD version. Claim before you build.**
 - **For the day the SSTRs move to the interns' Bitbucket repository** (Kevin, 2026-11-29; nothing to do before
@@ -3885,6 +3889,11 @@ done before this file existed are condensed from the private session notes.
 - 2026-12-05, Kevin ("a team is going to be 4 interns max"): teams are of up to four, so smaller teams exist.
   His agent's consequence, in section 9.2 rule 11: the round rules are held for any four numbers in a row, so
   they hold for teams of two, three and four alike.
+- 2026-12-05, Kevin ("Separate ring ticket"): the third description, "Navigation Display Missing Compass
+  Presentation", is its own ticket and owns only the circle; it is not joined with `nav-cardinals`. As his agent
+  proposed (section 7): the circle is first made the navigation display's range ring, scaled by the mission
+  computer (ICD v1.31, a field in `MSN_STATUS`'s spare bits), and the fault is planted in the mission
+  computer's C++. Working name `nav-ring`; it and `nav-cardinals` will be at least four numbers apart.
 
 ---
 

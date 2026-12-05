@@ -25,6 +25,7 @@ pushed; never delete a line.
 |---|---|---|---|---|---|---|---|---|
 | radar-init | No Initialization of Radar Systems | Kevin | 2026-11-29 | `partitions/radar/src/main.cpp`, `start_radars()` | The demo's `start-up report:` lines; the four radars' state before their first command | The targeting, SAR, TFR and AEWC radars wait, INITIALIZING, until their first command (2 s into a scripted flight), then lag about a second | none | pushed 2026-11-29 |
 | nav-cardinals | Navigation Display Missing Cardinal Directions | Kevin | 2026-12-05 | `partitions/fms/src/flight_management.cpp`, a new `fill_compass_rose()`; five new fields `rose_*` in `FMS_FLIGHT_DATA` | The N, E, S, W letters on the MFD's Navigation page; the `rose_*` fields | Nothing else: every other field of `FMS_FLIGHT_DATA` is untouched | v1.30 | pushed 2026-12-05 |
+| nav-ring | Navigation Display Missing Compass Presentation | Kevin | 2026-12-05 | `partitions/mission/src/mission_computer.cpp`, where `MSN_STATUS` is filled: the line that vouches for the navigation display's range scale; one new field `nav_range` in the eight spare bits of `MSN_STATUS` | The ring (circle) on the MFD's Navigation page and its range label; the `nav_range` field | Nothing else: the letters on that page are `nav-cardinals`' and stay; every other field of `MSN_STATUS` is untouched | v1.31 | being built, local on Kevin's machine |
 
 ## How the branches are laid out
 
