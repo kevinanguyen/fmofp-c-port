@@ -363,9 +363,53 @@ class _Rewriter(ast.NodeTransformer):
         return node
 
 
+def _assigns(statement, name):
+    return (isinstance(statement, ast.Assign) and len(statement.targets) == 1
+            and isinstance(statement.targets[0], ast.Name) and statement.targets[0].id == name)
+
+
+def _statement_lists(node):
+    """Every list of statements under `node` (bodies, else branches, handlers' bodies, finally blocks)."""
+    for inner in ast.walk(node):
+        for attr in ("body", "orelse", "finalbody"):
+            value = getattr(inner, attr, None)
+            if isinstance(value, list) and value and isinstance(value[0], ast.stmt):
+                yield value
+
+
+def _apply_guards(node, guards, where):
+    """Each guard (first, until, test, after, expected): the run of statements from the assignment to `first` up to,
+    not including, the assignment to `until`, in the one statement list that holds both, wrapped in
+    `if self.<test>():`, with `self.<after[0]>(*after[1])` appended inside the test when `after` is given. The run
+    must hold exactly `expected` frozen statements. Raises RewriteError otherwise."""
+    for first, until, test, after, expected in guards:
+        runs = []
+        for statements in _statement_lists(node):
+            starts = [i for i, s in enumerate(statements) if _assigns(s, first)]
+            ends = [i for i, s in enumerate(statements) if _assigns(s, until)]
+            if starts or ends:
+                runs.append((statements, starts, ends))
+        if len(runs) != 1 or len(runs[0][1]) != 1 or len(runs[0][2]) != 1 or runs[0][1][0] >= runs[0][2][0]:
+            raise RewriteError(f"{where}: no single run from `{first} = ...` to `{until} = ...` to guard")
+        statements, (start,), (end,) = runs[0]
+        wrapped = statements[start:end]
+        if len(wrapped) != expected:
+            raise RewriteError(f"{where}: {len(wrapped)} statements from `{first} = ...` to `{until} = ...`, "
+                               f"expected {expected}")
+        body = list(wrapped)
+        if after is not None:
+            method, args = after
+            body.append(ast.Expr(value=ast.Call(
+                func=ast.Attribute(value=ast.Name(id="self", ctx=ast.Load()), attr=method, ctx=ast.Load()),
+                args=[ast.Name(id=a, ctx=ast.Load()) for a in args], keywords=[])))
+        guard = ast.If(test=_Rewriter._call(test), body=body, orelse=[])
+        statements[start:end] = [guard]
+
+
 def rewrite_methods(cls, rewrites):
     """The frozen methods of `cls` named in `rewrites`, rebuilt from its source with the replacements made, as
-    functions in a copy of the frozen module's globals. Raises RewriteError when any replacement is not found once."""
+    functions in a copy of the frozen module's globals. Raises RewriteError when any replacement is not found once.
+    A spec's "guards" wrap a run of frozen statements in a test (`_apply_guards`), counted the same way."""
     module = inspect.getmodule(cls)
     filename = inspect.getsourcefile(cls)
     with open(filename, encoding="utf-8") as f:
@@ -387,6 +431,7 @@ def rewrite_methods(cls, rewrites):
             raise RewriteError(f"{cls.__name__}.{name}: not found in the frozen source: "
                                f"{rewriter.lists or ''} {list(rewriter.texts) or ''} {list(rewriter.numbers) or ''} "
                                f"{rewriter.calls or ''}")
+        _apply_guards(node, spec.get("guards", ()), f"{cls.__name__}.{name}")
         ast.fix_missing_locations(node)
         exec(compile(ast.Module(body=[node], type_ignores=[]), filename, "exec"), namespace)
         out[name] = namespace[name]

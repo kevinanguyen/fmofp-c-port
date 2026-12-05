@@ -183,6 +183,7 @@ class MissionEndToEndTest(unittest.TestCase):
         self.assertEqual((1, True, 1), (status.active_index, status.route_active, status.enemy_units))
         self.assertTrue(1.0 < status.distance_to_next < 3.2, status.distance_to_next)
         self.assertTrue(status.bearing_to_next < 5.0 or status.bearing_to_next > 355.0, status.bearing_to_next)
+        self.assertEqual(10, status.nav_range, "the navigation display's range (v1.31): the 10 nm scale holds WP2")
 
         # The optimisation pushed WP2 (0.18 nm from the SAM) some twenty miles west: the next waypoint is far, and
         # the bearing to it westerly.
@@ -190,6 +191,10 @@ class MissionEndToEndTest(unittest.TestCase):
         self.assertEqual(1, status.active_index)
         self.assertGreater(status.distance_to_next, 15.0)
         self.assertTrue(250.0 < status.bearing_to_next < 300.0, status.bearing_to_next)
+        # The range scale followed the distance out: the smallest of 10, 20, 40, 80, 160 nm that holds it.
+        expected = next(scale for scale in (10, 20, 40, 80, 160) if status.distance_to_next <= scale)
+        self.assertEqual(expected, status.nav_range, status.distance_to_next)
+        self.assertGreaterEqual(status.nav_range, 20)
 
         # Acquired, engaged, assessed destroyed: no active target at the end; the phase advanced to OBJECTIVE.
         status = self.last_in_window(framed, m.MsnStatus, 480, FRAMES)

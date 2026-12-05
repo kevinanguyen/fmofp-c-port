@@ -384,6 +384,15 @@ class SystemsFeed:
         p = flight.payload
         return [("N", p.rose_north), ("E", p.rose_east), ("S", p.rose_south), ("W", p.rose_west)]
 
+    def nav_ring_range(self):
+        """The Navigation page's range ring, in nautical miles: the scale the mission computer carries in
+        BCAST_MSN_STATUS (`nav_range`, v1.31), or None while the message is stale or the scale is 0 (not vouched for),
+        when the page draws no ring. The frozen page drew a fixed circle and read nothing."""
+        status = self.mission_status()
+        if status is None or status.payload.nav_range <= 0:
+            return None
+        return int(status.payload.nav_range)
+
     def engine_data(self):
         """EngineControlUnit.get_data(): the ECU's snapshot dictionary, from engine 1 of BCAST_ENG_ENGINE_STATUS.
 

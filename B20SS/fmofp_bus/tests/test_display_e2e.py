@@ -288,6 +288,13 @@ class DisplaysEndToEndTest(unittest.TestCase):
         self.assertEqual(Ssm.NORMAL, flight.rose_ssm)
         self.assertAlmostEqual(0.0, ((flight.rose_north + flight.heading) % 360.0 + 0.01) % 360.0 - 0.01, delta=0.02)
         self.assertEqual(["N", "E", "S", "W"], [letter for letter, _ in systems.compass_points()])
+        # The Navigation page's range ring (v1.31), in the MFD's copy of the mission status: a scale the mission
+        # computer vouches for. A subtest, so a failure here does not hide the checks that follow.
+        with self.subTest("the navigation display's range scale"):
+            mission = self.mfd.fresh(m.BcastMsnStatus, stale_after_s=60.0)
+            self.assertIsNotNone(mission, "the mission status at the MFD")
+            self.assertIn(mission.payload.nav_range, (10, 20, 40, 80, 160))
+            self.assertEqual(mission.payload.nav_range, systems.nav_ring_range())
         perf = self.mfd.fresh(m.BcastFcsPerfStatus, stale_after_s=60.0)
         self.assertIsNotNone(perf)
         self.assertEqual([], systems.get_exceedances())

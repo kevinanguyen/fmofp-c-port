@@ -460,4 +460,54 @@ TEST(MissionComputerTest, TheRouteProgressesWithThePositionAndRepublishesThePlan
     EXPECT_EQ(1U, mc.status().active_index);
 }
 
+TEST(NavDisplayRange, TheSmallestScaleThatHoldsTheDistance) {
+    using fmofp::mission::nav_display_range;
+    EXPECT_EQ(10U, nav_display_range(true, 0.0));
+    EXPECT_EQ(10U, nav_display_range(true, 10.0));
+    EXPECT_EQ(20U, nav_display_range(true, 10.1));
+    EXPECT_EQ(20U, nav_display_range(true, 20.0));
+    EXPECT_EQ(80U, nav_display_range(true, 40.5));
+    EXPECT_EQ(160U, nav_display_range(true, 160.0));
+    EXPECT_EQ(160U, nav_display_range(true, 500.0)) << "the largest scale beyond them all";
+    EXPECT_EQ(40U, nav_display_range(false, 5.0)) << "no waypoint ahead";
+    EXPECT_EQ(40U, nav_display_range(true, std::nan("")));
+    EXPECT_EQ(40U, nav_display_range(true, HUGE_VAL));
+    EXPECT_EQ(40U, nav_display_range(true, -1.0));
+}
+
+TEST(MissionComputerTest, TheNavRangeIsVouchedForOnlyWhileRunning) {
+    MissionComputer mc;
+    ASSERT_EQ(Status::kOk, mc.init());
+    EXPECT_EQ(TerminalState::INITIALIZING, mc.state());
+    EXPECT_EQ(0U, mc.status().nav_range) << "not running: no scale vouched for";
+    std::uint32_t frame = 1;
+    const BcastFmsFlightData f = at(0.0, 0.0);
+    mc.step(&f, frame);
+    ASSERT_EQ(TerminalState::NORMAL, mc.state());
+    EXPECT_EQ(40U, mc.status().nav_range) << "no route";
+    mc.command(waypoint_cmd(1, "NEAR", 0.1, 0.0, 1000.0));  // 6 nm north
+    mc.step(&f, ++frame);
+    EXPECT_TRUE(mc.status().route_active);
+    EXPECT_EQ(10U, mc.status().nav_range);
+    MsnCmd clear{};
+    clear.command = MissionCommand::CLEAR_ROUTE;
+    clear.cmd_seq = 2;
+    mc.command(clear);
+    mc.command(waypoint_cmd(3, "FAR", 2.0, 0.0, 1000.0));  // 120 nm north
+    mc.step(&f, ++frame);
+    EXPECT_EQ(160U, mc.status().nav_range);
+    for (++frame; frame < 40; ++frame) {
+        mc.step(nullptr, frame);
+    }
+    ASSERT_EQ(TerminalState::DEGRADED, mc.state());
+    EXPECT_EQ(160U, mc.status().nav_range) << "DEGRADED is still running";
+    MsnModeCmd standby{};
+    standby.cmd_seq = 1;
+    standby.requested_state = TerminalState::STANDBY;
+    mc.command_mode(standby);
+    mc.step(nullptr, frame);
+    ASSERT_EQ(TerminalState::STANDBY, mc.state());
+    EXPECT_EQ(0U, mc.status().nav_range) << "not running again: the scale is withdrawn";
+}
+
 }  // namespace

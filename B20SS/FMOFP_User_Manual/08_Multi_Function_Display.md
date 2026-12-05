@@ -14,7 +14,7 @@ called) and `radar_feed.py`.
 
 | Page | Draws | From |
 |---|---|---|
-| NAV | position, heading, speed; the compass circle's N, E, S, W | `BCAST_FMS_FLIGHT_DATA` (its compass rose, since ICD v1.30) |
+| NAV | position, heading, speed; the compass circle's N, E, S, W; the range ring | `BCAST_FMS_FLIGHT_DATA` (its compass rose, since ICD v1.30); `BCAST_MSN_STATUS` (`nav_range`, since v1.31) |
 | SYSTEMS | engine, fuel, GCAS alerts, envelope exceedances | `BCAST_ENG_*`, `BCAST_FCS_GCAS_ALERTS`, `BCAST_FCS_PERF_STATUS` |
 | COMMS | radio, satcom, data link | `MFD_COM_LINK_STATUS` (the comms terminal's status relayed) |
 | MISSION | route, targets, order of battle | `BCAST_MSN_STATUS`, the `BCAST_MSN_PLAN` block |
@@ -24,6 +24,11 @@ The Navigation page's letters N, E, S and W come from the flight management comp
 cardinal point lies from the aircraft's heading: at heading 000 north is at the top of the circle, and the letters turn
 as the aircraft turns (at heading 090 the N is on the left). While the FMS's data is missing or stale, or its heading
 is not valid, the page draws the circle with no letters.
+
+The circle is the navigation display's range ring (since ICD v1.31), labelled with its scale at its lower right
+(`10 NM`, `20 NM`, `40 NM`, `80 NM` or `160 NM`). The mission computer chooses the scale: the smallest that holds the
+distance to the next waypoint, or 40 NM with no route. While the mission computer is not running or not heard, the
+page draws no ring and no label; the letters do not depend on it.
 
 The MFD commands nothing; the radar window is the radars' control panel. With `--theme modern` the holographic MFD
 replaces it (chapter 9). Known quirk: the MFD's ENGINE page is unreachable, as in the Python.

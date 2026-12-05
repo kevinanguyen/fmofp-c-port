@@ -91,6 +91,15 @@ double bearing_deg(double lat, double lon, double to_lat, double to_lon) noexcep
     return std::fmod(degrees(std::atan2(dx, dy)) + 360.0, 360.0);
 }
 
+std::uint8_t nav_display_range(bool route_active, double distance_nm) noexcept {
+    if (!route_active || !std::isfinite(distance_nm) || distance_nm < 0.0) {
+        return kNavRangeNoRouteNm;
+    }
+    const auto it = std::find_if(kNavRangesNm.begin(), kNavRangesNm.end(),
+                                 [distance_nm](std::uint8_t scale) { return distance_nm <= scale; });
+    return it != kNavRangesNm.end() ? *it : kNavRangesNm.back();
+}
+
 // ---- RouteManager ----------------------------------------------------------------------------
 
 void RouteManager::init() noexcept {
@@ -896,6 +905,10 @@ void MissionComputer::fill_status() noexcept {
     status_.roe_count = static_cast<std::uint8_t>(briefing_.roe_count());
     status_.intelligence_count = static_cast<std::uint8_t>(briefing_.intelligence_count());
     status_.brief_cmd_status = brief_status_;
+    const bool running = status_.state == TerminalState::NORMAL || status_.state == TerminalState::DEGRADED;
+    // The navigation display's range scale (MSN_STATUS.nav_range). It is vouched for only while the
+    // mission computer is running; 0 tells the display that no scale is vouched for, and it draws no ring.
+    status_.nav_range = running ? nav_display_range(status_.route_active, status_.distance_to_next) : kNavRangeNone;
 }
 
 void MissionComputer::fill_plan() noexcept {

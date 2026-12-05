@@ -576,6 +576,22 @@ class SystemsFeedTest(unittest.TestCase):
             self.terminal.put(m.BcastFmsFlightData(payload=flight_payload(rose_ssm=ssm, rose_north=315.0)))
             self.assertEqual([], self.feed.compass_points(), ssm.name)
 
+    def test_the_nav_ring_range_is_the_mission_computers_scale_while_the_bus_vouches_for_it(self):
+        """The MFD Navigation page's range ring (ICD v1.31): MSN_STATUS.nav_range in nm while the broadcast copy is
+        fresh and the range is above 0; None (no ring) when stale or 0."""
+        self.assertIsNone(self.feed.nav_ring_range(), "nothing heard yet")
+        status = sample_mission_status()
+        status.payload.nav_range = 40
+        _, words = status.encode()
+        _, heard = m.BcastMsnStatus.decode(words)
+        self.terminal.put(heard)
+        self.assertEqual(40, self.feed.nav_ring_range())
+        self.terminal.put(heard, age=STALE_AFTER_S + 1.0)
+        self.assertIsNone(self.feed.nav_ring_range(), "stale")
+        status.payload.nav_range = 0
+        self.terminal.put(status)
+        self.assertIsNone(self.feed.nav_ring_range(), "0: no scale vouched for")
+
 
 class EicasFeedTest(unittest.TestCase):
     """What eicas._poll_data() reads beyond the MFD's getters, from the same SystemsFeed."""

@@ -8,7 +8,7 @@
   bits="11-8" means (word >> 8) & 0xF. A field may span two consecutive words
   (word="3-4" bits="31-0", most significant word first) for one 32-bit value.
 -->
-<icd name="FMOFP MIL-STD-1553B Bus ICD" version_major="1" version_minor="30" status="DRAFT" date="2026-12-05">
+<icd name="FMOFP MIL-STD-1553B Bus ICD" version_major="1" version_minor="31" status="DRAFT" date="2026-12-05">
   <revision version="1.0-draft" date="2026-10-04" owner="Alee (TubAleeLo)" author="Claude, for Kevin Nguyen">First draft, derived from FMOFP/rtAddressConfig.xml and FMOFP/MIL_STD_1553B/message_schemas.py.</revision>
   <revision version="1.0-draft.2" date="2026-10-10" owner="Alee (TubAleeLo)" author="Claude, for Kevin Nguyen">Alee's answers 1-3: display addresses accepted; BIT merged into avionics (RT 1), FM fitness and SW configuration folded in as well; bus controller confirmed as its own process. RT 24-26 freed.</revision>
   <revision version="1.0-draft.3" date="2026-10-10" owner="Alee (TubAleeLo)" author="Claude, for Kevin Nguyen">Alee's answers 4-10: UDP transport accepted; legacy WEATHER mode dropped as unnecessary; every TBD value defined from the code that uses it; heading and yaw are true. Command parameters nothing consumed were removed.</revision>
@@ -1529,7 +1529,7 @@
       <field name="intelligence_count" word="6" bits="7-4" type="uint" doc="MissionControl._intelligence: keys held (up to 8)"/>
       <field name="brief_cmd_status" word="6" bits="3-0" type="enum" enum="cmd_status" doc="Outcome of the last MSN_BRIEF_CMD: ACCEPTED, FAILED when the list is full, REJECTED_INVALID for an empty text or key"/>
       <field name="last_brief_cmd_seq" word="7" bits="15-8" type="uint" doc="cmd_seq of the last MSN_BRIEF_CMD processed"/>
-      <field name="spare_7" word="7" bits="7-0" type="spare"/>
+      <field name="nav_range" word="7" bits="7-0" type="uint" units="nm" doc="The navigation display's range scale (v1.31), one of 10, 20, 40, 80, 160 nm: the smallest that holds the distance to the next waypoint (160 beyond it); 40 when no waypoint lies ahead; 0 = no scale vouched for (the mission computer is not running), and the display then draws no range ring"/>
     </message>
     <message id="MSN_MODE_CMD" rt="6" sa="10" dir="R" words="1" rate="aperiodic" title="Mission computer mode command">
       <field name="requested_state" word="0" bits="15-12" type="enum" enum="terminal_state"/>

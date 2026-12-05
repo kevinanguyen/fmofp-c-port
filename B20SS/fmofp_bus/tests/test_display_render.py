@@ -415,6 +415,97 @@ class DisplayWindowsTest(unittest.TestCase):
             window.close()
             self.app_module.uninstall_system_sources()
 
+    def test_the_mfd_navigation_page_draws_its_range_ring_from_the_mission_computer(self):
+        """ICD v1.31: the circle is the range ring, drawn with its `<N> NM` label only while BCAST_MSN_STATUS is fresh
+        with nav_range above 0; nothing of it otherwise. The letters come and go with the rose alone, whatever the ring
+        does: all four combinations. Same 600 x 600 geometry as the letters' test: centre (300, 300), radius 200."""
+        import inspect
+        import math
+        from PyQt6.QtCore import QRectF, QPointF
+        from PyQt6.QtGui import QColor, QImage, QPainter
+        from fmofp_display import nav_rose
+        terminal = StubTerminal()
+        terminal.rt = 13
+        systems = SystemsFeed(terminal)
+        radar = RadarFeed(terminal, self.coordinator)
+        window = self.app_module.MfdWindow(terminal, radar, systems)
+        boxes = {0: (285, 45), 90: (525, 285), 180: (285, 525), 270: (45, 285)}
+        on_circle = [(round(300 + 200 * math.cos(math.radians(a))), round(300 + 200 * math.sin(math.radians(a))))
+                     for a in (20, 70, 110, 160, 200, 250, 290, 340)]
+        label = nav_rose.ring_label_rect(QPointF(300, 300), 200).toAlignedRect()
+
+        def paint():
+            image = QImage(600, 600, QImage.Format.Format_RGB32)
+            image.fill(QColor(0, 0, 0))
+            painter = QPainter(image)
+            painter.setPen(QColor(255, 255, 255))
+            window.mfd.draw_nav_page(painter, QRectF(0, 0, 600, 600))
+            painter.end()
+
+            def lit(x0, x1, y0, y1):
+                return sum(1 for y in range(y0, y1) for x in range(x0, x1) if image.pixel(x, y) & 0xFFFFFF)
+            circle = [lit(x - 2, x + 3, y - 2, y + 3) for x, y in on_circle]
+            letters = [lit(x0 + 3, x0 + 27, y0 + 3, y0 + 27) for x0, y0 in boxes.values()]
+            text = lit(label.left() + 1, label.right(), label.top() + 1, label.bottom())
+            return circle, letters, text
+
+        def rose(ssm):
+            terminal.put(m.BcastFmsFlightData(payload=flight_payload(rose_ssm=ssm, rose_north=0.0, rose_east=90.0,
+                                                                     rose_south=180.0, rose_west=270.0)))
+
+        def ring(nm):
+            status = sample_mission_status()
+            status.payload.nav_range = nm
+            terminal.put(status)
+
+        try:
+            mfd_module = inspect.getmodule(type(window.mfd).__mro__[1])
+            source = inspect.getsource(mfd_module)
+            self.assertIn("compass_rect = QRectF(", source, "the frozen ring the rewrite wraps")
+            self.assertIn("painter.drawEllipse(compass_rect)", source)
+            self.assertEqual(nav_rose.RING_STATEMENTS, nav_rose.count_ring_statements(mfd_module.MultiFunctionDisplay))
+            for rose_ok in (True, False):
+                for nm in (40, 0):
+                    with self.subTest(rose=rose_ok, nav_range=nm):
+                        rose(Ssm.NORMAL if rose_ok else Ssm.NO_COMPUTED_DATA)
+                        ring(nm)
+                        circle, letters, text = paint()
+                        if nm:
+                            self.assertTrue(all(circle), f"the ring is drawn: {circle}")
+                            self.assertGreater(text, 0, "the range label is drawn")
+                        else:
+                            self.assertEqual([0] * len(on_circle), circle, "no ring")
+                            self.assertEqual(0, text, "no label")
+                        if rose_ok:
+                            self.assertTrue(all(letters), f"the letters, whatever the ring: {letters}")
+                        else:
+                            self.assertEqual([0, 0, 0, 0], letters, "no letters, whatever the ring")
+            # A stale mission status: no ring.
+            rose(Ssm.NORMAL)
+            status = sample_mission_status()
+            status.payload.nav_range = 40
+            terminal.put(status, age=600.0)
+            circle, letters, text = paint()
+            self.assertEqual(([0] * len(on_circle), 0), (circle, text), "stale: no ring")
+            self.assertTrue(all(letters))
+        finally:
+            window.timer.stop()
+            window.close()
+            self.app_module.uninstall_system_sources()
+
+    def test_the_nav_ring_rewrite_refuses_a_class_without_the_ring(self):
+        from fmofp_display import holographic, nav_rose
+
+        class NoRing:
+            def draw_nav_page(self, painter, rect):
+                points = [("N", 0)]
+                return points
+
+        self.assertEqual(1, nav_rose.count_point_lists(NoRing))
+        self.assertEqual(0, nav_rose.count_ring_statements(NoRing))
+        with self.assertRaises(holographic.RewriteError):
+            nav_rose.bus_mfd_class(NoRing)
+
     def test_the_nav_rose_rewrite_refuses_a_class_without_the_fixed_list(self):
         from fmofp_display import holographic, nav_rose
 

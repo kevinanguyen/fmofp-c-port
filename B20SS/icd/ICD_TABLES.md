@@ -1,6 +1,6 @@
 # FMOFP 1553B ICD — tables
 
-> Generated from `fmofp_icd.xml` by `tools/icd_tool.py render`. **Do not edit by hand.** ICD version 1.30 (DRAFT, 2026-12-05). Conventions, timing and transport are in [README.md](README.md).
+> Generated from `fmofp_icd.xml` by `tools/icd_tool.py render`. **Do not edit by hand.** ICD version 1.31 (DRAFT, 2026-12-05). Conventions, timing and transport are in [README.md](README.md).
 
 ## Terminals
 
@@ -2767,7 +2767,7 @@ The terminal's state and command handling as the other subsystems report them, p
 | 6 | 7-4 | `intelligence_count` | uint | raw counts | MissionControl._intelligence: keys held (up to 8) |
 | 6 | 3-0 | `brief_cmd_status` | enum | enum `cmd_status` | Outcome of the last MSN_BRIEF_CMD: ACCEPTED, FAILED when the list is full, REJECTED_INVALID for an empty text or key |
 | 7 | 15-8 | `last_brief_cmd_seq` | uint | raw counts | cmd_seq of the last MSN_BRIEF_CMD processed |
-| 7 | 7-0 | `spare_7` | spare |  |  |
+| 7 | 7-0 | `nav_range` | uint | raw counts | The navigation display's range scale (v1.31), one of 10, 20, 40, 80, 160 nm: the smallest that holds the distance to the next waypoint (160 beyond it); 40 when no waypoint lies ahead; 0 = no scale vouched for (the mission computer is not running), and the display then draws no range ring |
 
 ### MSN_MODE_CMD
 

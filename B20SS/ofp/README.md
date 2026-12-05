@@ -179,6 +179,13 @@ NORMAL only while the heading the FMS carries is fresh and valid (`FlightManagem
 called where the flight data is filled each frame). The MFD draws its N, E, S, W from them
 (`fmofp_display/nav_rose.py`) and none while the rose is not NORMAL.
 
+The mission computer's status (`MSN_STATUS`, broadcast as `BCAST_MSN_STATUS`) carries the MFD
+Navigation page's range scale since ICD v1.31: `nav_range` is the smallest of 10, 20, 40, 80 and
+160 nm that holds the distance to the next waypoint (160 beyond it), 40 when no waypoint lies ahead
+(`mission::nav_display_range`), and 0 while the mission computer is not running, NORMAL or DEGRADED
+(`MissionComputer::fill_status`, called every frame). The MFD draws its circle as that range ring,
+with an `<N> NM` label, and no ring at all while `nav_range` is 0 or the status is stale.
+
 The engine computer needs no command: the FMS
 thrust lever (50 % until an `FMS_CONTROL_CMD` moves it) reaches it as
 `ENG_FMS_CONTROL`, it commands the plant's engines (`ENG_THRUST_CMD`, relayed

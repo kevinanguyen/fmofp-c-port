@@ -67,6 +67,17 @@ using NameWords = std::array<std::uint16_t, kNameWords>;
 // get_nav_data's bearing: atan2 of the longitude difference scaled by cos(latitude) over the latitude difference.
 [[nodiscard]] double bearing_deg(double lat, double lon, double to_lat, double to_lon) noexcept;
 
+// The navigation display's range scales (MSN_STATUS.nav_range, v1.31), in nautical miles.
+constexpr std::array<std::uint8_t, 5> kNavRangesNm{10U, 20U, 40U, 80U, 160U};
+constexpr std::uint8_t kNavRangeNoRouteNm = 40U;  // the scale shown when no waypoint lies ahead
+constexpr std::uint8_t kNavRangeNone = 0U;        // no scale vouched for: the display draws no range ring
+
+// The navigation display's range scale: the smallest of kNavRangesNm that holds `distance_nm`, the distance to
+// the next waypoint (the largest beyond them all); kNavRangeNoRouteNm when no waypoint lies ahead
+// (`route_active` false) or the distance is not a finite, non-negative number. MSN_STATUS.nav_range carries it
+// while the mission computer is running.
+[[nodiscard]] std::uint8_t nav_display_range(bool route_active, double distance_nm) noexcept;
+
 struct Waypoint {
     std::uint8_t id{};
     icd::WaypointType type{icd::WaypointType::NAV};
