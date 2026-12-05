@@ -1,120 +1,132 @@
 # FMOFP — Flight Management Operating Flight Program
 
-[![FMOFP CI](https://github.com/TubAleeLo/fmofp/actions/workflows/ci.yml/badge.svg)](https://github.com/TubAleeLo/fmofp/actions/workflows/ci.yml)
+[![FMOFP CI](https://github.com/kevinanguyen/fmofp-c-port/actions/workflows/ci.yml/badge.svg?branch=port/cpp)](https://github.com/kevinanguyen/fmofp-c-port/actions/workflows/ci.yml?query=branch%3Aport%2Fcpp)
 
-An **avionics simulation system** for the fictional B20SS military aircraft:
-five radar processors, the cockpit displays, flight management and flight
-control, and about twenty-five aircraft subsystems on a simulated
+An **avionics simulation** of the fictional B20SS military aircraft: five
+radars, the cockpit displays, flight management and flight control, and about
+twenty subsystems, each its own program, talking over a simulated
 MIL-STD-1553B bus.
 
-> **This branch (`port/cpp`) is the C++ port.** The flight software, everything
-> that decides something about the aircraft, is C++17 under `B20SS/ofp/`: one
-> process per subsystem, talking only over the simulated bus. The displays,
-> the scenario engine, the debug prompt and the tests are Python. The original
-> all-Python application's messaging (`local_messaging/`, the Python
-> `MIL_STD_1553B/` library and the wiring that booted every subsystem as a
-> Python service) was retired when the port was finished; what remains under
-> `B20SS/FMOFP/` is the display classes and the subsystems' logic, which the
-> tests run beside the C++ to prove the two agree. Start with `CLAUDE.md`
-> (the working file) and `B20SS/ofp/README.md`. Sections below that describe
-> the Python system as a running program are history.
+The flight software (everything that decides something about the aircraft)
+is C++17 under `B20SS/ofp/`: one process per subsystem, the bus controller
+its own process and the master clock. The displays, the simulated world
+around the aircraft (the *plant*), the scenario engine, the debug prompt,
+the data recorder and the tests are Python. The original all-Python
+application was ported to C++ between October and November 2026; its
+subsystems' logic is kept, frozen, under `B20SS/FMOFP/`, and the tests run it
+beside the C++ to prove the two agree.
+
+This is a simulation for training and education. It is **not** certified
+avionics software and must not be used for real flight operations.
 
 ![Weather radar display](B20SS/__ABOUT__/Weather-standby.PNG)
 
 ## What's inside
 
-- **Radars** — Weather (VIL, precipitation analysis, storm-cell tracking,
-  wind shear, turbulence), Targeting, SAR, TFR (terrain following), and AEWC,
-  plus a cross-radar data-fusion layer.
-- **Displays** — PFD, MFD, and Holographic families, plus EICAS, TSD, SMS,
-  and per-radar displays, driven by a node state-tree, theme layer, and a
-  Gaussian-kernel rendering engine.
-- **MIL-STD-1553B** — software Bus Controller + Remote Terminal over local
-  sockets, with full word-type encode/decode and error injection.
-- **Systems** — FMS, FCS, navigation (INS/GPS), engine/fuel/thrust,
-  hydraulics, electrical power, ECS, defensive systems (RWR, chaff/flare,
-  ECM), sensor management, mission planning, built-in test, and more.
-- **Scenario engine** — XML-scripted training and failure scenarios.
+- **Flight software (C++)**: flight control (RT 5), navigation with a GPS
+  solution (RT 7), flight management (RT 12), the radar computer with the
+  weather, terrain-following, targeting, AEWC and SAR radars and track fusion
+  (RT 9), engines and fuel, mission computer, communications, defensive
+  systems, sensor management, power, flight surfaces, environmental control,
+  hydraulics, airframe, flight data recorder, avionics health and built-in
+  test, crew alerting, stores management; and the bus controller.
+- **The bus**: 16-bit words over UDP on the loopback, a 20 ms minor frame,
+  every message defined once in `B20SS/icd/fmofp_icd.xml`, from which both the
+  C++ and the Python codecs are generated.
+- **Displays (Python, PyQt6)**: PFD, MFD, EICAS, TSD, SMS and the radar
+  window, in classic, modern (holographic) and night themes.
+- **Tools**: the one-command demo, an XML scenario engine, a debug prompt,
+  and a recorder that writes the subsystems' SQLite tables from the bus.
 
 ## Requirements
 
-- Python 3.10+ (CI covers 3.10 – 3.14)
-- Windows 10/11 64-bit is the primary target (PyQt6 wheels for offline
-  install are bundled under `B20SS/PyQt6/`); Linux and macOS work via a
-  normal PyPI install.
-- Dependencies: PyQt6 6.8.1, NumPy, SciPy, qasync, click — see
-  `B20SS/requirements.txt` (the single source of truth that CI and the
-  installer both read).
+What the project is built and tested on today (the final list of supported
+platforms is an open decision, `PRODUCTION_READINESS.md`):
 
-## Quick start
+- **Windows 10 or 11, 64-bit**: Python 3.10 to 3.14 from python.org (with the
+  `py` launcher) and MSYS2's UCRT64 toolchain (GCC, CMake, Ninja, GoogleTest,
+  cppcheck). The packages to install are in `CLAUDE.md` section 5.2.
+- **Linux**: the packages CI installs, `CLAUDE.md` section 5.3.
+- Python packages: `B20SS/requirements.txt` (PyQt6 6.8.1, NumPy, SciPy,
+  qasync, click). PyQt6-sip publishes wheels up to Python 3.13; on 3.14 pip
+  compiles it, which needs a C compiler.
 
-```bash
-git clone https://github.com/TubAleeLo/fmofp.git
-cd fmofp/B20SS
-
-# Option A: automated installer (recommended; supports offline installs)
-python install.py
-
-# Option B: plain pip
-pip install -r requirements.txt
-
-# Build the C++ flight software first (B20SS/ofp/README.md), then run the aircraft:
-python FMOFP/Main.py          # the same as: python -m fmofp_demo
-```
-
-`Main.py` starts the plant, every C++ partition, the six display windows and
-the bus controller (`fmofp_demo`). The bus's messages are defined in
-`B20SS/icd/fmofp_icd.xml`. The XML files next to `Main.py` configured the
-Python application; the frozen Python modules still read some of them.
-
-## Running the tests
+## Quick start (Windows)
 
 ```bash
-cd B20SS
-# Entire standalone-safe suite (what CI runs), one exit code:
-python FMOFP/Tests/run_all_tests.py
-
-# Boot smoke test alone (verifies the real entry path can start):
-python FMOFP/Tests/ci_test_boot_smoke.py
+git clone https://github.com/kevinanguyen/fmofp-c-port.git
+cd fmofp-c-port
+py -m pip install -r B20SS/requirements.txt
 ```
 
-On a headless machine, set `QT_QPA_PLATFORM=offscreen` (the runner sets it
-for you). Some test files are excluded from the runner by design — they
-require the live system's debug-CLI harness or an interactive GUI; the
-runner's docstring lists them and why.
+Build the flight software, in an MSYS2 UCRT64 shell (`C:\msys64\ucrt64.exe`),
+from `B20SS/ofp`:
+
+```bash
+cmake --preset windows-ucrt64-release
+cmake --build --preset windows-ucrt64-release
+```
+
+Then fly it, from `B20SS` in any shell:
+
+```bash
+py -m fmofp_demo            # the plant, every partition, six display windows, the bus controller
+py -m fmofp_demo --help     # --headless, --seconds S, --theme modern, --record, --port-base N, ...
+```
+
+The demo prints the flight software's version (every program answers
+`--version`) and a dashboard line per second; Ctrl-C stops everything. If
+Windows has reserved part of the bus's ports (it reserves UDP blocks for
+Hyper-V, WSL and Docker), the demo says so before starting anything and
+suggests a free `--port-base`.
+
+With the aircraft flying, from `B20SS` in a second shell: `py -m fmofp_cli` is
+the debug prompt (`help`), and
+`py -m fmofp_scenario FMOFP/Interfaces/scenarios/trainingScenario.xml` runs a
+scenario. The user manual has the procedures.
+
+On Linux, use the `linux-gcc-release` preset and `python3` in place of `py`.
+
+## Testing
+
+```bash
+bash B20SS/verify.sh            # the gate: ICD check, C++ build + unit tests + cppcheck, Python suite, bus load
+bash B20SS/verify.sh icd py     # any subset
+```
+
+`verify.sh` picks a Python that has the requirements (or `PYTHON="py -3.10"`
+names one) and the debug preset (`PRESET=...` overrides it). It is what every
+change passes before it is pushed; CI (`.github/workflows/ci.yml`, mirrored in
+`bitbucket-pipelines.yml`) adds the sanitizer build, the optimised build,
+coverage floors, clang-tidy and ruff. The legacy Python suites:
+`py B20SS/FMOFP/Tests/run_all_tests.py`.
 
 ## Repository layout
 
 | Path | Contents |
 |---|---|
-| `B20SS/ofp/` | The C++ flight software: the bus, the bus controller, one partition per subsystem, their tests |
-| `B20SS/icd/` | The bus interface definition (`fmofp_icd.xml`) and its tools |
-| `B20SS/fmofp_bus/`, `fmofp_plant/`, `fmofp_display/`, `fmofp_demo/`, `fmofp_scenario/`, `fmofp_cli/` | The Python side of the bus: library and tests, the simulated aircraft, the display terminals, the launcher, the scenario engine, the debug prompt |
-| `B20SS/FMOFP/` | What is kept of the Python application: `Main.py` (starts the demo), `Systems/` (the subsystems' logic, the tests' reference), `Interfaces/` (displays, scenarios), `core/` (the event bus), `storage/`, `Utils/`, `Tests/` |
-| `B20SS/PLANNING.md` | Architecture, per-subsystem status, known-issues ledger, audit history |
-| `B20SS/FMOFP_User_Manual/` | 14-chapter user manual |
-| `B20SS/FMOFP/docs/` | Display/messaging architecture, requirements, and coding-standards docs |
-| `B20SS/__Diagrams__/`, `B20SS/__ABOUT__/` | UML/block/sequence/state diagrams, screenshots, demo videos |
-| `B20SS/install.py` | Cross-platform automated installer |
-| `.github/workflows/ci.yml`, `bitbucket-pipelines.yml` | CI (kept in sync — edit both) |
+| `B20SS/ofp/` | The C++ flight software: the bus library, the OS layer, the bus controller, one partition per subsystem, the unit tests |
+| `B20SS/icd/` | The bus interface definition (`fmofp_icd.xml`), its generators and checks, and its README (every design decision and departure from the Python) |
+| `B20SS/fmofp_bus/` | The Python bus library and all the port's tests |
+| `B20SS/fmofp_plant/`, `fmofp_display/`, `fmofp_demo/` | The simulated world, the display terminals, the launcher |
+| `B20SS/fmofp_scenario/`, `fmofp_cli/`, `fmofp_recorder/` | The scenario engine, the debug prompt, the data recorder |
+| `B20SS/FMOFP/` | The frozen Python: `Systems/` (the logic the tests compare against), `Interfaces/` (the display classes, the scenario files), `Main.py` (starts the demo), `Tests/` (the legacy suites) |
+| `B20SS/FMOFP_User_Manual/` | The user manual, 17 chapters |
+| `B20SS/verify.sh` | The gate |
+| `CLAUDE.md` | The contributors' working file: state, rules, machines, log, decisions |
+| `PRODUCTION_READINESS.md` | What the project needs before a production release |
 
 ## Documentation
 
-Start with [`B20SS/PLANNING.md`](B20SS/PLANNING.md) for architecture and
-current status, and the [user manual](B20SS/FMOFP_User_Manual/00_Title_and_TOC.md)
-for operating the simulated systems. Feature status markers in the manual
-(✅ / ⚠️ / ❌) reflect implementation state.
-
-## Status
-
-Actively developed simulation project. All five radars, the display stack,
-the 1553B bus, and the wired-in subsystems are operational; remaining gaps
-are tracked in `PLANNING.md` §14 ("Current Status Summary") and §15
-("Next Steps"). This is a simulation for education/portfolio purposes — it
-is **not** certified avionics software and must not be used for real flight
-operations.
+- [`B20SS/FMOFP_User_Manual/`](B20SS/FMOFP_User_Manual/00_Title_and_TOC.md): operating the aircraft, the displays, the prompt, scenarios.
+- [`B20SS/ofp/README.md`](B20SS/ofp/README.md): the C++ programs, their command lines and tests.
+- [`B20SS/ofp/docs/ARCHITECTURE.md`](B20SS/ofp/docs/ARCHITECTURE.md) and [`DEBUGGING.md`](B20SS/ofp/docs/DEBUGGING.md): how it fits together; a partition under gdb.
+- [`B20SS/icd/README.md`](B20SS/icd/README.md): the bus, and why each message is as it is.
+- [`CLAUDE.md`](CLAUDE.md): how the contributors work on it.
 
 ## License
 
 Proprietary — all rights reserved. See [LICENSE](LICENSE) and the manual's
 [legal information chapter](B20SS/FMOFP_User_Manual/00b_Legal_Information.md).
+The license, and how it sits beside the bundled PyQt6 (GPL v3 or commercial),
+is an open question for the owners (`PRODUCTION_READINESS.md`, finding 2).
