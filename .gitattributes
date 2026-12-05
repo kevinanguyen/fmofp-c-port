@@ -36,3 +36,9 @@
 
 # Shell scripts run under bash on Windows too: keep them LF whatever core.autocrlf says.
 *.sh text eol=lf
+
+# The ICD tool writes these with LF line endings on every machine (icd_tool.py gen-py, render). Checked out with
+# CRLF under core.autocrlf, they read as modified after every `verify.sh icd` although nothing changed
+# (CLAUDE.md section 6). Keep them LF in the working tree too.
+B20SS/fmofp_bus/icd/*.py text eol=lf
+B20SS/icd/ICD_TABLES.md text eol=lf
