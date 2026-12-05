@@ -21,7 +21,7 @@ from fmofp_bus.icd import messages as m
 from fmofp_bus.icd.enums import CmdStatus, SensorCommand, SensorHealth, SensorId, TerminalState
 from fmofp_bus.monitor import Monitor
 from fmofp_bus.status import Status
-from fmofp_bus.tests._support import binary_env, free_port_base, needs
+from fmofp_bus.tests._support import STRICT, binary_env, free_port_base, needs
 from fmofp_display.systems_feed import SystemsFeed
 from fmofp_display.terminal import DisplayTerminal
 from fmofp_plant.plant import PlantModel, PlantTerminal
@@ -114,7 +114,7 @@ class SensorEndToEndTest(unittest.TestCase):
     def run_bus(self):
         bc = subprocess.Popen(
             [os.environ["FMOFP_BC"], "--rt", str(PLANT_RT), "--rt", str(SENSOR_RT), "--rt", str(EICAS_RT),
-             "--port-base", str(PORT_BASE), "--frames", str(FRAMES), "--free-run", "--strict", "--timeout-ms", "40",
+             "--port-base", str(PORT_BASE), "--frames", str(FRAMES), "--free-run", *STRICT, "--timeout-ms", "40",
              "--script", self.script],
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=binary_env())
         records = self.monitor.read_until(lambda: bc.poll() is not None)

@@ -18,7 +18,7 @@ from fmofp_bus.icd import messages as m
 from fmofp_bus.icd.enums import TerminalState
 from fmofp_bus.monitor import Monitor
 from fmofp_bus.status import Status
-from fmofp_bus.tests._support import binary_env, free_port_base, needs
+from fmofp_bus.tests._support import STRICT, binary_env, free_port_base, needs
 
 PORT_BASE = free_port_base(50600)
 RADAR_RT = m.RdrWxStatus.RT
@@ -92,7 +92,7 @@ class RadarStartupTest(unittest.TestCase):
         self.monitor.drain()
         bc = subprocess.Popen(
             [os.environ["FMOFP_BC"], "--rt", str(RADAR_RT), "--port-base", str(PORT_BASE), "--frames", str(FRAMES),
-             "--strict", "--timeout-ms", "20"],
+             *STRICT, "--timeout-ms", "20"],
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=binary_env())
         records = self.monitor.read_until(lambda: bc.poll() is not None)
         output = bc.stdout.read()

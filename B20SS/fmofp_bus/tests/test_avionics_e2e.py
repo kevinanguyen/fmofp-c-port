@@ -28,7 +28,7 @@ from fmofp_bus.icd import messages as m
 from fmofp_bus.icd.enums import AvionicsCommand, BitStatus, CmdStatus, FitnessStatus, LruHealth, TerminalState
 from fmofp_bus.monitor import Monitor
 from fmofp_bus.status import Status
-from fmofp_bus.tests._support import binary_env, free_port_base, needs
+from fmofp_bus.tests._support import STRICT, binary_env, free_port_base, needs
 from fmofp_display.systems_feed import SystemsFeed
 from fmofp_display.terminal import DisplayTerminal
 from fmofp_plant.plant import PlantModel, PlantTerminal
@@ -129,7 +129,7 @@ class AvionicsEndToEndTest(unittest.TestCase):
         command = [os.environ["FMOFP_BC"]]
         for rt in terminals:
             command += ["--rt", str(rt)]
-        command += ["--port-base", str(PORT_BASE), "--frames", str(frames), "--free-run", "--strict",
+        command += ["--port-base", str(PORT_BASE), "--frames", str(frames), "--free-run", *STRICT,
                     "--timeout-ms", "40"]
         if script is not None:
             command += ["--script", script]

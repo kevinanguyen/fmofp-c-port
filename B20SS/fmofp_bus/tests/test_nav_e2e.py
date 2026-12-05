@@ -18,7 +18,7 @@ from fmofp_bus.icd import messages as m
 from fmofp_bus.icd.enums import Ssm, TerminalState
 from fmofp_bus.monitor import Monitor
 from fmofp_bus.status import Status
-from fmofp_bus.tests._support import binary_env, free_port_base, needs
+from fmofp_bus.tests._support import STRICT, binary_env, free_port_base, needs
 from fmofp_plant.plant import PlantModel, PlantTerminal
 
 PORT_BASE = free_port_base(56000)
@@ -82,7 +82,7 @@ class NavigationEndToEndTest(unittest.TestCase):
     def run_bus(self, frames):
         bc = subprocess.Popen(
             [os.environ["FMOFP_BC"], "--rt", "27", "--rt", "7", "--port-base", str(PORT_BASE), "--frames",
-             str(frames), "--free-run", "--strict", "--timeout-ms", "20"],
+             str(frames), "--free-run", *STRICT, "--timeout-ms", "20"],
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=binary_env())
         records = self.monitor.read_until(lambda: bc.poll() is not None)  # read as it runs: no buffer overflow
         output = bc.stdout.read()

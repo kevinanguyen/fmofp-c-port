@@ -26,7 +26,7 @@ from fmofp_bus.icd.enums import (Affiliation, CmdStatus, MissionCommand, Mission
                                  TerminalState, UnitKind, WaypointType, Weapon)
 from fmofp_bus.monitor import Monitor
 from fmofp_bus.status import Status
-from fmofp_bus.tests._support import binary_env, free_port_base, needs
+from fmofp_bus.tests._support import STRICT, binary_env, free_port_base, needs
 from fmofp_display.systems_feed import name_of
 from fmofp_plant.plant import PlantModel, PlantTerminal
 
@@ -134,7 +134,7 @@ class MissionEndToEndTest(unittest.TestCase):
         bc = subprocess.Popen(
             [os.environ["FMOFP_BC"], "--rt", "27", "--rt", str(m.FcsStatus.RT), "--rt", str(m.NavSolution.RT),
              "--rt", str(m.FmsStatus.RT), "--rt", str(MISSION_RT), "--port-base", str(PORT_BASE), "--frames",
-             str(FRAMES), "--free-run", "--strict", "--timeout-ms", "20", "--script", self.script],
+             str(FRAMES), "--free-run", *STRICT, "--timeout-ms", "20", "--script", self.script],
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=binary_env())
         records = self.monitor.read_until(lambda: bc.poll() is not None)
         output = bc.stdout.read()

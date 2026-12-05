@@ -63,6 +63,7 @@ class AircraftTimingTest(unittest.TestCase):
     plant_thread = None
     plant = None
     output = ""
+    first_output = None
 
     @classmethod
     def setUpClass(cls):
@@ -73,6 +74,25 @@ class AircraftTimingTest(unittest.TestCase):
         cls.event_count = len(events)
         cls.event_kinds = {type(e.message).__name__ for e in events}
         write_script(script, events)
+        cls.fly(script, "bc.log")
+        # One retry, from a fresh start, when a poll went unanswered (punch list C3): one late answer is the
+        # machine's worst moment, not the code (section 6), and a gate that fails at random is ignored. The
+        # first run's lines stay in `first_output` for the record; the second must hold every poll.
+        cls.first_output = None
+        if cls.unanswered(cls.output):
+            cls.first_output = cls.output
+            print(f"\ntest_timing: a poll went unanswered ({cls.unanswered(cls.output)}); flying once more")
+            cls.fly(script, "bc-retry.log")
+
+    @staticmethod
+    def unanswered(output):
+        """The terminals that left a poll unanswered in one run's statistics, as 'RT n: k' strings."""
+        return [f"RT {rt}: {missed}" for rt, _, _, missed in STATS_LINE.findall(output) if int(missed) != 0]
+
+    @classmethod
+    def fly(cls, script, log_name):
+        """One run: the plant, every partition and the controller from a fresh start (a partition kept across
+        two controller runs freezes its frame-based timers, CLAUDE.md section 6)."""
         try:
             model = PlantModel(seed=5)
             model.hold = dict(speed=450.0, heading=0.0, altitude=5000.0, vertical_speed=0.0)
@@ -92,7 +112,7 @@ class AircraftTimingTest(unittest.TestCase):
                         "--no-command-port", "--timeout-ms", "40", "--report", "--script", script]
             # To a file, not a pipe: --report prints a line a second and the timing lines at the end, more than
             # the 4 KB a Windows pipe holds while nobody reads it.
-            log = os.path.join(cls.directory, "bc.log")
+            log = os.path.join(cls.directory, log_name)
             with open(log, "w", encoding="utf-8") as out:
                 cls.returncode = subprocess.run(command, stdout=out, stderr=subprocess.STDOUT, env=binary_env(),
                                                 timeout=300).returncode

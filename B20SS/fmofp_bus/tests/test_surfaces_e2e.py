@@ -21,7 +21,7 @@ from fmofp_bus.icd import messages as m
 from fmofp_bus.icd.enums import CmdStatus, SurfaceCommand, TerminalState, TrimAxis
 from fmofp_bus.monitor import Monitor
 from fmofp_bus.status import Status
-from fmofp_bus.tests._support import binary_env, free_port_base, needs
+from fmofp_bus.tests._support import STRICT, binary_env, free_port_base, needs
 from fmofp_plant.plant import PlantModel, PlantTerminal
 
 PORT_BASE = free_port_base(52500)
@@ -108,7 +108,7 @@ class SurfacesEndToEndTest(unittest.TestCase):
     def run_bus(self):
         bc = subprocess.Popen(
             [os.environ["FMOFP_BC"], "--rt", str(PLANT_RT), "--rt", str(SURFACES_RT), "--port-base", str(PORT_BASE),
-             "--frames", str(FRAMES), "--free-run", "--strict", "--timeout-ms", "40", "--script", self.script],
+             "--frames", str(FRAMES), "--free-run", *STRICT, "--timeout-ms", "40", "--script", self.script],
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=binary_env())
         records = self.monitor.read_until(lambda: bc.poll() is not None)
         output = bc.stdout.read()

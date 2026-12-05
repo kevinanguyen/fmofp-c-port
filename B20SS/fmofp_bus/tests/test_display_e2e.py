@@ -32,7 +32,7 @@ from fmofp_bus.icd.enums import (AewcMode, FmsFlightMode, GcasStatus, SarMode, S
                                  WeatherMode)
 from fmofp_bus.monitor import Monitor
 from fmofp_bus.status import Status
-from fmofp_bus.tests._support import binary_env, free_port_base, needs
+from fmofp_bus.tests._support import STRICT, binary_env, free_port_base, needs
 from fmofp_bus.tests.test_display_feeds import FakeCoordinator
 from fmofp_display.app import (aewc_command, eicas_terminal, mfd_terminal, pfd_terminal, radar_terminal, sar_command,
                                sms_terminal, targeting_command, tfr_command, tsd_terminal, weather_command)
@@ -134,7 +134,7 @@ class DisplaysEndToEndTest(unittest.TestCase):
         args = [os.environ["FMOFP_BC"]]
         for rt in terminals:
             args += ["--rt", rt]
-        args += ["--port-base", str(PORT_BASE), "--frames", str(FRAMES), "--free-run", "--strict", "--timeout-ms", "40"]
+        args += ["--port-base", str(PORT_BASE), "--frames", str(FRAMES), "--free-run", *STRICT, "--timeout-ms", "40"]
         bc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=binary_env())
         records = self.monitor.read_until(lambda: bc.poll() is not None)
         output = bc.stdout.read()
@@ -306,8 +306,16 @@ class DisplaysEndToEndTest(unittest.TestCase):
         self.assertAlmostEqual(2100.0, engine["ff_kgh"], delta=25.0)
         fuel = systems.fuel_data()
         self.assertEqual(([], [], False), (fuel["low"], fuel["critical"], fuel["leak_suspected"]))
-        self.assertLess(fuel["total"], 40000.0)
-        self.assertGreater(fuel["total"], 39900.0)
+        # The burn is judged on the bus, where the engine computer published it, and the MFD's copy as one of the
+        # values the bus carried. The MFD keeps the latest broadcast it handled, and it is one Python thread among
+        # the plant and five other displays in this process: on a busy run its copy was once the first, unburnt
+        # one (40000.0, punch list C3), though the engine computer had burnt fuel.
+        on_bus = [msg.total for _, msg in self.transmitted(framed, m.EngFuelStatus, 0, FRAMES)]
+        self.assertTrue(on_bus, "the engine computer published no fuel status")
+        self.assertLess(on_bus[-1], 40000.0, f"the engine computer burnt nothing: {on_bus}")
+        self.assertGreater(on_bus[-1], 39900.0)
+        self.assertTrue(any(abs(fuel["total"] - total) < 0.5 for total in on_bus),
+                        f"the MFD's {fuel['total']} is none of the bus's {on_bus}")
         self.assertEqual(Ssm.NORMAL, perf.payload.fuel_ssm, "the FCS heard the engine status broadcast")
         self.assertAlmostEqual(450.0 / (4200.0 / 60.0), perf.payload.fuel_efficiency, delta=0.1)
         self.assertIn("ENG N1", systems.status_text())

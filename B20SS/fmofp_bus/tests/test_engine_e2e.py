@@ -23,7 +23,7 @@ from fmofp_bus.icd import messages as m
 from fmofp_bus.icd.enums import CmdStatus, EngineCommand, EngineSelect, FuelTank, Ssm, TerminalState
 from fmofp_bus.monitor import Monitor
 from fmofp_bus.status import Status
-from fmofp_bus.tests._support import binary_env, free_port_base, needs
+from fmofp_bus.tests._support import STRICT, binary_env, free_port_base, needs
 from fmofp_plant.plant import PlantModel, PlantTerminal
 
 PORT_BASE = free_port_base(62000)
@@ -108,7 +108,7 @@ class EngineEndToEndTest(unittest.TestCase):
     def run_bus(self):
         bc = subprocess.Popen(
             [os.environ["FMOFP_BC"], "--rt", "27", "--rt", str(m.FcsStatus.RT), "--rt", str(m.FmsStatus.RT), "--rt",
-             str(m.EngStatus.RT), "--port-base", str(PORT_BASE), "--frames", str(FRAMES), "--free-run", "--strict",
+             str(m.EngStatus.RT), "--port-base", str(PORT_BASE), "--frames", str(FRAMES), "--free-run", *STRICT,
              "--timeout-ms", "20", "--script", self.script],
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=binary_env())
         records = self.monitor.read_until(lambda: bc.poll() is not None)  # read as it runs: no buffer overflow

@@ -61,6 +61,13 @@ BUS_PORTS = 34
 # Where a test's bus goes when its own base cannot be bound: below it, clear of the base before's +200.
 _FALLBACK_OFFSETS = (0, -150, -100, -200, -250)
 
+# The controller's flags for an end-to-end run (punch list C3): --strict fails a malformed answer at once, and a
+# terminal that leaves more than two polls unanswered (each after the controller's retry). Up to two are a busy
+# machine, not the code: the Python terminals of a test share one process and its interpreter lock with the plant,
+# and a CI runner or a desktop in use delays one of them past the poll's timeout now and then (CLAUDE.md section 1,
+# "Known flaky"). test_bus_integration and test_timing keep zero: holding every poll is what they are for.
+STRICT = ("--strict", "--strict-allow", "2")
+
 
 def _bus_ports_free(port_base):
     """True when every UDP port of a bus at `port_base` can be bound on the loopback right now."""

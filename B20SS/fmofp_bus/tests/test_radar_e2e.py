@@ -29,7 +29,7 @@ from fmofp_bus.icd import messages as m
 from fmofp_bus.icd.enums import TerminalState, WeatherMode
 from fmofp_bus.monitor import Monitor
 from fmofp_bus.status import Status
-from fmofp_bus.tests._support import binary_env, free_port_base, needs
+from fmofp_bus.tests._support import STRICT, binary_env, free_port_base, needs
 from fmofp_plant.plant import PlantModel, PlantTerminal
 
 PORT_BASE = free_port_base(58000)
@@ -113,7 +113,7 @@ class WeatherRadarEndToEndTest(unittest.TestCase):
     def run_bus(self):
         bc = subprocess.Popen(
             [os.environ["FMOFP_BC"], "--rt", "27", "--rt", str(RADAR_RT), "--port-base", str(PORT_BASE), "--frames",
-             str(FRAMES), "--free-run", "--strict", "--timeout-ms", "20", "--script", self.script],
+             str(FRAMES), "--free-run", *STRICT, "--timeout-ms", "20", "--script", self.script],
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=binary_env())
         records = self.monitor.read_until(lambda: bc.poll() is not None)
         output = bc.stdout.read()

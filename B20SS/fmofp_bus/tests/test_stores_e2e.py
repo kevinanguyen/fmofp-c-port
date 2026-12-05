@@ -20,7 +20,7 @@ from fmofp_bus.icd import messages as m
 from fmofp_bus.icd.enums import CmdStatus, FmsFlightMode, MasterArm, ReleaseMode, SmsCommand, StoreState, TerminalState
 from fmofp_bus.monitor import Monitor
 from fmofp_bus.status import Status
-from fmofp_bus.tests._support import binary_env, free_port_base, needs
+from fmofp_bus.tests._support import STRICT, binary_env, free_port_base, needs
 from fmofp_display.systems_feed import SystemsFeed
 from fmofp_display.terminal import DisplayTerminal
 from fmofp_plant.plant import PlantModel, PlantTerminal
@@ -118,7 +118,7 @@ class StoresEndToEndTest(unittest.TestCase):
         args = [os.environ["FMOFP_BC"]]
         for rt in TERMINALS:
             args += ["--rt", str(rt)]
-        args += ["--port-base", str(PORT_BASE), "--frames", str(FRAMES), "--free-run", "--strict", "--timeout-ms", "40",
+        args += ["--port-base", str(PORT_BASE), "--frames", str(FRAMES), "--free-run", *STRICT, "--timeout-ms", "40",
                  "--script", self.script]
         bc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=binary_env())
         records = self.monitor.read_until(lambda: bc.poll() is not None)

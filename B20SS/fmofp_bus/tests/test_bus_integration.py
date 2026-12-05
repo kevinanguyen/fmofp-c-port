@@ -77,5 +77,32 @@ class BusIntegrationTest(unittest.TestCase):
         self.assertEqual(2, process.terminal.counters.transmits)  # TERM_STATUS at 1 Hz over 60 frames
 
 
+@unittest.skipUnless(os.environ.get("FMOFP_BC"), "set FMOFP_BC to the fmofp_bc binary to run")
+class StrictAllowTest(unittest.TestCase):
+    """--strict-allow N (punch list C3): a terminal may leave up to N polls unanswered under --strict, and no more.
+    Tried against an address nobody answers at, which misses every poll."""
+
+    def run_controller(self, allow):
+        base = free_port_base(54200)
+        result = subprocess.run(
+            [os.environ["FMOFP_BC"], "--rt", str(RT), "--port-base", str(base), "--frames", str(FRAMES), "--free-run",
+             "--no-monitor", "--no-command-port", "--timeout-ms", "1", "--strict", "--strict-allow", str(allow)],
+            capture_output=True, text=True, timeout=60, env=dict(os.environ))
+        missed = [line for line in result.stdout.splitlines() if line.strip().startswith(f"rt {RT}:")]
+        return result.returncode, missed
+
+    def test_the_allowance_counts_polls_left_unanswered(self):
+        code, missed = self.run_controller(0)
+        self.assertEqual(1, code, missed)
+        self.assertIn("NEVER ANSWERED", missed[0])
+        self.assertEqual(0, self.run_controller(100)[0], "within the allowance")
+
+    def test_an_allowance_beyond_one_hundred_is_refused(self):
+        result = subprocess.run([os.environ["FMOFP_BC"], "--rt", str(RT), "--strict-allow", "101"],
+                                capture_output=True, text=True, timeout=30, env=dict(os.environ))
+        self.assertEqual(2, result.returncode)
+        self.assertIn("--strict-allow N", result.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

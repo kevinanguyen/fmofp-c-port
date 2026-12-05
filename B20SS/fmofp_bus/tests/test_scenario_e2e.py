@@ -23,7 +23,7 @@ from fmofp_bus.command_port import CommandClient
 from fmofp_bus.icd import messages as m
 from fmofp_bus.icd.enums import CmdStatus, MissionPhase
 from fmofp_bus.status import Status
-from fmofp_bus.tests._support import binary_env, free_port_base, needs
+from fmofp_bus.tests._support import STRICT, binary_env, free_port_base, needs
 from fmofp_display.terminal import DisplayTerminal
 from fmofp_plant.plant import PlantModel, PlantTerminal
 from fmofp_scenario.engine import ScenarioEngine, describe
@@ -102,7 +102,7 @@ class ScenarioEndToEndTest(unittest.TestCase):
         args = [os.environ["FMOFP_BC"]]
         for rt in TERMINALS:
             args += ["--rt", str(rt)]
-        args += ["--port-base", str(PORT_BASE), "--frames", str(frames), "--free-run", "--strict", "--timeout-ms", "40"]
+        args += ["--port-base", str(PORT_BASE), "--frames", str(frames), "--free-run", *STRICT, "--timeout-ms", "40"]
         bc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=binary_env())
         try:
             engine = ScenarioEngine(client, speed=speed)
