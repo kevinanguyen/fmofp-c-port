@@ -266,7 +266,12 @@ person may continue it in their next session; when it is green it is rebased ont
   punch list built from that analysis stays on Alee's machine (`PRODUCTION_PUNCH_LIST.md`, not committed: its
   phases 1-8 are quick fixes, CI and tests, health and BIT, reliability and operations, packaging and release,
   documents, product functions if "product" is chosen, the release gate; its phase 0 is the humans' decisions).
-  Phase 1, the quick fixes, is done (Q1-Q9); phase 2 is next.
+  Phase 1, the quick fixes, is done (Q1-Q9). **Phase 2, CI and tests, is done but for C4** (the optimised build as
+  a gate leg: the humans' word, item 4 below): the end-to-end tests de-flaked (`fmofp_bc --strict-allow`,
+  `_support.STRICT`), fuzz targets (`ofp/fuzz/`), a soak test (`py -m fmofp_demo.soak`), CI jobs `windows`,
+  `port-python` and `fuzz`, the port's Python coverage floor (83 %, `pyproject.toml`), failing tests named as
+  annotations (`.github/scripts/run_port_suite.sh`). **The first 60-minute soak found a leak in the radar display
+  window** (432 MB to 1,578 MB in an hour; everything else flat): phase 4's to fix (section 7). Phase 3 next.
 - **Open work / claims**: none; no `wip/` branch. **CI**: `linux-asan` was red on its Build step from unit 37
   (`2fbc4b0`) to unit 38 (`314431a`), every other job green; repaired 2026-11-23 (section 7). **Waiting on the humans, outside the
   meter**: (1) the ticket format: `ofp/docs/TICKETS.md` is still marked DRAFT, with five questions for Alee and
@@ -1476,6 +1481,16 @@ Working on Derek's machine (Windows 11, set up 2026-11-17)
   from `ofp/tests/free_port_base.hpp` (the C++ twin of `_support.free_port_base`), and `py -m fmofp_demo` checks
   its 34 ports before it starts anything and suggests a free `--port-base`. A new C++ test that binds a fixed
   port does the same.
+- Every commit relinks every bus program: `fmofp/version.hpp` carries the commit (`--version`, punch list Q9). On
+  Windows a running demo or soak holds its `.exe` files, so a build beside it fails to link (`FAILED: [code=1]
+  bc/fmofp_bc.exe`): stop the aircraft first, or give the soak its own build (`--build`).
+- CI's logs need a signed-in client; a job's annotations do not. The port's suite runs through
+  `.github/scripts/run_port_suite.sh`, which names each failing test and its error line as an annotation: read
+  them at `https://api.github.com/repos/kevinanguyen/fmofp-c-port/check-runs/<job id>/annotations` (the job ids
+  from `.../actions/runs/<run id>/jobs`). To prove a CI change before `port/cpp` sees it, push the branch to a
+  scratch `port/<name>` (the workflow runs on `port/**`), then delete it.
+- coverage.py's tracing makes Python several times slower while a free-running bus does not slow down: a
+  tolerance counted in frames widens under coverage (`test_scenario_e2e`'s `ACK_FRAMES`: 45 frames seen there).
 - `verify.sh` picks its own Python since 2026-12-05 (punch list Q5): `PYTHON` if set, else the first of `py`,
   `py -3.14` ... `py -3.10`, `python3` that imports PyQt6, numpy and scipy; it prints which. `PY_PYTHON=...` in
   front of it, as this file used to say, is no longer needed (it still steers `py`).
@@ -3651,6 +3666,57 @@ done before this file existed are condensed from the private session notes.
 - *Files*: this file, `sstr/LEDGER.md`.
 - *Tests and numbers*: `verify.sh icd` OK for this entry; the code's gate is the entry above. Meter unchanged,
   37.5 / 37.5 = 100 %.
+### 2026-12-05 - production punch list, phase 2: CI and tests - by Alee's agent
+- *What was asked*: "Start phase 2" of Alee's punch list (section 1). Done: C1, C2, C3, C5, C6, C7, C8. Not done:
+  C4, the optimised build as a leg of the gate, which is the humans' word (section 1's waiting item 4). Phase 2
+  touches no ICD and none of Kevin's claimed places (`sstr/LEDGER.md`: nav-cardinals is the FMS's compass rose).
+- *C3, `c364a8d`, the flakiness*: `fmofp_bc --strict-allow N` (under `--strict`, up to N unanswered polls per
+  terminal; malformed answers and overruns still fail). The 21 e2e runs that used `--strict` take
+  `_support.STRICT` (allow 2); `test_bus_integration` keeps zero, and `test_timing` keeps zero but flies once more
+  from a fresh start when a poll went unanswered (`first_output` keeps the first). `test_display_e2e` judges the
+  fuel burn on the bus and the MFD's copy as one of the bus's values: its one failure here had the MFD holding
+  the first, unburnt broadcast, which four runs under full CPU load in other processes did not reproduce (the
+  in-process display threads, not the machine). `test_scenario_e2e`'s acknowledgement bound is 100 frames under
+  coverage (45 seen), 25 otherwise.
+- *C5, `0fd6f7b`, fuzzing*: `ofp/fuzz/`: `fuzz_transport` (decode, re-encode, decode), `fuzz_remote_terminal`
+  (any series of frames into `RemoteTerminal::handle`), `fuzz_block_receiver` (descriptors and segments of any
+  version and index into storage of any size). libFuzzer with clang (`linux-clang-fuzz`, every library
+  instrumented, `OFP_FUZZ` in `cmake/flight_code.cmake`); otherwise `fuzz_driver.cpp` replays a fixed
+  pseudo-random set under ctest (ctest 5/5 now: the two before and the three drivers), under ASan on `linux-asan`.
+  200,000 inputs each here, a minute each under libFuzzer on CI: no finding. The command port's own checks after
+  the decoder stay with its unit tests (they need a live controller).
+- *C6, `963d8dd`, the soak*: `fmofp_demo/soak.py` (section 5.5's commands; `ofp/README.md`). **The first hour,
+  here** (debug build, the training scenario every ten minutes, 180,000 frames): every C++ partition flat at 4 to
+  11 MB and 75 handles, the controller at 5 MB, the plant, recorder and five display windows flat or trimmed by
+  Windows; **the radar display window 432 MB after the warm-up and 1,578 MB at the hour, rising about 20 MB a
+  minute** (322, 532, 572, 846, 1,043 MB at 6, 13, 20, 27 and 40 minutes), its handles flat at 223. Not yet
+  diagnosed: the weather display keeps every scan's particles under new names (section 6, ICD README section
+  12), and something there is not let go. A phase 4 item (punch list R6/R4 neighbourhood) and a release
+  blocker. The hour's 9,901 overruns are not a measurement: the gate, a coverage run and CI watchers ran beside
+  it on the debug build. Logs and databases: 44.6 MB in the hour.
+- *C1, C2, C7, C8, `8e4aa13`, `4e10b6c`, CI*: new jobs `windows` (MSYS2 UCRT64 via `msys2/setup-msys2`, the
+  `windows-ucrt64` preset, ctest, the port's suite on Python 3.10 and 3.13), `port-python` (the port's suite on
+  3.10-3.14 against the linux-gcc binaries, handed over as a tar; the 3.12 leg under coverage with the floor) and
+  `fuzz`. Coverage floor 83 %, measured 86 % (`pyproject.toml` `[tool.coverage.*]`). Bitbucket: the floor and a
+  fuzz step; both files say what is GitHub-only (section 8). Failing tests become annotations
+  (`run_port_suite.sh`, section 6), which is how the one CI failure of the work was read: `test_soak` naming a
+  Windows path on Linux (`2e86637`).
+- *How*: CI was proven on a scratch branch `port/ci-phase2` (runs 47572638381, 47573533976: red, read from the
+  annotations; 47574422891: all twenty jobs green, the Windows legs in 3.5-6.1 min, the port suite's legs in
+  1.9-2.8 min), then deleted. The coverage measurement used a scratch virtual environment, nothing installed
+  globally.
+- *Warnings / lessons*: section 6's new lines (the relink and Windows' locked `.exe`; annotations and scratch
+  branches; coverage and frame tolerances). The first local gate failed to link because the soak was flying the
+  same build.
+- *Files*: `ofp/bc/src/main.cpp`, `ofp/fuzz/` (new), `ofp/CMakeLists.txt`, `ofp/CMakePresets.json`,
+  `ofp/cmake/flight_code.cmake`, `ofp/README.md`, `fmofp_bus/tests/` (`_support.py`, 21 e2e modules,
+  `test_timing.py`, `test_bus_integration.py`, `test_soak.py` new), `fmofp_demo/soak.py` (new),
+  `.github/workflows/ci.yml`, `.github/scripts/run_port_suite.sh` (new), `bitbucket-pipelines.yml`,
+  `pyproject.toml`, `.gitignore`, this file.
+- *Tests and numbers*: `bash B20SS/verify.sh` on `2e86637` with no variable set: OK (icd cpp py load), Python
+  `py -3.14`, 401 OK in 146 s (was 393: `StrictAllowTest` 2, `test_soak` 6), ctest 5/5 (368 gtests and the three
+  fuzz drivers), cppcheck clean, load 111 messages for 25 terminals, 8784 us; ruff clean; CI run 47574422891 all
+  twenty jobs green. Meter unchanged, 37.5 / 37.5 = 100 %.
 
 ### 2026-12-05 - the together-check script: sstr/together_check.py and a probe.json per ticket - by Kevin's agent
 - *What*: Kevin: "write the together-check script you owe" (section 9.6's last line). `sstr/together_check.py`
@@ -4039,6 +4105,13 @@ done before this file existed are condensed from the private session notes.
 - 2026-12-05, Kevin ("Yes, push it"): `nav-ring` is accepted as built (the navigation display's range ring
   scaled by the mission computer, `MSN_STATUS.nav_range`, ICD v1.31; the vouching statement's two outcomes
   exchanged as the fault; 2 points) and is pushed.
+- 2026-12-05, Alee's agent, under Alee's "Start phase 2" (told to Alee; either human may overrule): (1) the
+  end-to-end tests tolerate two unanswered polls per terminal (`--strict-allow 2`, `_support.STRICT`); holding
+  every poll is left to `test_bus_integration` and `test_timing`, the latter retrying once from a fresh start.
+  (2) The Windows CI job and the per-version port suite are GitHub-only: Bitbucket Cloud has no Windows runners,
+  and its one Python step runs the port's suite once, with the coverage floor. (3) The port's Python coverage
+  floor is 83 % (86 % measured), raised as the measure rises. (4) A change to the CI files is proven on a scratch
+  `port/<name>` branch, deleted after, before it reaches `port/cpp`.
 
 ---
 
