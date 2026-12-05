@@ -232,7 +232,11 @@ person may continue it in their next session; when it is green it is rebased ont
 - **2026-12-05 (Alee's agent, section 7)**: upstream's C24.1 fixed in the C++ FMS (empty `FMS_ATTITUDE_CMD` and
   `FMS_NAV_UPDATE_CMD` now `REJECTED_INVALID`; ICD README section 2), and `PRODUCTION_READINESS.md`, an analysis of
   what the port needs before a production release, put to both humans. Its first two findings are theirs to
-  answer: what "production" means here, and the license.
+  answer: what "production" means here, and the license. **Production work since (same day, section 7)**: the
+  punch list built from that analysis stays on Alee's machine (`PRODUCTION_PUNCH_LIST.md`, not committed: its
+  phases 1-8 are quick fixes, CI and tests, health and BIT, reliability and operations, packaging and release,
+  documents, product functions if "product" is chosen, the release gate; its phase 0 is the humans' decisions).
+  Phase 1, the quick fixes, is done (Q1-Q9); phase 2 is next.
 - **Open work / claims**: none; no `wip/` branch. **CI**: `linux-asan` was red on its Build step from unit 37
   (`2fbc4b0`) to unit 38 (`314431a`), every other job green; repaired 2026-11-23 (section 7). **Waiting on the humans, outside the
   meter**: (1) the ticket format: `ofp/docs/TICKETS.md` is still marked DRAFT, with five questions for Alee and
@@ -1312,10 +1316,9 @@ Working on this machine (Kevin's)
   the shared one. Do not create a second working file.
 - MSYS2's `bin` holds its own `python.exe` (3.14, no PyQt6): never put it above the
   python.org install on PATH; `py` is unaffected.
-- `core.autocrlf` is true here: after a pull that changed a generated ICD file, `verify.sh icd` reports it as
-  changed (the checkout wrote CRLF, the generator writes LF) while `git diff` is empty: `git restore` it, as on
-  Alee's machine. An `eol=lf` rule in `.gitattributes` for `icd/ICD_TABLES.md` and `fmofp_bus/icd/*.py` would end
-  it on both machines.
+- `core.autocrlf` is true here. The generated ICD files used to read as changed after `verify.sh icd`; the
+  `eol=lf` rule in `.gitattributes` (2026-12-05, punch list Q4) ended it on every machine once the five files are
+  checked out again (delete them and `git checkout --` them, once).
 - A pull that deletes a package removes its tracked files only: after unit 29 the folders of
   `FMOFP/local_messaging`, `FMOFP/MIL_STD_1553B`, `Interfaces/userInterface/messaging`, `Utils/debug` and
   `Utils/message_loop_prevention` are still on disk with `__pycache__` in them, and a bare
@@ -1326,14 +1329,14 @@ Working on this machine (Kevin's)
 
 Working on Alee's machine
 - `py` defaults to the free-threaded `python3.14t` there, which PyQt6 6.8.1 cannot load: the
-  requirements are installed into the regular 3.14, so run the gate as
-  `PY_PYTHON=3.14 bash B20SS/verify.sh` (and `py -3.14 ...` by hand).
+  requirements are installed into the regular 3.14 (and 3.10). `verify.sh` finds `py -3.14` by itself since
+  2026-12-05; by hand, `py -3.14 ...`.
 - The clone is a worktree of a repository whose remotes were renamed: `origin` is the fork,
   `bitbucket` is Alee's private Bitbucket copy, `upstream` is push-disabled. Push only to
   `origin`.
-- `verify.sh icd` reports the four `fmofp_bus/icd` files and `ICD_TABLES.md` as changed on a
-  CRLF checkout: the generator writes LF and `git diff` is empty. Not a change: `git restore`
-  them, do not commit them.
+- `verify.sh icd` used to report the four `fmofp_bus/icd` files and `ICD_TABLES.md` as changed on a
+  CRLF checkout; ended by the `eol=lf` rule of 2026-12-05 (Kevin's machine's line above). If they still
+  show, check the files out again once; never `git restore` a real regeneration (2026-11-18).
 - `sed -i` under Git Bash rewrites a CRLF file with LF endings: git shows only the real change (and warns
   `LF will be replaced by CRLF`), but the Edit tool then wants the file read again.
 - A rebase in this OneDrive worktree can end with `could not remove ... rebase-merge`: the rebase is done;
@@ -1392,15 +1395,18 @@ Working on Derek's machine (Windows 11, set up 2026-11-17)
 - MSYS2 by winget (`MSYS2.MSYS2`), section 5.2's packages: g++ 16.2, cmake 4.5, ninja 1.13.2, gtest 1.18,
   **cppcheck 2.22**, gcovr 8.8. No clang-tidy or gdb yet. The clone sits under OneDrive, in a path with spaces.
 - `.vs/` (Visual Studio's) is in the clone and ignored by git: leave it.
-- `core.autocrlf` is true: `verify.sh icd` leaves the four `fmofp_bus/icd` files and `ICD_TABLES.md` "modified"
-  with an empty `git diff --ignore-cr-at-eol`, as on the other two machines: `git restore` them.
+- `core.autocrlf` is true: the generated ICD files' false "modified" is ended by `.gitattributes` since 2026-12-05
+  (check the five files out again once).
 - Windows reserves UDP port ranges for Hyper-V, WSL and Docker (`netsh int ipv4 show excludedportrange
-  protocol=udp`), and they can move at a reboot. On Alee's machine on 2026-12-05, 58041-58140 was taken, so the
-  five `Udp.*` gtests in `ofp/tests/osal_test.cpp` (ports 58101 and 58102) fail to bind (`kIoError`) and
-  `ctest` is red, with every other gtest green. That is the machine, not the code: check the ranges before
-  suspecting `osal`. The aircraft's 51000-51034 were clear that day. A cure: the tests binding port 0.
-- `verify.sh` runs `py`, which may be a Python without the requirements (3.14 on Alee's machine): `PY_PYTHON=3.10
-  bash B20SS/verify.sh` picks the launcher's 3.10.
+  protocol=udp`), and they can move at a reboot. On Alee's machine on 2026-12-05, 58041-58140 was taken, and the
+  five `Udp.*` gtests (fixed ports 58101 and 58102) failed to bind. Since then (punch list Q1, Q2): the `Udp`
+  tests bind port 0 (`UdpSocket::local_port()`), the bus controller's and the socket loop's gtests take their base
+  from `ofp/tests/free_port_base.hpp` (the C++ twin of `_support.free_port_base`), and `py -m fmofp_demo` checks
+  its 34 ports before it starts anything and suggests a free `--port-base`. A new C++ test that binds a fixed
+  port does the same.
+- `verify.sh` picks its own Python since 2026-12-05 (punch list Q5): `PYTHON` if set, else the first of `py`,
+  `py -3.14` ... `py -3.10`, `python3` that imports PyQt6, numpy and scipy; it prints which. `PY_PYTHON=...` in
+  front of it, as this file used to say, is no longer needed (it still steers `py`).
 
 ---
 
@@ -3337,6 +3343,52 @@ done before this file existed are condensed from the private session notes.
   each time: `test_display_e2e`'s fuel total still exactly 40000, then `test_sar_e2e`'s controller exiting 1 under
   `--strict`. The run with the fix was green.
 - *Meter*: unchanged, 37.5 / 37.5 = 100 %.
+
+### 2026-12-05 - production punch list, phase 1: the nine quick fixes - by Alee's agent
+- *What was asked*: Alee turned `PRODUCTION_READINESS.md` into a punch list kept on Alee's machine (not committed),
+  then asked for its phases 1 to 8 to be addressed. This entry is phase 1; phase 0 (what "production" means, the
+  license, platforms, the source of truth between Bitbucket `main` and `port/cpp`, the frozen Python's future,
+  versioning) is the humans' and was not touched. One commit per item, on `port/cpp-main-fixes` (= `port/cpp`
+  plus these), CI to be recorded after the push.
+- *Q1, `6129147`*: `UdpSocket::local_port()` (getsockname after the bind, POSIX and Winsock); the `Udp` gtests bind
+  port 0; `ofp/tests/free_port_base.hpp` gives the bus controller's (52000) and the socket loop's (52300) gtests a
+  free base, as `_support.free_port_base` does for Python. ctest was red on this machine for the reserved range.
+- *Q2, `a7fd462`*: `fmofp_demo` binds `port_base + 1` to `+ 34` before anything starts (`blocked_ports`), and on a
+  clash names the ports, the `netsh` command on Windows and a free base (`free_port_base`, `port_advice`), exit 2.
+  The 20 C++ programs' message reads "(port N in use, or reserved by the OS?)".
+- *Q3, `08c36d2`*: ruff over all of `B20SS` in both CI files, no flags (the Bitbucket step had drifted: its own
+  `--select` and `--exclude`). 27 findings: 25 unused imports or placeholder-less f-strings (`--fix`), and
+  `__TOOLS__/nameAddXML.py` logging through an undefined `logger`.
+- *Q4, `6cd8b6a`*: `.gitattributes` `eol=lf` for the five generated ICD files (section 6 updated on all three
+  machines' lines).
+- *Q5, `93bc20e`*: `verify.sh` picks a Python that imports the requirements (`PYTHON` overrides) and prints it.
+  This file had said on 2026-12-05 that `py` here is "3.14 without the requirements": wrong, it is the free-threaded
+  3.14t; the regular 3.14 has them, as the older line for this machine said. Corrected in section 6.
+- *Q7 and Q8, `55506e7`, `94986b6`*: an Opus 5.5 subagent audited every command handler (read-only; its claims
+  checked here against the code and the generated decoders). Nothing is reachable from the bus (scaled doubles,
+  `kInvalidEnum`), and no empty-command fault is left beyond C24.1. Six handlers took or mis-answered a direct
+  caller's non-finite value or undefined enum (PWR, ECS, FSF, the weather and TFR mode commands, AVN FORCE_FAULT,
+  the FMS maneuver echo): each refuses now, with a gtest. cppcheck then found the two radar checks left always
+  true (`94986b6`). ICD README section 2: a row for the audit, one for Bitbucket `main`'s two Python-only fixes.
+- *Q6, `c1428c5`*: the root README rewritten for the port (fork URL and badge, the Windows quick start from clone to
+  demo, the gate, the layout, the documents, the license question).
+- *Q9, `95f3d0f`*: `--version` on `fmofp_bc`, the 18 partitions and the stub ("fmofp_fms 0.1.0 (commit ..., ICD
+  1.29 DRAFT)"), from `fmofp/version.hpp`, written at every build by `cmake/version.cmake` (git describe, or HEAD
+  read from the repository's files where the MSYS2 shell has no git; rewritten only on change). The demo prints the
+  controller's line and names any program built otherwise. The release stays CMake's 0.1.0 until D6.
+- *Warnings / lessons*: inserting a test class above a decorated one moves the decorators onto it (both new demo
+  tests were skipped until the `@needs` went back to `DemoRunTest`). `sed -i` would turn the CRLF sources LF:
+  scripted edits read and write bytes. Git for Windows is under `D:\Git` on this machine, not `Program Files`.
+- *Files*: `ofp/osal/{include/fmofp/osal/udp.hpp, src/udp_posix.cpp, src/udp_win32.cpp}`,
+  `ofp/tests/{free_port_base.hpp (new), osal_test.cpp, rt_process_test.cpp, bus_controller_test.cpp}`, six
+  partitions' sources and their tests, every `main.cpp` (the bind message, `--version`), `ofp/cmake/version.cmake`
+  (new), `ofp/CMakeLists.txt`, `ofp/partitions/CMakeLists.txt`, `ofp/bc/CMakeLists.txt`, `fmofp_demo/demo.py`,
+  `fmofp_bus/tests/test_demo.py`, 13 Python files of the ruff sweep, both CI files, `.gitattributes`,
+  `B20SS/verify.sh`, `README.md`, `icd/README.md`, this file.
+- *Tests and numbers*: `bash B20SS/verify.sh` with no variable set, on `c1428c5`: OK (icd cpp py load), Python
+  `py -3.14`, 393 OK in 134 s (was 390: `VersionTest` 1, `PortCheckTest` 2), ctest 2/2 (368 gtests, was 360 with 5
+  red here), cppcheck clean, load 111 messages for 25 terminals, 8784 us; `lint: OK (44 flight sources, no
+  finding)`; `ruff check B20SS` clean. Meter unchanged, 37.5 / 37.5 = 100 %.
 
 ---
 
