@@ -3804,6 +3804,10 @@ done before this file existed are condensed from the private session notes.
   every write-up has a probe; before every push a together-check builds everything on `origin` with the new
   bug, with and without it, and whoever pushes second runs it again with the other's ticket in. A script for
   the together-check is owed (section 9.6's last line).
+- 2026-12-05, Kevin (reviewing `nav-cardinals`: "can u show me the helper as well? keep this in mind for future
+  sstrs where you make it so the intern would be able to reasonably discern [what they] should
+  implement/write"): every SSTR whose fix means writing code leaves the intern the means to work out what to
+  write, and the review shows those pieces. Section 9.2 rule 8 and section 9.4.
 
 ---
 
@@ -3852,6 +3856,13 @@ Section 6's "SSTR authoring" lines are what the building has taught so far.
    then only keep the ledger's list of the tests each bug fails.
 7. Subagents: section 4.9 (Opus 5.5 only, never Fable; a brief of goal, scope, context, return; check what
    they report).
+8. **What the intern must write, the code around it must let them work out** (Kevin, 2026-12-05). Wherever the
+   fix is more than spotting a wrong line (a block, a function, a missing case), the bug build still holds what
+   a reasonable intern needs to discern it: a helper that does the hard part, a neighbour that shows the
+   pattern, a comment that says what the function is for, the field or message definition that names what must
+   be filled. Design the ticket that way, check it on the bug branch (not the clean one), and show those
+   pieces, quoted, in the review. If the only way to write the fix is to already know the answer, the ticket is
+   not ready.
 
 ### 9.3 The steps for one SSTR
 
@@ -3895,7 +3906,9 @@ Section 6's "SSTR authoring" lines are what the building has taught so far.
 ### 9.4 Reporting to the human
 
 Section 4.7 holds. For an SSTR review: the bug (file, function, what is wrong, the code), the solution (the
-code), the pictures, the story points with the dial table, what was checked and what was not, things to know
+code), **what the intern has to go on (rule 8 of 9.2: the helper, the neighbouring pattern, the comment, the
+field definitions, each quoted from the bug branch with its file)**, the pictures, the story points with the
+dial table, what was checked and what was not, things to know
 (what the bug takes away from other tickets), where everything is. Findings first, plain words, no jargon left
 unexplained; while long work runs, one plain sentence saying what runs.
 

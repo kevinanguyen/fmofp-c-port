@@ -117,6 +117,53 @@ What the intern has to find, all of it in the repository:
 - the pattern for saying a value is good (`... = Ssm::NORMAL`), used all through the same file, with the
   "not good" case right above in the same function.
 
+Those pieces as they stand on the bug branch:
+
+The helper, in `B20SS/ofp/partitions/fms/include/fmofp/fms/flight_management.hpp`:
+
+```cpp
+// Where a point at true bearing `point_deg` lies, in degrees clockwise from a
+// nose at true heading `heading_deg`: point - heading wrapped into [0, 360).
+// The compass rose of FMS_FLIGHT_DATA (v1.30) is made of four of these.
+[[nodiscard]] double bearing_from_nose(double point_deg, double heading_deg) noexcept;
+```
+
+and its body, in `flight_management.cpp`:
+
+```cpp
+double bearing_from_nose(double point_deg, double heading_deg) noexcept {
+    double b = std::fmod(point_deg - heading_deg, 360.0);  // keeps the sign of the difference
+    if (b < 0.0) {
+        b += 360.0;
+    }
+    return b < 360.0 ? b : 0.0;  // -1e-17 + 360 rounds to 360
+}
+```
+
+The comment that stays above the emptied function:
+
+```cpp
+// The navigation display's compass rose, carried in FMS_FLIGHT_DATA: where each cardinal point lies,
+// clockwise from the nose. Nothing is vouched for without a good heading. `d` is rebuilt from zero
+// every frame (produce_outputs), so a field not written here goes out as the fail-safe zero.
+```
+
+The fields, in `B20SS/icd/fmofp_icd.xml` (each line's `doc` shortened here):
+
+```
+rose_ssm    "Validity of the four compass rose fields: NORMAL only with a fresh, valid heading"
+rose_north  "Where true north lies, clockwise from the nose"
+rose_east   "Where east lies, clockwise from the nose"
+rose_south  "Where south lies, clockwise from the nose"
+rose_west   "Where west lies, clockwise from the nose"
+```
+
+The pattern for marking a value good, a few lines above in the same file:
+
+```cpp
+d.position_ssm = position_ok ? Ssm::NORMAL : Ssm::NO_COMPUTED_DATA;
+```
+
 An intern's fix is right when the Navigation page shows the four letters, in the right places for the heading
 (compare `expected.png` flying north), and `rose_ssm` reads NORMAL. Any correct arithmetic is acceptable; using
 the helper is the short way.
