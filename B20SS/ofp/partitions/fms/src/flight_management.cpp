@@ -389,6 +389,15 @@ void FlightManagement::command_attitude(const icd::FmsAttitudeCmd& cmd) noexcept
     r.pitch_rate_present = cmd.pitch_rate_present;
     r.yaw_rate_present = cmd.yaw_rate_present;
     r.value = Attitude{cmd.roll, cmd.pitch, cmd.yaw, cmd.roll_rate, cmd.pitch_rate, cmd.yaw_rate};
+    // A command with no field present asks for nothing: the Python reported SUCCESS and echoed the attitude
+    // back (C24.1), so a caller could not tell it from one that landed. Refused as FMS_CONTROL_CMD's empty
+    // command is (ICD README section 2).
+    const bool any_present = r.roll_present || r.pitch_present || r.yaw_present || r.roll_rate_present ||
+                             r.pitch_rate_present || r.yaw_rate_present;
+    if (!any_present) {
+        attitude_status_.status = CmdStatus::REJECTED_INVALID;
+        return;
+    }
     if (!std::isfinite(cmd.roll) || !std::isfinite(cmd.pitch) || !std::isfinite(cmd.yaw) ||
         !std::isfinite(cmd.roll_rate) || !std::isfinite(cmd.pitch_rate) || !std::isfinite(cmd.yaw_rate)) {
         attitude_status_.status = CmdStatus::REJECTED_INVALID;
@@ -403,6 +412,11 @@ void FlightManagement::command_nav_update(const icd::FmsNavUpdateCmd& cmd) noexc
         return;
     }
     nav_update_status_.last_cmd_seq = cmd.cmd_seq;
+    // No target present: nothing to apply, so not COMPLETED (C24.1, as in command_attitude).
+    if (!cmd.altitude_present && !cmd.airspeed_present && !cmd.heading_present && !cmd.vertical_speed_present) {
+        nav_update_status_.status = CmdStatus::REJECTED_INVALID;
+        return;
+    }
     if (!std::isfinite(cmd.altitude) || !std::isfinite(cmd.airspeed) || !std::isfinite(cmd.heading) ||
         !std::isfinite(cmd.vertical_speed)) {
         nav_update_status_.status = CmdStatus::REJECTED_INVALID;

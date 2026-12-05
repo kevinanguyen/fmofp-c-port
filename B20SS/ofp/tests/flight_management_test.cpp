@@ -397,4 +397,61 @@ TEST(FlightManagement, CommandsFollowTheSequenceRuleAndTheModeInForce) {
     EXPECT_EQ(TerminalState::MAINTENANCE, fm.state());
 }
 
+// C24.1: a command with none of its fields present asks for nothing and is refused, not COMPLETED, and leaves
+// what is in force alone (the Python reported SUCCESS and echoed the attitude back).
+TEST(FlightManagement, CommandsWithNoFieldPresentAreRejected) {
+    FlightManagement fm;
+    ASSERT_EQ(Status::kOk, fm.init());
+    const FmsSensors s = sensors();
+    const FmsAttitudeIn a = attitude(5.0, 1.0, 0.0);
+    fm.step(&s, &a, nullptr, 1);
+
+    // An attitude that lands, then an empty one: refused, the attitude in force unchanged.
+    FmsAttitudeCmd att{};
+    att.cmd_seq = 1;
+    att.roll_present = true;
+    att.roll = 20.0;
+    fm.command_attitude(att);
+    ASSERT_EQ(CmdStatus::COMPLETED, fm.attitude_status().status);
+    FmsAttitudeCmd empty_att{};
+    empty_att.cmd_seq = 2;
+    fm.command_attitude(empty_att);
+    EXPECT_EQ(CmdStatus::REJECTED_INVALID, fm.attitude_status().status);
+    EXPECT_EQ(2, fm.attitude_status().last_cmd_seq);  // taken and answered
+    EXPECT_DOUBLE_EQ(20.0, fm.attitude_status().roll);
+
+    // An empty attitude first, on a fresh FMS: refused, and nothing is declared commanded.
+    FlightManagement fresh;
+    ASSERT_EQ(Status::kOk, fresh.init());
+    fresh.step(&s, &a, nullptr, 1);
+    fresh.command_attitude(empty_att);
+    EXPECT_EQ(CmdStatus::REJECTED_INVALID, fresh.attitude_status().status);
+    EXPECT_EQ(Ssm::NO_COMPUTED_DATA, fresh.attitude_status().roll_ssm);
+
+    // Navigation targets: one that lands, then an empty one, refused with the targets kept.
+    FmsNavUpdateCmd nav{};
+    nav.cmd_seq = 1;
+    nav.heading_present = true;
+    nav.heading = 90.0;
+    fm.command_nav_update(nav);
+    fm.step(&s, &a, nullptr, 2);
+    ASSERT_EQ(CmdStatus::COMPLETED, fm.nav_update_status().status);
+    FmsNavUpdateCmd empty_nav{};
+    empty_nav.cmd_seq = 2;
+    fm.command_nav_update(empty_nav);
+    fm.step(&s, &a, nullptr, 3);
+    EXPECT_EQ(CmdStatus::REJECTED_INVALID, fm.nav_update_status().status);
+    EXPECT_EQ(2, fm.nav_update_status().last_cmd_seq);
+    EXPECT_DOUBLE_EQ(90.0, fm.nav_update_status().heading);
+
+    // A present field of value 0 is a command, not an empty one.
+    FmsAttitudeCmd level{};
+    level.cmd_seq = 3;
+    level.roll_present = true;
+    level.roll = 0.0;
+    fm.command_attitude(level);
+    EXPECT_EQ(CmdStatus::COMPLETED, fm.attitude_status().status);
+    EXPECT_DOUBLE_EQ(0.0, fm.attitude_status().roll);
+}
+
 }  // namespace
