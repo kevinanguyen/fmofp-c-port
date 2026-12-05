@@ -216,9 +216,11 @@ person may continue it in their next session; when it is green it is rebased ont
   `sstr/<name>/` branches that `git ls-remote --heads origin "sstr/*"` does not show mean its review is still
   open; a session that has not had Kevin's word must not push, reset or rebase them. **Second description
   received 2026-11-29, "Navigation Display Missing Cardinal Directions"** (the MFD's Navigation page without its
-  N, E, S, W): investigated, a proposal put to Kevin with one choice that is his (section 7's last entry: the
-  page is static Python today; make it live from the FMS and plant the fault in the C++, 2 points, or plant it
-  in the Python as the old ticket did, 1 point); nothing built, awaiting his answer.
+  N, E, S, W): the page is static Python today. **Kevin decided on 2026-12-05 that every SSTR is debugged in
+  C++ (section 8): no SSTR's fix is in Python.** So this one is being built the C++ way under the working name
+  `nav-cardinals`: the FMS computes a compass rose, a new message carries it to the MFD (ICD v1.30), the MFD
+  window draws the letters from it, and the fault is planted in the FMS's C++. Until section 7 has an entry
+  saying it was reviewed and pushed, it is local work on Kevin's machine awaiting his review.
 - **For the day the SSTRs move to the interns' Bitbucket repository** (Kevin, 2026-11-29; nothing to do before
   then, and none of it applies to this GitHub fork, where bugs, fixes and tests all stay in the open): (1) the
   tests give the answers away: a planted bug makes a named gtest or Python test fail, so what the interns get
@@ -3668,6 +3670,17 @@ done before this file existed are condensed from the private session notes.
   the tickets exist. Pictures of terminal output are images of the captured text, and say so.
 - 2026-11-29, Kevin ("veyr veyr very well done! go ahead and push the changes"): `radar-init` is accepted as
   built, the waiting radars and the start-up report included, and is pushed.
+- 2026-12-05, Kevin ("so we actually just want them to debug in c++"): every SSTR's bug and fix are in the C++
+  under `B20SS/ofp/`. No SSTR is fixed in Python, the display classes included, however small the ticket. This
+  settles the question his agent put on 2026-11-29 for the Navigation page ticket and for every display ticket
+  after it (the agent had gone as far as saying a few Python display tickets would be acceptable: withdrawn).
+  What follows from it, decided by the agent and told to Kevin: where a description's symptom is in a picture
+  that no partition feeds today, the clean code is first changed so that the picture depends on something a
+  partition computes (a new message if needed, the window drawing it through a subclass in `fmofp_display`, the
+  frozen display file not edited), and the fault is planted in that C++; a description for which no honest C++
+  cause can be made is told to Kevin before anything is built. The Python-era fix he pasted for this ticket
+  (the block that draws the four letters deleted from `draw_nav_page`, to be written back from two nearby
+  patterns) is kept in spirit: the C++ that produces the four cardinal points is what is missing.
 - 2026-12-03, Derek: the flight simulator (his units, decided 2026-11-17: the pilot flies through C++ fly-by-wire
   control laws in the FCS; the aircraft as close to a B-2 as possible, a custom JSBSim flying-wing model with a
   stock JSBSim aircraft until it is ready; the flight starts at Tinker AFB; the view is CesiumJS over Google

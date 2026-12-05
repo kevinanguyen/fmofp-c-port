@@ -5,6 +5,10 @@ are in the root `CLAUDE.md`, section 8, 2026-11-29. **Read this whole file befor
 SSTR**, and check the new one against every entry: same readout, same function, same kind of bug too often,
 or a need for something an earlier bug takes away.
 
+**Every SSTR's bug and fix are in the C++ under `B20SS/ofp/`** (Kevin, 2026-12-05: "we actually just want them
+to debug in c++"). No fix is in Python, the display classes included. Where a symptom is in a picture no
+partition feeds, the clean code is changed first so that a partition does, and the bug goes in that C++.
+
 This folder holds answers. It is removed, with everything else that names a planted bug, on the day the work
 moves to the interns' Bitbucket repository (root `CLAUDE.md`, section 1).
 
