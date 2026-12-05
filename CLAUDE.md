@@ -110,7 +110,12 @@ person may continue it in their next session; when it is green it is rebased ont
   one unanswered poll in the display e2e on the slow runner, the same code green on the next run, the Linux 3.13
   Python leg red on the flaky `test_weather_radar_live`), `782078f` (the rename and Alee), `8d67afd` (this file and
   `B20SS/verify.sh`), `d82173f` (merge of upstream/main `4c25f52`), `051e57d` (mission computer + comms, ICD v1.16).
-- **ICD** v1.29 (`B20SS/icd/fmofp_icd.xml`; the next change takes v1.30): 28 terminals, 168 message definitions
+- **ICD** v1.30 since `nav-cardinals`' clean-code addition of 2026-12-05 (the FMS's compass rose: `rose_ssm` and
+  `rose_north`, `rose_east`, `rose_south`, `rose_west` in `FMS_FLIGHT_DATA`, 21 words to 25; no message, relay or
+  listener added; **RT 13, the MFD, has no free receive subaddress left**, so anything new for the MFD rides in a
+  message it already hears). v1.30 is on Kevin's machine until that SSTR is reviewed and pushed: until then
+  `origin` is v1.29 and the next change after it takes v1.31 (claim it in `sstr/LEDGER.md`'s claims table or
+  here before using it). `B20SS/icd/fmofp_icd.xml`: 28 terminals, 168 message definitions
   (218 after per-terminal expansion), 58 message relays (15 broadcast), 24 block streams (12 layouts, 12 relayed
   copies), 9 mode codes, 89/89 legacy types mapped. The bus controller has a **command port** at `port_base + 34`
   since v1.23 (ICD README section 7): a client queues a receive transaction and is acknowledged with the
@@ -164,7 +169,8 @@ person may continue it in their next session; when it is green it is rebased ont
   before that part: 2-3 overruns with 23 terminals (13 right after the gate), 0 with 22; after it, with the
   optimised build (2026-11-11, section 7): three runs, 1500 frames each, 0 overruns in all three, worst frame 11.5, 9.5 and 9.7 ms (24-26 ms on the debug build the day before), 23/23 answering, 19 scripted commands sent; after unit 29 (2026-11-14, section 7): four runs, 0 overruns in each, worst frame 7.6-8.3 ms, every terminal's worst answer under 1.8 ms; after the repairs of that day, the machine hours into builds: four runs, 0 overruns in each, worst frame 11.7-14.9 ms. **That rise was the machine that afternoon, not the repairs** (measured 2026-11-17, section 7): the code before the repairs and each step after them, flown in turn with two fixed plant seeds, thirty flights: 0 overruns in every one, the five versions' median worst frame 6.8 to 7.6 ms (7.0 before the repairs, 7.4 at the head), the radar computer's mean answer 40 us and its worst 1.0 to 1.6 ms for every version; the one flight flown while the desktop was busy read 18.9 ms. `fmofp_bc --report` now says which terminal held each overrun frame up (section
   5.5).
-- **Tests**: Python 390 OK since the radar start-up report of 2026-11-29 (388 before; `fmofp_bus/tests`, about 75 s on Kevin's machine, 90 s on Alee's); C++
+- **Tests**: Python 397 OK and 370 gtests with the compass rose of 2026-12-05 (393 and 368 after Alee's punch
+  list phase 1; 390 since the radar start-up report of 2026-11-29; 388 before; `fmofp_bus/tests`, about 75 s on Kevin's machine, 90 s on Alee's); C++
   ctest 2/2 (355 hand-written gtests + generated ICD round-trip tests) on the debug build and on the optimised
   one, cppcheck clean; the whole Python suite also passes against the optimised build (`PRESET=<preset>-release
   bash B20SS/verify.sh cpp py load`); line coverage of the flight code 93.8 %, every module (bus, osal, bc, each
@@ -222,7 +228,9 @@ person may continue it in their next session; when it is green it is rebased ont
   `nav-cardinals`: the FMS computes a compass rose, carried in `FMS_FLIGHT_DATA` (five new fields, ICD v1.30
   reserved: the MFD has no free receive subaddress for a message of its own), the MFD window draws the letters
   from it, and the fault is planted in the FMS's C++. Until section 7 has an entry saying it was reviewed and
-  pushed, it is local work on Kevin's machine awaiting his review. **Since 2026-12-05 Alee authors SSTRs too,
+  pushed, it is local work on Kevin's machine awaiting his review (built 2026-12-05: the clean addition
+  `beef5ad` on the local `port/cpp`, `sstr/nav-cardinals/bug` `ca16f68`, `sstr/nav-cardinals/fix` `d868734`,
+  the write-up and pictures in `sstr/nav-cardinals/`; 2 points). **Since 2026-12-05 Alee authors SSTRs too,
   with his own agent: section 9 is the method for both agents, and the claims table at the head of
   `sstr/LEDGER.md` says who is building what, where, and with which ICD version. Claim before you build.**
 - **For the day the SSTRs move to the interns' Bitbucket repository** (Kevin, 2026-11-29; nothing to do before
@@ -1388,6 +1396,23 @@ SSTR authoring (what the program shows, and what a planted bug can and cannot do
   letters missing (it counts lit pixels). A display ticket with a C++ cause first needs the picture to depend on
   something a partition computes, through a subclass in `fmofp_display` (`holographic.rewrite_methods` replaces a
   frozen method's fixed list without copying the method).
+- **RT 13, the MFD, has no free receive subaddress** (found building `nav-cardinals`): 1 to 29 are all its own
+  receive messages or broadcasts it hears, and the four free broadcast numbers are its own too. Something new
+  for the MFD goes into a message it already hears (the compass rose is five fields of `FMS_FLIGHT_DATA`). Before
+  designing a new message for a display, list the terminal's used subaddresses with `icd_tool.load`.
+- Planting "the block is missing" in C++ without a warning giving it away: the helper the block calls is a
+  non-static function declared in a header (no unused-function warning, cppcheck silent), and the block uses
+  members directly, not a local it alone reads (no unused variable). A message rebuilt from zero every frame
+  (`d = icd::FmsFlightData{}`) makes the missing block read as the fail-safe zero on every frame, never a stale
+  NORMAL: check that before relying on it.
+- `py -m fmofp_demo --no-displays` leaves the display terminals out of the controller's list, so broadcasts
+  never reach a display started by hand beside it. For a picture of one real window, run the whole demo
+  headless but for that display's program and start the window yourself (`sstr2/bus_without_mfd.py` and
+  `shoot.py` in that session's scratchpad; the grab needs a `if __name__ == "__main__":` guard under spawn).
+- A commit made for the working file while a builder has the main tree on its branch: a scratch worktree at a
+  detached `origin/port/cpp`, `git push origin HEAD:port/cpp`, then `git branch -f port/cpp <new>` (only while
+  the main tree is not on `port/cpp`). The builder's local branches are rebased onto it afterwards
+  (`git rebase --onto`), their code unchanged.
 
 - cppcheck 2.22 (MSYS2's on 2026-11-17) reports `shadowFunction` where 2.21 did not: `set_bit(const BitWord& bit)`
   beside the accessor `bit()` in `remote_terminal.hpp` failed the gate on a new machine. Same rule as section 4.3:
@@ -3415,6 +3440,57 @@ done before this file existed are condensed from the private session notes.
   `port/cpp` was then moved to it. The builder's three local branches are rebased onto it before their review.
 - *Files*: this file (sections 1, 7, 8, the new section 9), `sstr/LEDGER.md` (the claims table).
 - *Tests and numbers*: `verify.sh icd` OK (documents only). Meter unchanged, 37.5 / 37.5 = 100 %.
+
+### 2026-12-05 - the second SSTR built: nav-cardinals (ICD v1.30, the FMS's compass rose; the cardinal points missing) - by Kevin's agent
+- *State*: **local on Kevin's machine, awaiting his review** (section 9.2 rule 3). The entry after this one will
+  say when it was pushed; until then `origin` has none of it but its claim.
+- *The clean code first* (`beef5ad`, ICD v1.30): `FMS_FLIGHT_DATA` (and its broadcast copy) grows from 21 to 25
+  words: `rose_ssm` in a spare of word 1, `rose_north`, `rose_east`, `rose_south`, `rose_west` coded like the
+  heading: where each cardinal point lies, clockwise from the nose. In the FMS, `bearing_from_nose(point,
+  heading)` (declared in the header) and `FlightManagement::fill_compass_rose()`, called where the flight data is
+  filled: NO_COMPUTED_DATA without a fresh, usable, finite heading, else the four points and NORMAL. The standard
+  MFD (CLASSIC and NIGHT) is built as a subclass whose `draw_nav_page` is the frozen method with its fixed
+  `points = [...]` replaced by a read of the bus (`fmofp_display/nav_rose.py`; `holographic.rewrite_methods`
+  gained a "calls" kind, counted like the others; the frozen file not edited): the letters turn with the
+  heading and none is drawn while the rose is not NORMAL. The holographic MFD has no compass and is untouched.
+  Tests: gtests for the rose and the wrap; feed, render and display e2e tests; `test_compass_rose_e2e` (the
+  plant's heading held at 90: north reads 270). A paragraph in `ofp/README.md`, the manual's MFD chapter, the
+  ICD README (v1.30 paragraph, a section 2 row, the table, the revision row).
+- *Why not its own message*: the first design was `FMS_COMPASS_ROSE` relayed to the MFD; the builder found RT 13
+  has no free receive subaddress and stopped before changing anything (section 6).
+- *The bug* (`sstr/nav-cardinals/bug`, `ca16f68`): in `fill_compass_rose()` the comment, the four assignments
+  and the NORMAL line deleted: six lines, one file. The function checks the heading and ends; the message
+  carries zeros with `rose_ssm` FAILURE_WARNING on every frame; the MFD draws the circle and no letter. In the
+  spirit of the Python-era fix Kevin pasted (the block that draws the letters deleted, to be written back from
+  patterns nearby). *The fix* (`sstr/nav-cardinals/fix`, `d868734`): the six lines back; the diff of the clean
+  commit and the fix branch is empty.
+- *Points*: 2, the top of the band: reach 1, trail 3, disguise 3, fix 2, knowledge 2 = 11.
+- *How*: an Opus 5.5 subagent built to a written design, was redirected once (the subaddress), and ran the
+  evidence; the agent read the diffs, the gate log, the bug build's test logs and the three pictures itself. The
+  three branches were built on `ac02972` and moved onto `aafc640` (documents only between the two) with
+  `git rebase --onto`; the gate was run before the move, `verify.sh icd` after it.
+- *Evidence, bug build beside clean build*: `msg FMS_FLIGHT_DATA` at 6 s flying north: clean `rose_ssm` NORMAL,
+  0 / 90 / 180 / 270; bug FAILURE_WARNING, four zeros; heading and its SSM the same in both. Forty-second scripted
+  flights: the dashboard's fields alike, `AVN` identical second by second, 25/25 answering; values differ only by
+  the plant's draws (no seed given). Three pictures grabbed from the real MFD window: with the letters, without,
+  and turned at heading 045.
+- *Together-check with `radar-init`* (section 9.6, by hand): both bugs in: one `radar:` line and FAILURE_WARNING;
+  each fixed alone: only its own symptom gone; clean: neither. The radars operating by 6 s in all four.
+- *Warnings / lessons*: section 6's four new lines. `test_display_e2e` stops at the rose's assertion on the bug
+  build, so its later checks did not run there. The main tree's two build folders hold v1.30 binaries, which is
+  what the local `port/cpp` is now.
+- *Files*: `B20SS/icd/{fmofp_icd.xml, README.md, ICD_TABLES.md}`, `B20SS/fmofp_bus/icd/*.py`,
+  `B20SS/ofp/partitions/fms/{include/fmofp/fms/flight_management.hpp, src/flight_management.cpp}`,
+  `B20SS/ofp/tests/{flight_management_test.cpp, icd_messages_test.cpp}`, `B20SS/fmofp_display/{nav_rose.py (new),
+  holographic.py, app.py, systems_feed.py}`, `B20SS/fmofp_bus/tests/{test_compass_rose_e2e.py (new),
+  test_display_e2e.py, test_display_feeds.py, test_display_render.py, test_messages.py}`, `B20SS/ofp/README.md`,
+  `B20SS/FMOFP_User_Manual/08_Multi_Function_Display.md`; `sstr/LEDGER.md`, `sstr/nav-cardinals/{README.md,
+  actual.png, expected.png, expected_heading_045.png}`; this file.
+- *Tests and numbers*: `verify.sh` OK (icd cpp py load) on the clean commit: Python 397 OK (was 393), ctest 2/2
+  (370 gtests, was 368), cppcheck clean, load 111 messages for 25 terminals, 8760 us (was 8784: the phases moved).
+  On the bug branch: one gtest and two Python tests fail, as they should; it builds clean under `-Werror` and
+  cppcheck finds nothing. Not run: the lint and `linux-asan` (CI's, at the push). Meter unchanged,
+  37.5 / 37.5 = 100 %.
 
 ---
 

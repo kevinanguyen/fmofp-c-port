@@ -24,7 +24,7 @@ pushed; never delete a line.
 | Working name | Ticket (the description's title) | Who | Claimed | Where the bug will sit | What the intern sees (the readout it owns) | What it takes away or delays for others | ICD version reserved | Status |
 |---|---|---|---|---|---|---|---|---|
 | radar-init | No Initialization of Radar Systems | Kevin | 2026-11-29 | `partitions/radar/src/main.cpp`, `start_radars()` | The demo's `start-up report:` lines; the four radars' state before their first command | The targeting, SAR, TFR and AEWC radars wait, INITIALIZING, until their first command (2 s into a scripted flight), then lag about a second | none | pushed 2026-11-29 |
-| nav-cardinals | Navigation Display Missing Cardinal Directions | Kevin | 2026-12-05 | `partitions/fms/src/flight_management.cpp`, a new `fill_compass_rose()`; five new fields `rose_*` in `FMS_FLIGHT_DATA` | The N, E, S, W letters on the MFD's Navigation page; the `rose_*` fields | Nothing else: every other field of `FMS_FLIGHT_DATA` is untouched | v1.30 | being built, local on Kevin's machine |
+| nav-cardinals | Navigation Display Missing Cardinal Directions | Kevin | 2026-12-05 | `partitions/fms/src/flight_management.cpp`, a new `fill_compass_rose()`; five new fields `rose_*` in `FMS_FLIGHT_DATA` | The N, E, S, W letters on the MFD's Navigation page; the `rose_*` fields | Nothing else: every other field of `FMS_FLIGHT_DATA` is untouched | v1.30 | built 2026-12-05, awaiting Kevin's review, local on Kevin's machine |
 
 ## How the branches are laid out
 
@@ -59,6 +59,7 @@ Rough bands: 5-7 is 1 point, 8-11 is 2, 12-16 is 3, 17-21 is 5, 22-25 is 10.
 | Points | Kind | Count | SSTRs |
 |---|---|---|---|
 | 1 | Some of several repeated lines missing | 1 | radar-init |
+| 2 | A block of code missing, to be written with a helper and the pattern around it | 1 | nav-cardinals |
 
 ## What is out of service or changed while each bug is in (the independence table)
 
@@ -66,10 +67,17 @@ Rough bands: 5-7 is 1 point, 8-11 is 2, 12-16 is 3, 17-21 is 5, 22-25 is 10.
 |---|---|---|---|
 | radar-init | `B20SS/ofp/partitions/radar/src/main.cpp`, `start_radars()` | Before their first command the targeting, SAR, terrain-following and AEWC radars report INITIALIZING (not NORMAL) and so does the radar terminal's TERM_STATUS; the start-up report has one line, not six. For a second or so after a radar's first command its picture can lag the clean build (its first block is empty; the SAR waits for the next ground scene). | Every radar works normally from its first mode command or the mission phase's allocation (2 s into the scripted flight). Avionics fault table, crew alerts and every other terminal are as in the clean build. |
 
+| nav-cardinals | `B20SS/ofp/partitions/fms/src/flight_management.cpp`, `fill_compass_rose()` | The five `rose_*` fields of `FMS_FLIGHT_DATA` read zero with `rose_ssm` FAILURE_WARNING; the MFD's Navigation page has no N, E, S, W. | Every other field of `FMS_FLIGHT_DATA` (heading, position, attitude, speeds) and every other terminal and window; the avionics fault count and the crew alerts are as in the clean build. |
+
 **Rules that follow for later SSTRs**: none may put its bug in `start_radars()` or the lines of `main.cpp`
 around it; none may have a symptom that is "radar X shows INITIALIZING / NORMAL at start-up" or that is read
 off the start-up report; a ticket about what a radar does in the first second after it is switched on must
-be checked against the lag noted above.
+be checked against the lag noted above. From `nav-cardinals`: none may put its bug in `fill_compass_rose()` or
+`bearing_from_nose()`; none may have a symptom on the Navigation page's letters; **a bug that makes the FMS's
+sensed heading stale, invalid or not finite would also take the letters away** (the rose needs a good heading),
+so a later ticket about the heading must be confined so that the FMS still has one, or the two tickets are
+told to Kevin as a clash. The Navigation page's circle is still fixed Python drawing: a ticket about the circle
+(the Python-era SSTR-003) has no C++ cause yet.
 
 ## The entries
 
@@ -85,3 +93,24 @@ be checked against the lag noted above.
 - **Tests the bug fails** (to leave out of the interns' copy): `test_demo` (DemoRunTest), `test_radar_startup`
   (both tests), `test_radar_e2e`, `test_tfr_e2e`, `test_targeting_e2e`. ctest: none.
 - **Branches**: `sstr/radar-init/bug` `c6c0011`, `sstr/radar-init/fix` `f389e92`.
+
+### nav-cardinals: "Navigation Display Missing Cardinal Directions"
+
+- **Status**: built locally 2026-12-05, awaiting Kevin's review before any push. Details:
+  `nav-cardinals/README.md`.
+- **Points**: 2 (the top of the band). Reach 1, trail 3, disguise 3, fix 2, knowledge 2 = 11.
+- **Kind**: a block of code missing, to be written with a helper and the pattern around it.
+- **Where**: `B20SS/ofp/partitions/fms/src/flight_management.cpp`, `fill_compass_rose()`. One file, six lines
+  (a comment and five statements).
+- **Seen**: on the MFD window as soon as it opens (it opens on Navigation): the circle without its letters.
+- **Prep in the clean code**: ICD v1.30, the compass rose computed by the FMS and carried in
+  `FMS_FLIGHT_DATA`, the MFD's Navigation page drawing its letters from it (commit `beef5ad`, local until
+  Kevin agrees).
+- **Tests the bug fails** (to leave out of the interns' copy): gtest
+  `CompassRose.FollowsTheHeadingInTheFlightData`; Python `test_compass_rose_e2e` and `test_display_e2e`
+  (`test_the_displays_see_the_radars_and_the_fms_and_command_the_radars`).
+- **Together-check, 2026-12-05** (section 9.6 of the root `CLAUDE.md`, by hand, 12 s scripted flights):
+  both bugs in: the start-up report has one `radar:` line and `rose_ssm` is FAILURE_WARNING; radar fixed, this
+  bug in: six lines, FAILURE_WARNING; this fixed, radar bug in: one line, NORMAL; clean: six lines, NORMAL. The
+  five radars were operating by 6 s in all four.
+- **Branches**: `sstr/nav-cardinals/bug` `ca16f68`, `sstr/nav-cardinals/fix` `d868734`.
