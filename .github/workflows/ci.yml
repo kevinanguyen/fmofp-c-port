@@ -261,7 +261,7 @@ jobs:
           python3 B20SS/icd/tools/icd_tool.py gen-py
           git diff --exit-code -- B20SS/fmofp_bus/icd
           cd B20SS
-          python3 -m unittest discover -s fmofp_bus/tests -t . -v
+          bash ../.github/scripts/run_port_suite.sh python3
 
       # The binaries for job port-python (punch list C2). A tar keeps the executable bits an artifact's zip
       # would drop.
@@ -322,14 +322,15 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         working-directory: B20SS
-        run: python -m unittest discover -s fmofp_bus/tests -t .
+        run: bash ../.github/scripts/run_port_suite.sh python
       - name: Port suite, with the coverage floor
         if: matrix.python-version == '3.12'
         env:
           QT_QPA_PLATFORM: offscreen
         working-directory: B20SS
         run: |
-          python -m coverage run --rcfile=../pyproject.toml -m unittest discover -s fmofp_bus/tests -t .
+          bash ../.github/scripts/run_port_suite.sh python -m coverage run --rcfile=../pyproject.toml \
+            -m unittest discover -s fmofp_bus/tests -t . -v
           python -m coverage report --rcfile=../pyproject.toml
 
   # The C++ and the port's suite on Windows, the platform the project ships on (punch list C1, C2): MSYS2
@@ -387,7 +388,7 @@ jobs:
             n=$(basename "$f" .exe); n=${n#fmofp_}
             export "FMOFP_$(echo "$n" | tr '[:lower:]' '[:upper:]')=$f"
           done
-          "$(cygpath -u "$pythonLocation")/python.exe" -m unittest discover -s fmofp_bus/tests -t .
+          bash ../.github/scripts/run_port_suite.sh "$(cygpath -u "$pythonLocation")/python.exe"
 
   # The parsers' fuzz targets under libFuzzer, ASan and UBSan for a minute each (punch list C5). Every other
   # build runs the same targets over a fixed set of inputs as ctest tests (fuzz/fuzz_driver.cpp).
