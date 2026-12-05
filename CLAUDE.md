@@ -3876,6 +3876,12 @@ done before this file existed are condensed from the private session notes.
   hand-written C++ source, and together give back the clean code) and the merge check of section 9.6. It does
   not by itself settle the clash put to him the same day (the compass ticket: its own ticket, joined with
   `nav-cardinals`, or left out); that choice is still his.
+- 2026-12-05, Kevin (how the tickets are given out): by hand, by the instructors; the interns do not choose
+  which they do first. Probably by number: a team of four gets SSTR 1, 2, 3 and 4, one each; the other teams
+  get the same SSTRs. What his agent drew from it, either human may change it: section 9.2 rule 11 (the numbers
+  are the hand-out order; a round's tickets about equally hard, in different files and windows; tickets that
+  share a window in different rounds; independence not relaxed; the interns' pictures from the state "earlier
+  rounds fixed"). Not known yet and asked: whether a team is always four.
 
 ---
 
@@ -3953,6 +3959,23 @@ Section 6's "SSTR authoring" lines are what the building has taught so far.
     - every fix merged gives exactly the clean code: the sum of the reference fixes on the all-bugs tree is the
       clean tree, and the full gate, with the tests that were held back, passes on it. That is the cohort's
       final acceptance test.
+11. **Tickets are handed out by number, a team's worth at a time** (Kevin, 2026-12-05). The interns do not
+    choose: the instructors give a team of four SSTR 1, 2, 3 and 4, one each, then the next four, and every
+    team gets the same tickets. So the numbers are the hand-out order as well as the order of difficulty, and
+    a "round" is the tickets a team holds at once (four, if the team is four). When the numbers are given
+    (rule 5), start from the order of difficulty and then move tickets by as little as it takes so that:
+    - **a round's tickets are about equally hard**, the same point value where the counts allow (aim at the
+      number of tickets of each point value being a multiple of the team size);
+    - **a round's tickets do not touch the same file**, since those are the fixes merged within days of each
+      other, and do not show on the same window, since four people are reproducing them at the same time;
+    - **two tickets that share a window are in different rounds**, the one whose part the eye needs first in
+      the earlier round;
+    - the hardest ticket of a round does not always fall to the same seat (tell the humans the seat order if
+      it does; rotating seats is theirs to decide).
+    Rule 2 is not relaxed by this: a teammate may be late, so a ticket must still be reproducible whether the
+    lower numbers are fixed or not. What the order does give: the state an intern usually starts from, the
+    earlier rounds fixed and their own round and the later ones not. Take the interns' expected and actual
+    pictures from that state, and build and probe it for each round in the final check (section 9.6).
 
 ### 9.3 The steps for one SSTR
 

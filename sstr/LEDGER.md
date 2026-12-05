@@ -42,6 +42,18 @@ tickets exist, by the scores below, and the branches are renamed then. At that p
 `sstr/baseline`, every bug and fix branch rebased onto it, and `sstr/interns` (the baseline with every bug,
 one commit).
 
+**The numbers are also the order the tickets are handed out** (Kevin, 2026-12-05; root `CLAUDE.md` section
+9.2, rules 10 and 11): the instructors give a team of four SSTR 1 to 4, one each, then the next four, the same
+tickets to every team, and the interns merge each fix into the team's shared branch. So the numbering starts
+from the scores and is then adjusted, by as little as it takes, so that the tickets of one round (a team's
+worth) are about equally hard, sit in different files and show on different windows, and two tickets that share
+a window fall in different rounds. Record for each entry, when numbers are given, its round.
+
+Things already known that the numbering must respect:
+
+- `nav-cardinals` (the letters) and any ticket about the same page's circle share the MFD's Navigation page:
+  different rounds.
+
 ## How each one is scored
 
 Five dials, 1 to 5 each. A guide, not a rule (Kevin, 2026-11-29): where a ticket does not fit, the entry says so.
