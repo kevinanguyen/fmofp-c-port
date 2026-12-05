@@ -11,6 +11,20 @@ Instructor material: this page names the bug and its fix.
 Screenshots: `actual.png` (what happens) and `expected.png` (what should happen). They are images of the
 terminal text captured from real runs of the bug build and the clean build.
 
+## Suggested title and description for the port (Kevin decides)
+
+The original was written for the Python program. It still fits, but in the port not every radar fails (the
+weather radar is initialized), and an intern needs to know where the failure shows. Suggested:
+
+> **Incomplete Radar Initialization at Start-Up**
+>
+> (U) Description: Upon start-up of the Operational Flight Program (OFP), the radar initialization sequence
+> does not complete. The start-up report shows only the weather radar as initialized. The targeting, synthetic
+> aperture (SAR), terrain-following (TFR) and AEWC radars are not reported, the "all radars initialized" line
+> does not appear, and those four radars remain in the INITIALIZING state until they are first commanded.
+
+It names what is seen and where, and nothing about the cause or the file.
+
 ## Story points: 1
 
 | Dial | Score | Why |

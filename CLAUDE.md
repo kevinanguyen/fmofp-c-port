@@ -3808,6 +3808,13 @@ done before this file existed are condensed from the private session notes.
   sstrs where you make it so the intern would be able to reasonably discern [what they] should
   implement/write"): every SSTR whose fix means writing code leaves the intern the means to work out what to
   write, and the review shows those pieces. Section 9.2 rule 8 and section 9.4.
+- 2026-12-05, Kevin ("for the sstrs that you have done and will be doing ... give it a new title and description
+  (suggest these) if (post-port) a new title/description would be more apt for this c++ codebase"): every SSTR's
+  review and write-up carry a suggested title and description for the port where the original no longer fits;
+  Kevin decides the final words. Section 9.2 rule 9. Done for `radar-init` ("Incomplete Radar Initialization at
+  Start-Up") and `nav-cardinals` ("Compass Rose Cardinal Points Missing on MFD Navigation Page") in their
+  write-ups. The same day Kevin called the `nav-cardinals` review "looks very good well done": taken as his
+  approval of the ticket as built; whether that is also his word to push was asked, not assumed.
 
 ---
 
@@ -3863,6 +3870,14 @@ Section 6's "SSTR authoring" lines are what the building has taught so far.
    be filled. Design the ticket that way, check it on the bug branch (not the clean one), and show those
    pieces, quoted, in the review. If the only way to write the fix is to already know the answer, the ticket is
    not ready.
+9. **A title and description that fit the port** (Kevin, 2026-12-05). The human's title and description were
+   written for the Python program. For every SSTR, say whether they still fit the C++ port, and where they do
+   not (the symptom shows somewhere else, only part of it happens, a window or menu moved, the wording points
+   at the wrong place) suggest a new title and description in the original's style: `(U) Description:`, formal,
+   what is seen and where, what should be seen, and nothing about the cause, the computer, the message or the
+   file. It is a suggestion: the human decides the ticket's words. It goes in the review and in the write-up
+   (`sstr/<name>/README.md`, "Suggested title and description for the port"), with a note on whether any
+   wording would make the ticket easier or harder.
 
 ### 9.3 The steps for one SSTR
 
@@ -3907,7 +3922,8 @@ Section 6's "SSTR authoring" lines are what the building has taught so far.
 
 Section 4.7 holds. For an SSTR review: the bug (file, function, what is wrong, the code), the solution (the
 code), **what the intern has to go on (rule 8 of 9.2: the helper, the neighbouring pattern, the comment, the
-field definitions, each quoted from the bug branch with its file)**, the pictures, the story points with the
+field definitions, each quoted from the bug branch with its file)**, **a suggested title and description for
+the port where the original no longer fits (rule 9 of 9.2)**, the pictures, the story points with the
 dial table, what was checked and what was not, things to know
 (what the bug takes away from other tickets), where everything is. Findings first, plain words, no jargon left
 unexplained; while long work runs, one plain sentence saying what runs.

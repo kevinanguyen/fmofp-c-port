@@ -15,6 +15,22 @@ Pictures, all grabbed from the real MFD window of the port:
 - `expected_heading_045.png`: what should happen flying north-east: the letters have turned with the aircraft
   (N is up and to the left). For the instructor; the ticket needs only the first two.
 
+## Suggested title and description for the port (Kevin decides)
+
+The original still describes the symptom. Two things changed with the port: the letters are no longer fixed
+(they turn with the aircraft's heading), and "display anomaly" points the intern at the display, which is not
+where the fault is. Suggested:
+
+> **Compass Rose Cardinal Points Missing on MFD Navigation Page**
+>
+> (U) Description: On the Multi-Function Display (MFD) Navigation page, the compass rose is displayed without
+> its cardinal direction indicators. The letters N, E, S and W, which should be positioned around the compass
+> circle according to the aircraft's heading, are absent at all times.
+
+It says what should happen (the letters follow the heading) and what does, and names no computer, message or
+file. A harder-to-easier lever, if wanted: adding "the compass rose data in the flight data message is flagged
+as not valid" would shorten the search and make this an easier 2 points.
+
 ## Story points: 2 (the top of the band)
 
 | Dial | Score | Why |
