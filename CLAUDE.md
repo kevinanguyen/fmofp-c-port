@@ -229,6 +229,10 @@ person may continue it in their next session; when it is green it is rebased ont
   Python logic the C++ was translated from goes along (it is a line-for-line reference for ported logic); (6)
   the `sstr/` folder (the ledger, each SSTR's write-up and pictures) does not go, and each entry of
   `sstr/LEDGER.md` lists the tests its bug fails.
+- **2026-12-05 (Alee's agent, section 7)**: upstream's C24.1 fixed in the C++ FMS (empty `FMS_ATTITUDE_CMD` and
+  `FMS_NAV_UPDATE_CMD` now `REJECTED_INVALID`; ICD README section 2), and `PRODUCTION_READINESS.md`, an analysis of
+  what the port needs before a production release, put to both humans. Its first two findings are theirs to
+  answer: what "production" means here, and the license.
 - **Open work / claims**: none; no `wip/` branch. **CI**: `linux-asan` was red on its Build step from unit 37
   (`2fbc4b0`) to unit 38 (`314431a`), every other job green; repaired 2026-11-23 (section 7). **Waiting on the humans, outside the
   meter**: (1) the ticket format: `ofp/docs/TICKETS.md` is still marked DRAFT, with five questions for Alee and
@@ -1390,6 +1394,13 @@ Working on Derek's machine (Windows 11, set up 2026-11-17)
 - `.vs/` (Visual Studio's) is in the clone and ignored by git: leave it.
 - `core.autocrlf` is true: `verify.sh icd` leaves the four `fmofp_bus/icd` files and `ICD_TABLES.md` "modified"
   with an empty `git diff --ignore-cr-at-eol`, as on the other two machines: `git restore` them.
+- Windows reserves UDP port ranges for Hyper-V, WSL and Docker (`netsh int ipv4 show excludedportrange
+  protocol=udp`), and they can move at a reboot. On Alee's machine on 2026-12-05, 58041-58140 was taken, so the
+  five `Udp.*` gtests in `ofp/tests/osal_test.cpp` (ports 58101 and 58102) fail to bind (`kIoError`) and
+  `ctest` is red, with every other gtest green. That is the machine, not the code: check the ranges before
+  suspecting `osal`. The aircraft's 51000-51034 were clear that day. A cure: the tests binding port 0.
+- `verify.sh` runs `py`, which may be a Python without the requirements (3.14 on Alee's machine): `PY_PYTHON=3.10
+  bash B20SS/verify.sh` picks the launcher's 3.10.
 
 ---
 
@@ -3289,6 +3300,43 @@ done before this file existed are condensed from the private session notes.
 - *Tests and numbers*: `verify.sh` OK (icd cpp py load) on 2026-11-17 at `6b45b36` plus the rename: Python 329
   OK in 71 s, ctest 2/2, cppcheck clean, load 111 messages for 25 terminals, 8680 us. On `86e4c61` plus the
   rename, 2026-12-03: OK again, Python 390 OK in 98 s, ctest 2/2, cppcheck clean, load 111 messages, 8784 us. Meter unchanged, 37.5 / 37.5 = 100 %.
+
+### 2026-12-05 - main's four Python fixes checked against the port; C24.1 fixed in the C++ FMS; a production-readiness analysis - by Alee's agent
+- *What was asked*: rebase `port/cpp` onto Alee's Bitbucket `main` so it carries `main`'s four bug fixes, then
+  analyse what `port/cpp` needs before a production release.
+- *No rebase*: `main` is not an older `port/cpp`. Its merge `3901012` kept `main`'s own all-Python code, so
+  replaying `port/cpp`'s 142 commits onto it would conflict throughout. Section 0.5 also forbids rewriting this
+  branch and editing the frozen Python. Each fix was checked on its own instead:
+  - `57ed6b9` (precipitation never reached the database) is already here: it is the same commit as `4c25f52`,
+    merged 2026-11-02.
+  - `9be7a4d` (storm cells in surveillance mode) is a bug of the frozen `weather_radar.py`. The C++ weather radar
+    does not have it.
+  - `f24695d` fixed a test deleted in unit 29.
+  - `5d20da5` (C24.1, empty FMS commands reported SUCCESS) **was in the C++ too**, and is fixed here.
+- *The fix*: `FMS_ATTITUDE_CMD` with no `*_present` bit, and `FMS_NAV_UPDATE_CMD` with no target present, answered
+  COMPLETED. The empty attitude command also marked every attitude SSM NORMAL. Both now answer `REJECTED_INVALID`
+  and change nothing, as `FMS_CONTROL_CMD` with neither thrust nor gear already did. A field of value 0 that is
+  present is still a command. No message changed (ICD v1.29). The departure is a new row in ICD README section 2.
+- *The analysis*: `PRODUCTION_READINESS.md` at the repository root lists 19 findings by priority. For both
+  humans:
+  - what "production" means, given that the kept Python defects are the intern ticket supply;
+  - the proprietary `LICENSE` beside bundled GPL PyQt6;
+  - BIT that can never fail (no partition sets `bit_.failed`);
+  - no Windows leg for the C++ in CI;
+  - no supervision or restart of the processes.
+- *Files*: `B20SS/ofp/partitions/fms/src/flight_management.cpp`, `B20SS/ofp/tests/flight_management_test.cpp`
+  (`FlightManagement.CommandsWithNoFieldPresentAreRejected`), `B20SS/icd/README.md` (section 2), `PRODUCTION_READINESS.md`,
+  this file (sections 6 and 7).
+- *Tests and numbers*: on `e05ce14`, Windows 10, `windows-ucrt64`, Python 3.10 (`PY_PYTHON=3.10`):
+  - build clean under `-Werror`;
+  - `ofp_tests` green except the five `Udp.*` gtests, red only because Windows reserved this machine's UDP
+    58041-58140 (section 6);
+  - cppcheck clean, the full target before the fix and the changed file after it;
+  - `verify.sh icd py load` OK: Python 390 OK in 143 s, load 111 messages for 25 terminals, 8784 us.
+- *Flaky*: two full Python runs before the fix each failed one timing-dependent end-to-end test, a different one
+  each time: `test_display_e2e`'s fuel total still exactly 40000, then `test_sar_e2e`'s controller exiting 1 under
+  `--strict`. The run with the fix was green.
+- *Meter*: unchanged, 37.5 / 37.5 = 100 %.
 
 ---
 
