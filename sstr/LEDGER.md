@@ -24,7 +24,7 @@ pushed; never delete a line.
 | Working name | Ticket (the description's title) | Who | Claimed | Where the bug will sit | What the intern sees (the readout it owns) | What it takes away or delays for others | ICD version reserved | Status |
 |---|---|---|---|---|---|---|---|---|
 | radar-init | No Initialization of Radar Systems | Kevin | 2026-11-29 | `partitions/radar/src/main.cpp`, `start_radars()` | The demo's `start-up report:` lines; the four radars' state before their first command | The targeting, SAR, TFR and AEWC radars wait, INITIALIZING, until their first command (2 s into a scripted flight), then lag about a second | none | pushed 2026-11-29 |
-| nav-cardinals | Navigation Display Missing Cardinal Directions | Kevin | 2026-12-05 | `partitions/fms/src/flight_management.cpp`, a new `fill_compass_rose()`; five new fields `rose_*` in `FMS_FLIGHT_DATA` | The N, E, S, W letters on the MFD's Navigation page; the `rose_*` fields | Nothing else: every other field of `FMS_FLIGHT_DATA` is untouched | v1.30 | built 2026-12-05, awaiting Kevin's review, local on Kevin's machine |
+| nav-cardinals | Navigation Display Missing Cardinal Directions | Kevin | 2026-12-05 | `partitions/fms/src/flight_management.cpp`, a new `fill_compass_rose()`; five new fields `rose_*` in `FMS_FLIGHT_DATA` | The N, E, S, W letters on the MFD's Navigation page; the `rose_*` fields | Nothing else: every other field of `FMS_FLIGHT_DATA` is untouched | v1.30 | pushed 2026-12-05 |
 
 ## How the branches are laid out
 
@@ -96,16 +96,16 @@ told to Kevin as a clash. The Navigation page's circle is still fixed Python dra
 
 ### nav-cardinals: "Navigation Display Missing Cardinal Directions"
 
-- **Status**: built locally 2026-12-05, awaiting Kevin's review before any push. Details:
-  `nav-cardinals/README.md`.
+- **Status**: built, reviewed by Kevin and pushed 2026-12-05. Details: `nav-cardinals/README.md` (with a
+  suggested title for the port: "Compass Rose Cardinal Points Missing on MFD Navigation Page").
 - **Points**: 2 (the top of the band). Reach 1, trail 3, disguise 3, fix 2, knowledge 2 = 11.
 - **Kind**: a block of code missing, to be written with a helper and the pattern around it.
 - **Where**: `B20SS/ofp/partitions/fms/src/flight_management.cpp`, `fill_compass_rose()`. One file, six lines
   (a comment and five statements).
 - **Seen**: on the MFD window as soon as it opens (it opens on Navigation): the circle without its letters.
 - **Prep in the clean code**: ICD v1.30, the compass rose computed by the FMS and carried in
-  `FMS_FLIGHT_DATA`, the MFD's Navigation page drawing its letters from it (commit `beef5ad`, local until
-  Kevin agrees).
+  `FMS_FLIGHT_DATA`, the MFD's Navigation page drawing its letters from it (commit `beef5ad` on
+  `port/cpp`).
 - **Tests the bug fails** (to leave out of the interns' copy): gtest
   `CompassRose.FollowsTheHeadingInTheFlightData`; Python `test_compass_rose_e2e` and `test_display_e2e`
   (`test_the_displays_see_the_radars_and_the_fms_and_command_the_radars`).

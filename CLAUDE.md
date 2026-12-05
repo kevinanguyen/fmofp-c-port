@@ -113,9 +113,8 @@ person may continue it in their next session; when it is green it is rebased ont
 - **ICD** v1.30 since `nav-cardinals`' clean-code addition of 2026-12-05 (the FMS's compass rose: `rose_ssm` and
   `rose_north`, `rose_east`, `rose_south`, `rose_west` in `FMS_FLIGHT_DATA`, 21 words to 25; no message, relay or
   listener added; **RT 13, the MFD, has no free receive subaddress left**, so anything new for the MFD rides in a
-  message it already hears). v1.30 is on Kevin's machine until that SSTR is reviewed and pushed: until then
-  `origin` is v1.29 and the next change after it takes v1.31 (claim it in `sstr/LEDGER.md`'s claims table or
-  here before using it). `B20SS/icd/fmofp_icd.xml`: 28 terminals, 168 message definitions
+  message it already hears). v1.30 was reviewed and pushed on 2026-12-05; **the next change takes v1.31** (claim
+  it in `sstr/LEDGER.md`'s claims table or here before using it). `B20SS/icd/fmofp_icd.xml`: 28 terminals, 168 message definitions
   (218 after per-terminal expansion), 58 message relays (15 broadcast), 24 block streams (12 layouts, 12 relayed
   copies), 9 mode codes, 89/89 legacy types mapped. The bus controller has a **command port** at `port_base + 34`
   since v1.23 (ICD README section 7): a client queues a receive transaction and is acknowledged with the
@@ -227,10 +226,11 @@ person may continue it in their next session; when it is green it is rebased ont
   C++ (section 8): no SSTR's fix is in Python.** So this one is being built the C++ way under the working name
   `nav-cardinals`: the FMS computes a compass rose, carried in `FMS_FLIGHT_DATA` (five new fields, ICD v1.30
   reserved: the MFD has no free receive subaddress for a message of its own), the MFD window draws the letters
-  from it, and the fault is planted in the FMS's C++. Until section 7 has an entry saying it was reviewed and
-  pushed, it is local work on Kevin's machine awaiting his review (built 2026-12-05: the clean addition
-  `beef5ad` on the local `port/cpp`, `sstr/nav-cardinals/bug` `ca16f68`, `sstr/nav-cardinals/fix` `d868734`,
-  the write-up and pictures in `sstr/nav-cardinals/`; 2 points). **Since 2026-12-05 Alee authors SSTRs too,
+  from it, and the fault is planted in the FMS's C++. **Built, reviewed by Kevin and pushed on 2026-12-05**
+  (the clean addition `beef5ad` on `port/cpp`, `sstr/nav-cardinals/bug` `ca16f68`, `sstr/nav-cardinals/fix`
+  `d868734`, the write-up and pictures in `sstr/nav-cardinals/`; 2 points). Two SSTRs exist; no SSTR is in
+  review on Kevin's machine. Owed by Kevin's agent: the together-check script (section 9.6's last line). Next:
+  Kevin's third description, and whichever descriptions he hands Alee. **Since 2026-12-05 Alee authors SSTRs too,
   with his own agent: section 9 is the method for both agents, and the claims table at the head of
   `sstr/LEDGER.md` says who is building what, where, and with which ICD version. Claim before you build.**
 - **For the day the SSTRs move to the interns' Bitbucket repository** (Kevin, 2026-11-29; nothing to do before
@@ -3492,6 +3492,23 @@ done before this file existed are condensed from the private session notes.
   cppcheck finds nothing. Not run: the lint and `linux-asan` (CI's, at the push). Meter unchanged,
   37.5 / 37.5 = 100 %.
 
+### 2026-12-05 - nav-cardinals reviewed by Kevin and pushed; two rules from his review - by Kevin's agent
+- *What*: Kevin was told the bug, its file and its solution and shown the three pictures. He asked to see the
+  helper too, which became section 9.2's rule 8 (what the intern must write, the code must let them work out;
+  the review quotes those pieces), and asked for a suggested title and description for the port on every SSTR,
+  done and to come (rule 9; both write-ups have theirs). He then approved ("looks very good well done") and,
+  asked, gave the word ("Yes, push it"). Pushed: `port/cpp` (the compass rose `beef5ad`, the ledger and
+  write-up `605b5df`, the two rules' commits `a7ed703` and `862f36f`, this entry), `sstr/nav-cardinals/bug`
+  (`ca16f68`) and `sstr/nav-cardinals/fix` (`d868734`). The helper branch `sstr/prep/nav-rose` (the same commit
+  as `beef5ad`) deleted locally, never pushed. `main` was not moved.
+- *Before the push*: `git fetch`: nothing new on `origin` since `aafc640`, and the only other SSTR there is
+  `radar-init`, which the together-check of the entry above already had in.
+- *CI*: the push of `port/cpp` starts a run, the first with ICD v1.30: its lint and `linux-asan` jobs are the
+  checks this machine could not make. To be recorded.
+- *Files*: this file, `sstr/LEDGER.md`.
+- *Tests and numbers*: `verify.sh icd` OK for this entry; the code's gate is the entry above. Meter unchanged,
+  37.5 / 37.5 = 100 %.
+
 ---
 
 ## 8. Decisions (append-only: date, who, what, why)
@@ -3815,6 +3832,9 @@ done before this file existed are condensed from the private session notes.
   Start-Up") and `nav-cardinals` ("Compass Rose Cardinal Points Missing on MFD Navigation Page") in their
   write-ups. The same day Kevin called the `nav-cardinals` review "looks very good well done": taken as his
   approval of the ticket as built; whether that is also his word to push was asked, not assumed.
+- 2026-12-05, Kevin ("Yes, push it"): `nav-cardinals` is accepted as built (the compass rose in
+  `FMS_FLIGHT_DATA`, ICD v1.30, the letters turning with the heading; the missing block in the FMS as the
+  fault; 2 points) and is pushed.
 
 ---
 
