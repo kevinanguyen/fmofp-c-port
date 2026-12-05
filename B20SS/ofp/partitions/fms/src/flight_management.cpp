@@ -200,6 +200,14 @@ CmdStatus maneuver_request(icd::Maneuver maneuver, double dive_angle_deg, const 
     return CmdStatus::REJECTED_INVALID;
 }
 
+double bearing_from_nose(double point_deg, double heading_deg) noexcept {
+    double b = std::fmod(point_deg - heading_deg, 360.0);  // keeps the sign of the difference
+    if (b < 0.0) {
+        b += 360.0;
+    }
+    return b < 360.0 ? b : 0.0;  // -1e-17 + 360 rounds to 360
+}
+
 double mach_number(double airspeed_kt) noexcept { return airspeed_kt / (661.4788 * 0.98); }
 
 double energy_state(double airspeed_kt, double altitude_ft) noexcept {
@@ -516,6 +524,7 @@ void FlightManagement::produce_outputs(std::uint32_t frame) noexcept {
     const bool nav_altitude_ok = carry(nav_fresh_, nav_.altitude_ssm, nav_.altitude, d.nav_altitude_ssm, d.nav_altitude);
     carry(airspeed_ok && nav_altitude_ok, Ssm::NORMAL, energy_state(sensors_.airspeed, nav_.altitude), d.energy_ssm,
           d.energy_state);
+    fill_compass_rose(d);
 
     // Energy maneuverability from the same inputs and the profile in force.
     energy_ = icd::FmsEnergy{};
@@ -531,6 +540,22 @@ void FlightManagement::produce_outputs(std::uint32_t frame) noexcept {
     } else {
         energy_.ssm = Ssm::NO_COMPUTED_DATA;
     }
+}
+
+// The navigation display's compass rose, carried in FMS_FLIGHT_DATA: where each cardinal point lies,
+// clockwise from the nose. Nothing is vouched for without a good heading. `d` is rebuilt from zero
+// every frame (produce_outputs), so a field not written here goes out as the fail-safe zero.
+void FlightManagement::fill_compass_rose(icd::FmsFlightData& d) const noexcept {
+    if (!sensors_fresh_ || !usable(sensors_.heading_ssm) || !std::isfinite(sensors_.heading)) {
+        d.rose_ssm = Ssm::NO_COMPUTED_DATA;
+        return;
+    }
+    // The cardinal points
+    d.rose_north = bearing_from_nose(0.0, sensors_.heading);
+    d.rose_east = bearing_from_nose(90.0, sensors_.heading);
+    d.rose_south = bearing_from_nose(180.0, sensors_.heading);
+    d.rose_west = bearing_from_nose(270.0, sensors_.heading);
+    d.rose_ssm = Ssm::NORMAL;
 }
 
 }  // namespace fmofp::fms

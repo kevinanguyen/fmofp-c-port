@@ -282,6 +282,12 @@ class DisplaysEndToEndTest(unittest.TestCase):
         # Level at 5000 ft over hills that reach 1500 m: the radar's clearance ahead is under 500 ft.
         self.assertIn("TERRAIN", [a["code"] for a in alerts])
         self.assertTrue(alerts[-1]["message"].startswith("TERRAIN  "), alerts)
+        # The Navigation page's compass rose (v1.30), in the MFD's copy of the flight data: valid, and turned by
+        # the heading the same message carries.
+        flight = self.mfd.fresh(m.BcastFmsFlightData, stale_after_s=60.0).payload
+        self.assertEqual(Ssm.NORMAL, flight.rose_ssm)
+        self.assertAlmostEqual(0.0, ((flight.rose_north + flight.heading) % 360.0 + 0.01) % 360.0 - 0.01, delta=0.02)
+        self.assertEqual(["N", "E", "S", "W"], [letter for letter, _ in systems.compass_points()])
         perf = self.mfd.fresh(m.BcastFcsPerfStatus, stale_after_s=60.0)
         self.assertIsNotNone(perf)
         self.assertEqual([], systems.get_exceedances())

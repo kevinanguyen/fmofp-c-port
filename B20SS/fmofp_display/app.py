@@ -542,12 +542,15 @@ def install_plain_radar_displays():
 
 def make_mfd(systems_feed):
     """A MultiFunctionDisplay whose in-process sources are the bus feeds: the display tree and the weather widget
-    machinery are not started. (Its old-bus radar handler, which this used to switch off, went with unit 29.)"""
+    machinery are not started. (Its old-bus radar handler, which this used to switch off, went with unit 29.) Its
+    Navigation page draws the cardinal letters from the FMS's compass rose (`nav_rose`, ICD v1.30)."""
     bootstrap()
     install_system_sources(systems_feed)
     import FMOFP.Interfaces.userInterface.displays.mfd as mfd_module
+    from fmofp_display.nav_rose import bus_mfd_class
     install_plain_radar_displays()
-    mfd = mfd_module.MultiFunctionDisplay()
+    mfd = bus_mfd_class(mfd_module.MultiFunctionDisplay)()
+    mfd.compass_feed = systems_feed
     mfd.start()
     return mfd
 

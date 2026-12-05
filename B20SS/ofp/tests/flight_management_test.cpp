@@ -13,6 +13,7 @@ using fmofp::fms::apply_thrust;
 using fmofp::fms::Attitude;
 using fmofp::fms::AttitudeRequest;
 using fmofp::fms::AutopilotTargets;
+using fmofp::fms::bearing_from_nose;
 using fmofp::fms::energy_maneuverability;
 using fmofp::fms::energy_state;
 using fmofp::fms::EnergyMetrics;
@@ -291,6 +292,71 @@ TEST(FlightManagement, FlightDataFollowsItsInputsAndTheirValidity) {
     EXPECT_EQ(TerminalState::DEGRADED, fm.state());
     fm.step(&s, nullptr, nullptr, 20);
     EXPECT_EQ(TerminalState::NORMAL, fm.state());
+}
+
+TEST(CompassRose, BearingFromNoseWrapsIntoZeroTo360) {
+    EXPECT_DOUBLE_EQ(270.0, bearing_from_nose(0.0, 90.0));    // a negative difference
+    EXPECT_DOUBLE_EQ(0.0, bearing_from_nose(90.0, 90.0));
+    EXPECT_DOUBLE_EQ(10.0, bearing_from_nose(0.0, 350.0));
+    EXPECT_DOUBLE_EQ(0.0, bearing_from_nose(360.0, 0.0));     // 360 is 0
+    EXPECT_DOUBLE_EQ(0.0, bearing_from_nose(0.0, 360.0));
+    EXPECT_DOUBLE_EQ(0.0, bearing_from_nose(720.0, 0.0));     // a turn and more
+    EXPECT_DOUBLE_EQ(90.0, bearing_from_nose(810.0, 0.0));
+    EXPECT_DOUBLE_EQ(270.0, bearing_from_nose(0.0, 450.0));
+    EXPECT_DOUBLE_EQ(350.0, bearing_from_nose(-10.0, 0.0));
+    EXPECT_DOUBLE_EQ(350.0, bearing_from_nose(-370.0, 0.0));
+    const double b = bearing_from_nose(0.0, 1e-17);  // rounds up to 360 before the wrap's guard
+    EXPECT_GE(b, 0.0);
+    EXPECT_LT(b, 360.0);
+}
+
+TEST(CompassRose, FollowsTheHeadingInTheFlightData) {
+    FlightManagement fm;
+    ASSERT_EQ(Status::kOk, fm.init());
+    EXPECT_EQ(Ssm::NO_COMPUTED_DATA, fm.flight_data().rose_ssm);  // no heading yet
+
+    FmsSensors s = sensors();
+    std::uint32_t frame = 1;
+    const auto fly = [&](double heading) {
+        s.payload.heading = heading;
+        fm.step(&s, nullptr, nullptr, frame++);
+        return fm.flight_data();
+    };
+
+    auto d = fly(0.0);
+    EXPECT_EQ(Ssm::NORMAL, d.rose_ssm);
+    EXPECT_DOUBLE_EQ(0.0, d.rose_north);
+    EXPECT_DOUBLE_EQ(90.0, d.rose_east);
+    EXPECT_DOUBLE_EQ(180.0, d.rose_south);
+    EXPECT_DOUBLE_EQ(270.0, d.rose_west);
+
+    d = fly(90.0);
+    EXPECT_EQ(Ssm::NORMAL, d.rose_ssm);
+    EXPECT_DOUBLE_EQ(270.0, d.rose_north);
+    EXPECT_DOUBLE_EQ(0.0, d.rose_east);
+    EXPECT_DOUBLE_EQ(90.0, d.rose_south);
+    EXPECT_DOUBLE_EQ(180.0, d.rose_west);
+
+    d = fly(350.0);
+    EXPECT_EQ(Ssm::NORMAL, d.rose_ssm);
+    EXPECT_DOUBLE_EQ(10.0, d.rose_north);
+    EXPECT_DOUBLE_EQ(100.0, d.rose_east);
+
+    // A heading the sensors do not vouch for: nothing vouched for, and the fields at zero.
+    s.payload.heading_ssm = Ssm::NO_COMPUTED_DATA;
+    d = fly(45.0);
+    EXPECT_EQ(Ssm::NO_COMPUTED_DATA, d.rose_ssm);
+    EXPECT_DOUBLE_EQ(0.0, d.rose_north);
+    s.payload.heading_ssm = Ssm::NORMAL;
+    EXPECT_EQ(Ssm::NORMAL, fly(45.0).rose_ssm);
+
+    // The sensors stop: the rose goes stale with them after three frames.
+    const std::uint32_t last = frame - 1;
+    fm.step(nullptr, nullptr, nullptr, last + 1);
+    fm.step(nullptr, nullptr, nullptr, last + 2);
+    EXPECT_EQ(Ssm::NORMAL, fm.flight_data().rose_ssm);
+    fm.step(nullptr, nullptr, nullptr, last + 3);
+    EXPECT_EQ(Ssm::NO_COMPUTED_DATA, fm.flight_data().rose_ssm);
 }
 
 TEST(FlightManagement, CommandsFollowTheSequenceRuleAndTheModeInForce) {

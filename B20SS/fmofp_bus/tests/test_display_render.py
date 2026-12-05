@@ -358,6 +358,73 @@ class DisplayWindowsTest(unittest.TestCase):
         self.assertFalse(getattr(groundCollisionAvoidanceSys, "_fmofp_stand_in", False),
                          "after the window the real module is back for everyone else")
 
+    def test_the_mfd_navigation_page_draws_its_letters_from_the_fms_compass_rose(self):
+        """ICD v1.30: the four letters come from the rose in BCAST_FMS_FLIGHT_DATA and are absent without it. The
+        page is painted into a 600 x 600 image: centre (300, 300), radius 200, each letter's 30 x 30 box 240 from the
+        centre (draw_nav_page's own geometry). Offscreen glyphs are boxes, but lit all the same."""
+        from PyQt6.QtCore import QRectF
+        from PyQt6.QtGui import QColor, QImage, QPainter
+        import inspect
+        from fmofp_display import nav_rose
+        terminal = StubTerminal()
+        terminal.rt = 13
+        systems = SystemsFeed(terminal)
+        radar = RadarFeed(terminal, self.coordinator)
+        window = self.app_module.MfdWindow(terminal, radar, systems)
+        boxes = {0: (285, 45), 90: (525, 285), 180: (285, 525), 270: (45, 285)}  # clockwise from the top
+
+        def lit_boxes():
+            image = QImage(600, 600, QImage.Format.Format_RGB32)
+            image.fill(QColor(0, 0, 0))
+            painter = QPainter(image)
+            painter.setPen(QColor(255, 255, 255))
+            window.mfd.draw_nav_page(painter, QRectF(0, 0, 600, 600))
+            painter.end()
+            out = {}
+            for angle, (x0, y0) in boxes.items():
+                out[angle] = sum(1 for y in range(y0 + 3, y0 + 27) for x in range(x0 + 3, x0 + 27)
+                                 if image.pixel(x, y) & 0xFFFFFF)
+            return out
+
+        try:
+            mfd_module = inspect.getmodule(type(window.mfd).__mro__[1])
+            self.assertIn('points = [("N", 0), ("E", 90), ("S", 180), ("W", 270)]', inspect.getsource(mfd_module),
+                          "the frozen fixed list the rewrite replaces")
+            self.assertEqual(1, nav_rose.count_point_lists(mfd_module.MultiFunctionDisplay))
+            self.assertEqual("BusMultiFunctionDisplay", type(window.mfd).__name__)
+
+            absent = lit_boxes()
+            self.assertEqual({0: 0, 90: 0, 180: 0, 270: 0}, absent, "no rose on the bus: no letter")
+            terminal.put(m.BcastFmsFlightData(payload=flight_payload(rose_ssm=Ssm.NORMAL, rose_north=0.0,
+                                                                     rose_east=90.0, rose_south=180.0,
+                                                                     rose_west=270.0)))
+            present = lit_boxes()
+            for angle, n in present.items():
+                self.assertGreater(n, 0, f"a letter at {angle} degrees")
+            terminal.put(m.BcastFmsFlightData(payload=flight_payload(rose_ssm=Ssm.FAILURE_WARNING, rose_north=0.0,
+                                                                     rose_east=90.0, rose_south=180.0,
+                                                                     rose_west=270.0)))
+            self.assertEqual({0: 0, 90: 0, 180: 0, 270: 0}, lit_boxes(), "a rose the bus does not vouch for")
+            # Turned by 45 degrees: the letters leave the four boxes.
+            terminal.put(m.BcastFmsFlightData(payload=flight_payload(rose_ssm=Ssm.NORMAL, rose_north=315.0,
+                                                                     rose_east=45.0, rose_south=135.0,
+                                                                     rose_west=225.0)))
+            self.assertEqual({0: 0, 90: 0, 180: 0, 270: 0}, lit_boxes(), "every letter off the cardinal boxes")
+        finally:
+            window.timer.stop()
+            window.close()
+            self.app_module.uninstall_system_sources()
+
+    def test_the_nav_rose_rewrite_refuses_a_class_without_the_fixed_list(self):
+        from fmofp_display import holographic, nav_rose
+
+        class NoNavPage:
+            def draw_nav_page(self, painter, rect):
+                return [("N", 0)]
+
+        with self.assertRaises(holographic.RewriteError):
+            nav_rose.bus_mfd_class(NoNavPage)
+
     def test_the_eicas_window_draws_the_engine_the_fuel_and_the_alerts_from_the_bus_data(self):
         terminal = StubTerminal()
         terminal.rt = 14

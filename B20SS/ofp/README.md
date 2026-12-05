@@ -171,6 +171,14 @@ its first dashboard line. A radar the report leaves out is initialised but not s
 INITIALIZING until its first mode command (or the mission phase's allocation) gives it a state, and
 from then on it is stepped every frame like the others.
 
+The FMS's flight data (`FMS_FLIGHT_DATA`, broadcast to eight terminals as `BCAST_FMS_FLIGHT_DATA`)
+carries the MFD Navigation page's compass rose since ICD v1.30: `rose_north`, `rose_east`, `rose_south`
+and `rose_west` say where each cardinal point lies in degrees clockwise from the aircraft's nose
+(`fms::bearing_from_nose`, the point's bearing minus the heading, wrapped into 0-360), and `rose_ssm` is
+NORMAL only while the heading the FMS carries is fresh and valid (`FlightManagement::fill_compass_rose`,
+called where the flight data is filled each frame). The MFD draws its N, E, S, W from them
+(`fmofp_display/nav_rose.py`) and none while the rose is not NORMAL.
+
 The engine computer needs no command: the FMS
 thrust lever (50 % until an `FMS_CONTROL_CMD` moves it) reaches it as
 `ENG_FMS_CONTROL`, it commands the plant's engines (`ENG_THRUST_CMD`, relayed

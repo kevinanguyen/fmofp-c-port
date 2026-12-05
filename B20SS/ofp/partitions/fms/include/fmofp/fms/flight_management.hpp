@@ -107,6 +107,11 @@ icd::CmdStatus maneuver_request(icd::Maneuver maneuver, double dive_angle_deg, c
 double mach_number(double airspeed_kt) noexcept;
 double energy_state(double airspeed_kt, double altitude_ft) noexcept;
 
+// Where a point at true bearing `point_deg` lies, in degrees clockwise from a
+// nose at true heading `heading_deg`: point - heading wrapped into [0, 360).
+// The compass rose of FMS_FLIGHT_DATA (v1.30) is made of four of these.
+[[nodiscard]] double bearing_from_nose(double point_deg, double heading_deg) noexcept;
+
 // fmsControl.calculate_energy_maneuverability.
 struct EnergyMetrics {
     double specific_excess_power{0.0};        // m/s
@@ -158,6 +163,7 @@ private:
     [[nodiscard]] Attitude current_attitude() const noexcept;
     void hold_attitude(const AttitudeRequest& request) noexcept;
     void produce_outputs(std::uint32_t frame) noexcept;
+    void fill_compass_rose(icd::FmsFlightData& d) const noexcept;
 
     icd::FmsStatus status_{};
     icd::FmsFlightData flight_data_{};

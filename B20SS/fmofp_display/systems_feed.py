@@ -374,6 +374,16 @@ class SystemsFeed:
                             "limit": limit, "ts": now})
         return out
 
+    def compass_points(self):
+        """The Navigation page's cardinal points, [(letter, degrees clockwise from the top of the circle)]: the
+        compass rose the FMS carries in BCAST_FMS_FLIGHT_DATA (v1.30), whose places turn with the heading. The frozen
+        page drew four fixed letters and read nothing; here no letter is drawn while the bus does not vouch for it."""
+        flight = self.terminal.fresh(m.BcastFmsFlightData, self.stale_after_s)
+        if flight is None or not _valid(flight.payload.rose_ssm):
+            return []
+        p = flight.payload
+        return [("N", p.rose_north), ("E", p.rose_east), ("S", p.rose_south), ("W", p.rose_west)]
+
     def engine_data(self):
         """EngineControlUnit.get_data(): the ECU's snapshot dictionary, from engine 1 of BCAST_ENG_ENGINE_STATUS.
 

@@ -14,11 +14,16 @@ called) and `radar_feed.py`.
 
 | Page | Draws | From |
 |---|---|---|
-| NAV | position, heading, speed | `BCAST_FMS_FLIGHT_DATA` |
+| NAV | position, heading, speed; the compass circle's N, E, S, W | `BCAST_FMS_FLIGHT_DATA` (its compass rose, since ICD v1.30) |
 | SYSTEMS | engine, fuel, GCAS alerts, envelope exceedances | `BCAST_ENG_*`, `BCAST_FCS_GCAS_ALERTS`, `BCAST_FCS_PERF_STATUS` |
 | COMMS | radio, satcom, data link | `MFD_COM_LINK_STATUS` (the comms terminal's status relayed) |
 | MISSION | route, targets, order of battle | `BCAST_MSN_STATUS`, the `BCAST_MSN_PLAN` block |
 | RADAR | the weather, targeting, terrain, SAR and AEWC pictures | the radars' broadcasts and their track and image blocks |
+
+The Navigation page's letters N, E, S and W come from the flight management computer, which works out where each
+cardinal point lies from the aircraft's heading: at heading 000 north is at the top of the circle, and the letters turn
+as the aircraft turns (at heading 090 the N is on the left). While the FMS's data is missing or stale, or its heading
+is not valid, the page draws the circle with no letters.
 
 The MFD commands nothing; the radar window is the radars' control panel. With `--theme modern` the holographic MFD
 replaces it (chapter 9). Known quirk: the MFD's ENGINE page is unreachable, as in the Python.

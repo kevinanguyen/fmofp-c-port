@@ -331,12 +331,15 @@ class _Rewriter(ast.NodeTransformer):
         self.lists = list(spec.get("lists", ()))
         self.texts = dict(spec.get("texts", {}))
         self.numbers = dict(spec.get("numbers", {}))
+        # (variable, method): a list assignment replaced by `self.method()` (no key).
+        self.calls = list(spec.get("calls", ()))
         self.done = []
 
     @staticmethod
-    def _call(method, key):
+    def _call(method, key=None):
+        args = [] if key is None else [ast.Constant(value=key)]
         return ast.Call(func=ast.Attribute(value=ast.Name(id="self", ctx=ast.Load()), attr=method, ctx=ast.Load()),
-                        args=[ast.Constant(value=key)], keywords=[])
+                        args=args, keywords=[])
 
     def visit_Assign(self, node):
         self.generic_visit(node)
@@ -344,6 +347,9 @@ class _Rewriter(ast.NodeTransformer):
             name = node.targets[0].id
             if isinstance(node.value, ast.List) and self.lists and self.lists[0][0] == name:
                 node.value = self._call("_bus_rows", self.lists.pop(0)[1])
+                self.done.append(name)
+            elif isinstance(node.value, ast.List) and self.calls and self.calls[0][0] == name:
+                node.value = self._call(self.calls.pop(0)[1])
                 self.done.append(name)
             elif isinstance(node.value, ast.Constant) and name in self.numbers:
                 node.value = self._call("_bus_number", self.numbers.pop(name))
@@ -377,9 +383,10 @@ def rewrite_methods(cls, rewrites):
                 raise RewriteError(f"{cls.__name__}.{name} uses {inner.id}(): it cannot be rebuilt outside its class")
         rewriter = _Rewriter(spec)
         node = rewriter.visit(node)
-        if rewriter.lists or rewriter.texts or rewriter.numbers:
+        if rewriter.lists or rewriter.texts or rewriter.numbers or rewriter.calls:
             raise RewriteError(f"{cls.__name__}.{name}: not found in the frozen source: "
-                               f"{rewriter.lists or ''} {list(rewriter.texts) or ''} {list(rewriter.numbers) or ''}")
+                               f"{rewriter.lists or ''} {list(rewriter.texts) or ''} {list(rewriter.numbers) or ''} "
+                               f"{rewriter.calls or ''}")
         ast.fix_missing_locations(node)
         exec(compile(ast.Module(body=[node], type_ignores=[]), filename, "exec"), namespace)
         out[name] = namespace[name]

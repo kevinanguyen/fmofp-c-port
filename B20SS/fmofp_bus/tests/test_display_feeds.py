@@ -15,6 +15,7 @@ from fmofp_bus.avionics import key_fields, key_text
 from fmofp_bus.icd.enums import (AvionicsCommand, BitStatus, EcmMode, HydraulicSystem, LruHealth, PressureStatus,
                                  RwrBand, RwrSource, SensorHealth, ThermalStatus, ThreatType)
 from fmofp_display.flight_feed import FlightDataFeed
+from fmofp_display.terminal import STALE_AFTER_S
 from fmofp_display.radar_feed import (BROADCAST_SOURCES, SYMBOL_CLASS, RadarFeed, aewc_item, cell_velocity_nm_s,
                                       polar_to_nm, sar_corners_nm, sar_pgm, targeting_item, weather_items)
 from fmofp_display.systems_feed import (LIMITS, FusedTrackView, SystemsFeed, TerrainClearance, WeatherSeverity,
@@ -555,6 +556,25 @@ class SystemsFeedTest(unittest.TestCase):
                                                 radar.clearance_manager.master_level))
         self.feed.terrain = (None, "NONE")
         self.assertEqual((0.0, "UNKNOWN"), (radar.clearance_manager.min_clearance_m, radar.clearance_manager.master_level))
+
+    def test_the_compass_points_are_the_fms_rose_while_the_bus_vouches_for_it(self):
+        """The MFD Navigation page's letters (ICD v1.30): the rose in BCAST_FMS_FLIGHT_DATA, quantised as the bus
+        carries it; nothing when the message is stale or the rose is not NORMAL."""
+        self.assertEqual([], self.feed.compass_points(), "nothing heard yet")
+        sent = m.BcastFmsFlightData(payload=flight_payload(rose_ssm=Ssm.NORMAL, rose_north=315.0, rose_east=45.0,
+                                                           rose_south=135.0, rose_west=225.3))
+        status, words = sent.encode()
+        self.assertEqual(0, int(status), "encoded")
+        _, heard = m.BcastFmsFlightData.decode(words)
+        self.terminal.put(heard)
+        quantised = round(225.3 * 65536 / 360) * 360 / 65536
+        self.assertNotEqual(225.3, quantised)
+        self.assertEqual([("N", 315.0), ("E", 45.0), ("S", 135.0), ("W", quantised)], self.feed.compass_points())
+        self.terminal.put(heard, age=STALE_AFTER_S + 1.0)
+        self.assertEqual([], self.feed.compass_points(), "stale")
+        for ssm in (Ssm.NO_COMPUTED_DATA, Ssm.FAILURE_WARNING):
+            self.terminal.put(m.BcastFmsFlightData(payload=flight_payload(rose_ssm=ssm, rose_north=315.0)))
+            self.assertEqual([], self.feed.compass_points(), ssm.name)
 
 
 class EicasFeedTest(unittest.TestCase):

@@ -1,6 +1,6 @@
 # FMOFP 1553B ICD — tables
 
-> Generated from `fmofp_icd.xml` by `tools/icd_tool.py render`. **Do not edit by hand.** ICD version 1.29 (DRAFT, 2026-11-21). Conventions, timing and transport are in [README.md](README.md).
+> Generated from `fmofp_icd.xml` by `tools/icd_tool.py render`. **Do not edit by hand.** ICD version 1.30 (DRAFT, 2026-12-05). Conventions, timing and transport are in [README.md](README.md).
 
 ## Terminals
 
@@ -114,7 +114,7 @@ RT 31 is broadcast. Unused: 24, 25, 29, 30.
 | [`FMS_NAV_UPDATE_STATUS`](#fms_nav_update_status) | 12 | 17 | T | 6 | 5 | Autopilot target status | DRAFT |
 | [`FMS_MANEUVER_CMD`](#fms_maneuver_cmd) | 12 | 18 | R | 3 | aperiodic | Maneuver command | DRAFT |
 | [`FMS_MANEUVER_STATUS`](#fms_maneuver_status) | 12 | 18 | T | 2 | 5 | Maneuver status | DRAFT |
-| [`FMS_FLIGHT_DATA`](#fms_flight_data) | 12 | 19 | T | 21 | 10 | FMS flight data | DRAFT |
+| [`FMS_FLIGHT_DATA`](#fms_flight_data) | 12 | 19 | T | 25 | 10 | FMS flight data | DRAFT |
 | [`FMS_FLIGHT_MODE_CMD`](#fms_flight_mode_cmd) | 12 | 20 | R | 1 | aperiodic | Flight mode command | DRAFT |
 | [`FMS_CONTROL_CMD`](#fms_control_cmd) | 12 | 21 | R | 2 | aperiodic | Thrust and landing gear command | DRAFT |
 | [`FMS_CONTROL_STATUS`](#fms_control_status) | 12 | 21 | T | 3 | 5 | Thrust and landing gear status | DRAFT |
@@ -203,7 +203,7 @@ RT 31 is broadcast. Unused: 24, 25, 29, 30.
 | [`BCAST_ENG_ENGINE_STATUS`](#bcast_eng_engine_status) | 31 | 18 | R | 20 | 5 | Engine status, broadcast | DRAFT |
 | [`BCAST_ENG_FUEL_STATUS`](#bcast_eng_fuel_status) | 31 | 19 | R | 7 | 1 | Fuel status, broadcast | DRAFT |
 | [`BCAST_RDR_TGT_STATUS`](#bcast_rdr_tgt_status) | 31 | 24 | R | 4 | 5 | Targeting radar status, broadcast to the displays | DRAFT |
-| [`BCAST_FMS_FLIGHT_DATA`](#bcast_fms_flight_data) | 31 | 25 | R | 21 | 10 | FMS flight data, broadcast | DRAFT |
+| [`BCAST_FMS_FLIGHT_DATA`](#bcast_fms_flight_data) | 31 | 25 | R | 25 | 10 | FMS flight data, broadcast | DRAFT |
 | [`BCAST_FMS_STATUS`](#bcast_fms_status) | 31 | 26 | R | 3 | 5 | FMS status, broadcast to the displays | DRAFT |
 | [`BCAST_FMS_ATTITUDE_STATUS`](#bcast_fms_attitude_status) | 31 | 27 | R | 8 | 10 | Attitude command status, broadcast to the displays | DRAFT |
 | [`BCAST_MSN_STATUS`](#bcast_msn_status) | 31 | 28 | R | 8 | 5 | Mission status, broadcast to the displays | DRAFT |
@@ -272,7 +272,7 @@ A relay between two block streams forwards the descriptor and each segment the s
 | [`RDR_TFR_ELEVATION`](#rdr_tfr_elevation) | `BCAST_RDR_TFR_ELEVATION` (broadcast, heard by RT 13, 15) | block: 4 + 32 per frame | 25 |
 | [`FCS_GCAS_ALERTS`](#fcs_gcas_alerts) | [`BCAST_FCS_GCAS_ALERTS`](#bcast_fcs_gcas_alerts) (broadcast, heard by RT 13, 14, 26) | 4 | 5 |
 | [`FCS_PERF_STATUS`](#fcs_perf_status) | [`BCAST_FCS_PERF_STATUS`](#bcast_fcs_perf_status) (broadcast, heard by RT 13, 14, 26) | 4 | 1 |
-| [`FMS_FLIGHT_DATA`](#fms_flight_data) | [`BCAST_FMS_FLIGHT_DATA`](#bcast_fms_flight_data) (broadcast, heard by RT 3, 6, 9, 11, 13, 14, 16, 23) | 21 | 10 |
+| [`FMS_FLIGHT_DATA`](#fms_flight_data) | [`BCAST_FMS_FLIGHT_DATA`](#bcast_fms_flight_data) (broadcast, heard by RT 3, 6, 9, 11, 13, 14, 16, 23) | 25 | 10 |
 | [`FMS_STATUS`](#fms_status) | [`BCAST_FMS_STATUS`](#bcast_fms_status) (broadcast, heard by RT 11, 14, 16, 17, 26, 28) | 3 | 5 |
 | [`FMS_ATTITUDE_STATUS`](#fms_attitude_status) | [`BCAST_FMS_ATTITUDE_STATUS`](#bcast_fms_attitude_status) (broadcast, heard by RT 11, 16) | 8 | 10 |
 | [`FMS_CONTROL_STATUS`](#fms_control_status) | [`ENG_FMS_CONTROL`](#eng_fms_control) | 3 | 5 |
@@ -1932,9 +1932,9 @@ Replaces: `fms_maneuverResponse`
 
 ### FMS_FLIGHT_DATA
 
-**FMS flight data** — RT 12 · SA 19 · transmit (terminal to bus) · 21 words · 10 Hz
+**FMS flight data** — RT 12 · SA 19 · transmit (terminal to bus) · 25 words · 10 Hz
 
-What flightManagementSystem.get_flight_data() gave the displays: attitude from the FCS (FMS_ATTITUDE_IN), air data from the sensors (FMS_SENSORS), position and fused altitude from navigation (FMS_NAV_SOLUTION), and the values the Python derived - mach = airspeed / (661.4788 x 0.98); energy_state = min(100, (0.5 x 15000 x v^2 + 15000 x 9.81 x h) / 1e10 x 100) with v in m/s from airspeed and h in m from nav_altitude. ground_speed is the airspeed, since the plant has no wind. track and sideslip were never computed by the Python and are sent NO_COMPUTED_DATA. Replaces the FMS_DATA block of v1.
+What flightManagementSystem.get_flight_data() gave the displays: attitude from the FCS (FMS_ATTITUDE_IN), air data from the sensors (FMS_SENSORS), position and fused altitude from navigation (FMS_NAV_SOLUTION), and the values the Python derived - mach = airspeed / (661.4788 x 0.98); energy_state = min(100, (0.5 x 15000 x v^2 + 15000 x 9.81 x h) / 1e10 x 100) with v in m/s from airspeed and h in m from nav_altitude. ground_speed is the airspeed, since the plant has no wind. track and sideslip were never computed by the Python and are sent NO_COMPUTED_DATA. Replaces the FMS_DATA block of v1. From v1.30 it also carries the navigation display's compass rose (words 21-24, validity rose_ssm): where each cardinal point lies clockwise from the aircraft's nose, (point - heading) wrapped into 0-360, from the same heading and the same validity test as heading. The MFD's Navigation page draws its N, E, S, W letters there. It rides in the flight data because the MFD (RT 13) has no free receive subaddress (README section 2).
 
 Replaces: `fmsDataRequest`, `fmsDataResponse`
 
@@ -1955,7 +1955,7 @@ Replaces: `fmsDataRequest`, `fmsDataResponse`
 | 1 | 7-6 | `track_ssm` | ssm | validity of `track` |  |
 | 1 | 5-4 | `sideslip_ssm` | ssm | validity of `sideslip` |  |
 | 1 | 3-2 | `energy_ssm` | ssm | validity of `energy_state` |  |
-| 1 | 1-0 | `spare_1` | spare |  |  |
+| 1 | 1-0 | `rose_ssm` | ssm | validity of `rose_north` | Validity of the four compass rose fields (v1.30): NORMAL only with a fresh, valid heading |
 | 2 | 15-12 | `flight_mode` | enum | enum `fms_flight_mode` | The legacy status.mode the PFD showed |
 | 2 | 11-0 | `spare_2` | spare |  |  |
 | 3-4 | 31-0 | `latitude` | sint | LSB 180/2147483648 deg, range -90 to 90 | WGS-84, north positive |
@@ -1974,6 +1974,10 @@ Replaces: `fmsDataRequest`, `fmsDataResponse`
 | 18 | 15-0 | `angle_of_attack` | sint | LSB 180/32768 deg, range -90 to 90 |  |
 | 19 | 15-0 | `sideslip` | sint | LSB 180/32768 deg, range -90 to 90 |  |
 | 20 | 15-0 | `energy_state` | uint | LSB 1/100 %, range 0 to 100 | The Python's tactical energy_state |
+| 21 | 15-0 | `rose_north` | uint | LSB 360/65536 deg, range 0 to 359.9945 | Where true north lies, clockwise from the nose (v1.30) |
+| 22 | 15-0 | `rose_east` | uint | LSB 360/65536 deg, range 0 to 359.9945 | Where east lies, clockwise from the nose (v1.30) |
+| 23 | 15-0 | `rose_south` | uint | LSB 360/65536 deg, range 0 to 359.9945 | Where south lies, clockwise from the nose (v1.30) |
+| 24 | 15-0 | `rose_west` | uint | LSB 360/65536 deg, range 0 to 359.9945 | Where west lies, clockwise from the nose (v1.30) |
 
 ### FMS_CONTROL_CMD
 
@@ -2296,7 +2300,7 @@ Same layout as [`FCS_PERF_STATUS`](#fcs_perf_status).
 
 ### BCAST_FMS_FLIGHT_DATA
 
-**FMS flight data, broadcast** — RT 31 · SA 25 · receive (bus to terminal) · 21 words · 10 Hz
+**FMS flight data, broadcast** — RT 31 · SA 25 · receive (bus to terminal) · 25 words · 10 Hz
 
 What the PFD draws and the MFD's mission page reads; the HUD will listen too. From v1.8 the engine computer (RT 3) listens as well: its autothrottle holds the airspeed in it. From v1.13 the radar computer (RT 9) listens: the synthetic aperture radar places its pictures by the position and heading in it.
 

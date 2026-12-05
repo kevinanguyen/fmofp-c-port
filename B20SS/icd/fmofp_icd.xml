@@ -8,7 +8,7 @@
   bits="11-8" means (word >> 8) & 0xF. A field may span two consecutive words
   (word="3-4" bits="31-0", most significant word first) for one 32-bit value.
 -->
-<icd name="FMOFP MIL-STD-1553B Bus ICD" version_major="1" version_minor="29" status="DRAFT" date="2026-11-21">
+<icd name="FMOFP MIL-STD-1553B Bus ICD" version_major="1" version_minor="30" status="DRAFT" date="2026-12-05">
   <revision version="1.0-draft" date="2026-10-04" owner="Alee (TubAleeLo)" author="Claude, for Kevin Nguyen">First draft, derived from FMOFP/rtAddressConfig.xml and FMOFP/MIL_STD_1553B/message_schemas.py.</revision>
   <revision version="1.0-draft.2" date="2026-10-10" owner="Alee (TubAleeLo)" author="Claude, for Kevin Nguyen">Alee's answers 1-3: display addresses accepted; BIT merged into avionics (RT 1), FM fitness and SW configuration folded in as well; bus controller confirmed as its own process. RT 24-26 freed.</revision>
   <revision version="1.0-draft.3" date="2026-10-10" owner="Alee (TubAleeLo)" author="Claude, for Kevin Nguyen">Alee's answers 4-10: UDP transport accepted; legacy WEATHER mode dropped as unnecessary; every TBD value defined from the code that uses it; heading and yaw are true. Command parameters nothing consumed were removed.</revision>
@@ -1008,8 +1008,8 @@
       <field name="maneuver" word="1" bits="7-4" type="enum" enum="maneuver" doc="The last maneuver commanded"/>
       <field name="status" word="1" bits="3-0" type="enum" enum="cmd_status" doc="Outcome of the last command"/>
     </message>
-    <message id="FMS_FLIGHT_DATA" rt="12" sa="19" dir="T" words="21" rate="10" title="FMS flight data" replaces="fmsDataRequest fmsDataResponse">
-      <doc>What flightManagementSystem.get_flight_data() gave the displays: attitude from the FCS (FMS_ATTITUDE_IN), air data from the sensors (FMS_SENSORS), position and fused altitude from navigation (FMS_NAV_SOLUTION), and the values the Python derived - mach = airspeed / (661.4788 x 0.98); energy_state = min(100, (0.5 x 15000 x v^2 + 15000 x 9.81 x h) / 1e10 x 100) with v in m/s from airspeed and h in m from nav_altitude. ground_speed is the airspeed, since the plant has no wind. track and sideslip were never computed by the Python and are sent NO_COMPUTED_DATA. Replaces the FMS_DATA block of v1.</doc>
+    <message id="FMS_FLIGHT_DATA" rt="12" sa="19" dir="T" words="25" rate="10" title="FMS flight data" replaces="fmsDataRequest fmsDataResponse">
+      <doc>What flightManagementSystem.get_flight_data() gave the displays: attitude from the FCS (FMS_ATTITUDE_IN), air data from the sensors (FMS_SENSORS), position and fused altitude from navigation (FMS_NAV_SOLUTION), and the values the Python derived - mach = airspeed / (661.4788 x 0.98); energy_state = min(100, (0.5 x 15000 x v^2 + 15000 x 9.81 x h) / 1e10 x 100) with v in m/s from airspeed and h in m from nav_altitude. ground_speed is the airspeed, since the plant has no wind. track and sideslip were never computed by the Python and are sent NO_COMPUTED_DATA. Replaces the FMS_DATA block of v1. From v1.30 it also carries the navigation display's compass rose (words 21-24, validity rose_ssm): where each cardinal point lies clockwise from the aircraft's nose, (point - heading) wrapped into 0-360, from the same heading and the same validity test as heading. The MFD's Navigation page draws its N, E, S, W letters there. It rides in the flight data because the MFD (RT 13) has no free receive subaddress (README section 2).</doc>
       <field name="roll_ssm" word="0" bits="15-14" type="ssm" for="roll"/>
       <field name="pitch_ssm" word="0" bits="13-12" type="ssm" for="pitch"/>
       <field name="heading_ssm" word="0" bits="11-10" type="ssm" for="heading"/>
@@ -1025,7 +1025,7 @@
       <field name="track_ssm" word="1" bits="7-6" type="ssm" for="track"/>
       <field name="sideslip_ssm" word="1" bits="5-4" type="ssm" for="sideslip"/>
       <field name="energy_ssm" word="1" bits="3-2" type="ssm" for="energy_state"/>
-      <field name="spare_1" word="1" bits="1-0" type="spare"/>
+      <field name="rose_ssm" word="1" bits="1-0" type="ssm" for="rose_north" doc="Validity of the four compass rose fields (v1.30): NORMAL only with a fresh, valid heading"/>
       <field name="flight_mode" word="2" bits="15-12" type="enum" enum="fms_flight_mode" doc="The legacy status.mode the PFD showed"/>
       <field name="spare_2" word="2" bits="11-0" type="spare"/>
       <field name="latitude" word="3-4" bits="31-0" type="sint" lsb="180/2147483648" units="deg" min="-90" max="90" doc="WGS-84, north positive"/>
@@ -1044,6 +1044,10 @@
       <field name="angle_of_attack" word="18" bits="15-0" type="sint" lsb="180/32768" units="deg" min="-90" max="90"/>
       <field name="sideslip" word="19" bits="15-0" type="sint" lsb="180/32768" units="deg" min="-90" max="90"/>
       <field name="energy_state" word="20" bits="15-0" type="uint" lsb="1/100" units="%" min="0" max="100" doc="The Python's tactical energy_state"/>
+      <field name="rose_north" word="21" bits="15-0" type="uint" lsb="360/65536" units="deg" min="0" max="359.9945" doc="Where true north lies, clockwise from the nose (v1.30)"/>
+      <field name="rose_east" word="22" bits="15-0" type="uint" lsb="360/65536" units="deg" min="0" max="359.9945" doc="Where east lies, clockwise from the nose (v1.30)"/>
+      <field name="rose_south" word="23" bits="15-0" type="uint" lsb="360/65536" units="deg" min="0" max="359.9945" doc="Where south lies, clockwise from the nose (v1.30)"/>
+      <field name="rose_west" word="24" bits="15-0" type="uint" lsb="360/65536" units="deg" min="0" max="359.9945" doc="Where west lies, clockwise from the nose (v1.30)"/>
     </message>
     <message id="FMS_CONTROL_CMD" rt="12" sa="21" dir="R" words="2" rate="aperiodic" title="Thrust and landing gear command">
       <doc>fmsControl SET_THRUST and SET_LANDING_GEAR, which message_schemas.py never carried. Each part is applied only when its present bit is 1. Gear accepts UP and DOWN only.</doc>
@@ -1201,7 +1205,7 @@
       <doc>The MFD's systems page rows and the EICAS's FCS rows and alert list (v1.9); any display that shows the alerts later (HUD) adds itself to the listeners.</doc>
     </message>
     <message id="BCAST_FCS_PERF_STATUS" rt="31" sa="10" dir="R" words="4" rate="1" title="Flight envelope monitoring, broadcast to the displays" layout_of="FCS_PERF_STATUS" listeners="13 14 26"/>
-    <message id="BCAST_FMS_FLIGHT_DATA" rt="31" sa="25" dir="R" words="21" rate="10" title="FMS flight data, broadcast" layout_of="FMS_FLIGHT_DATA" listeners="3 6 9 11 13 14 16 23">
+    <message id="BCAST_FMS_FLIGHT_DATA" rt="31" sa="25" dir="R" words="25" rate="10" title="FMS flight data, broadcast" layout_of="FMS_FLIGHT_DATA" listeners="3 6 9 11 13 14 16 23">
       <doc>What the PFD draws and the MFD's mission page reads; the HUD will listen too. From v1.8 the engine computer (RT 3) listens as well: its autothrottle holds the airspeed in it. From v1.13 the radar computer (RT 9) listens: the synthetic aperture radar places its pictures by the position and heading in it.</doc>
     </message>
     <message id="BCAST_FMS_STATUS" rt="31" sa="26" dir="R" words="3" rate="5" title="FMS status, broadcast to the displays" layout_of="FMS_STATUS" listeners="11 14 16 17 26 28">
