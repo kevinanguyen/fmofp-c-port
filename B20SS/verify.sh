@@ -18,11 +18,44 @@
 # Works from Git Bash or an MSYS2 UCRT64 shell on Windows (MSYS2 at C:\msys64) and
 # from any shell on Linux. PRESET=... overrides the CMake preset (windows-ucrt64 on
 # Windows, linux-gcc elsewhere; linux-asan is what CI runs in addition).
+#
+# Python: PYTHON=... names the interpreter (for example PYTHON="py -3.10"). Otherwise the
+# first of py (which honours PY_PYTHON), py -3.14 ... py -3.10, python3 that can import
+# the requirements (PyQt6, numpy, scipy) is used, so a machine whose default `py` lacks
+# them (a free-threaded or a bare 3.14) still runs the gate without a variable set.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"   # .../B20SS
 OFP="$HERE/ofp"
 case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) WIN=1;; *) WIN=0;; esac
-if command -v py >/dev/null 2>&1; then PY=py; else PY=python3; fi
+
+has_requirements() { $1 -c "import PyQt6.QtCore, numpy, scipy" >/dev/null 2>&1; }
+
+pick_python() {
+    if [ -n "${PYTHON:-}" ]; then
+        echo "$PYTHON"
+        return
+    fi
+    local candidates=()
+    if command -v py >/dev/null 2>&1; then
+        candidates+=("py" "py -3.14" "py -3.13" "py -3.12" "py -3.11" "py -3.10")
+    fi
+    candidates+=("python3")
+    local cand
+    for cand in "${candidates[@]}"; do
+        if has_requirements "$cand"; then
+            echo "$cand"
+            return
+        fi
+    done
+}
+
+PY="$(pick_python)"
+if [ -z "$PY" ]; then
+    printf 'verify.sh: no Python here can import the requirements (PyQt6, numpy, scipy).\n'
+    printf '  Install them (py -m pip install -r B20SS/requirements.txt) or name one: PYTHON="py -3.10" bash B20SS/verify.sh\n'
+    exit 2
+fi
+printf 'verify: Python is %s (%s)\n' "$PY" "$($PY -c 'import sys; print(sys.version.split()[0])')"
 if [ "$WIN" = 1 ]; then PRESET="${PRESET:-windows-ucrt64}"; else PRESET="${PRESET:-linux-gcc}"; fi
 BUILD="$OFP/build/$PRESET"
 export MSYS_NO_PATHCONV=1 PYTHONIOENCODING=utf-8 QT_QPA_PLATFORM=offscreen
