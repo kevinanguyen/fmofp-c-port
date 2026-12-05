@@ -47,12 +47,14 @@ one commit).
 tickets to every team, and the interns merge each fix into the team's shared branch. So the numbering starts
 from the scores and is then adjusted, by as little as it takes, so that the tickets of one round (a team's
 worth) are about equally hard, sit in different files and show on different windows, and two tickets that share
-a window fall in different rounds. Record for each entry, when numbers are given, its round.
+a window fall in different rounds. Record for each entry, when numbers are given, its round. A team is four at
+most, so teams of three or two have rounds that start elsewhere: hold the rule for any four numbers in a row
+(two tickets less than four numbers apart never share a file or a window).
 
 Things already known that the numbering must respect:
 
 - `nav-cardinals` (the letters) and any ticket about the same page's circle share the MFD's Navigation page:
-  different rounds.
+  at least four numbers apart.
 
 ## How each one is scored
 

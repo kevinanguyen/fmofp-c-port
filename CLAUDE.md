@@ -3882,6 +3882,9 @@ done before this file existed are condensed from the private session notes.
   are the hand-out order; a round's tickets about equally hard, in different files and windows; tickets that
   share a window in different rounds; independence not relaxed; the interns' pictures from the state "earlier
   rounds fixed"). Not known yet and asked: whether a team is always four.
+- 2026-12-05, Kevin ("a team is going to be 4 interns max"): teams are of up to four, so smaller teams exist.
+  His agent's consequence, in section 9.2 rule 11: the round rules are held for any four numbers in a row, so
+  they hold for teams of two, three and four alike.
 
 ---
 
@@ -3972,6 +3975,10 @@ Section 6's "SSTR authoring" lines are what the building has taught so far.
       the earlier round;
     - the hardest ticket of a round does not always fall to the same seat (tell the humans the seat order if
       it does; rotating seats is theirs to decide).
+    **A team is four interns at most** (Kevin, 2026-12-05), so some teams are three or two and their rounds
+    start at other numbers (1-3, 4-6, ...). Hold the round rules for every team size by holding them for any
+    four numbers in a row: **two tickets whose numbers are less than four apart do not touch the same file or
+    show on the same window**, and tickets that share a window are at least four numbers apart.
     Rule 2 is not relaxed by this: a teammate may be late, so a ticket must still be reproducible whether the
     lower numbers are fixed or not. What the order does give: the state an intern usually starts from, the
     earlier rounds fixed and their own round and the later ones not. Take the interns' expected and actual
