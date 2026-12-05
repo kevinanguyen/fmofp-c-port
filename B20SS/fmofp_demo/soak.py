@@ -102,7 +102,7 @@ def label(command):
         return module
     if "multiprocessing" in command or "spawn_main" in command:
         return "python helper"
-    exe = os.path.basename(parts[0]) if parts else "?"
+    exe = re.split(r"[\\/]", parts[0])[-1] if parts else "?"  # either separator, whatever the host
     return exe[:-4] if exe.lower().endswith(".exe") else exe
 
 
