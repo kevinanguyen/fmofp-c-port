@@ -98,7 +98,7 @@ int main(int argc, char** argv) {
     fmofp::rt::RtProcess process;
     const Status init = process.init(o.rt);
     if (init != Status::kOk) {
-        std::fprintf(stderr, "rt %u: init failed: %s (port %u in use?)\n", o.rt.rt, fmofp::to_string(init),
+        std::fprintf(stderr, "rt %u: init failed: %s (port %u in use, or reserved by the OS?)\n", o.rt.rt, fmofp::to_string(init),
                      static_cast<unsigned>(o.rt.port_base + o.rt.rt));
         return 1;
     }

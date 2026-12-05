@@ -47,6 +47,7 @@ only that display.
 
 import argparse
 import os
+import socket
 import subprocess
 import sys
 import time
@@ -342,6 +343,57 @@ def source_newer_than_binaries(paths):
                     if modified > newest:
                         newest, newest_path = modified, path
     return newest_path
+
+
+# The aircraft's ports: a terminal at port_base + RT (1-31), the controller + 32, the monitor + 33, the command
+# port + 34 (ICD README section 7). port_base itself is not used.
+BUS_PORT_SPAN = 34
+
+
+def blocked_ports(port_base, span=BUS_PORT_SPAN):
+    """The ports of an aircraft at `port_base` that cannot be bound on the loopback right now.
+
+    Windows reserves blocks of a hundred UDP ports at boot for Hyper-V, WSL and Docker (`netsh int ipv4 show
+    excludedportrange protocol=udp`), a different set on each machine and after each restart; a bind inside one
+    fails although no process holds the port, and every C++ partition would then exit at start with an error of
+    its own. Checked before anything is started, so the demo can say what is wrong once.
+    """
+    blocked = []
+    sockets = []
+    try:
+        for port in range(port_base + 1, port_base + span + 1):
+            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            sockets.append(sock)
+            try:
+                sock.bind(("127.0.0.1", port))
+            except OSError:
+                blocked.append(port)
+    finally:
+        for sock in sockets:
+            sock.close()
+    return blocked
+
+
+def free_port_base(start=50000, stop=64900, step=100, span=BUS_PORT_SPAN):
+    """The first base from `start` (in `step`s, below `stop`) whose whole span can be bound, or None."""
+    for base in range(start, stop, step):
+        if not blocked_ports(base, span):
+            return base
+    return None
+
+
+def port_advice(port_base, blocked):
+    """What to tell the user when the bus's ports at `port_base` cannot all be bound."""
+    shown_ports = ", ".join(str(port) for port in blocked[:6]) + (" ..." if len(blocked) > 6 else "")
+    lines = [f"fmofp_demo: {len(blocked)} of the bus's ports at --port-base {port_base} cannot be bound: {shown_ports}",
+             "  another simulator may be running, or the system has reserved the range"]
+    if sys.platform == "win32":
+        lines.append("  (Windows reserves UDP blocks for Hyper-V, WSL and Docker: "
+                     "netsh int ipv4 show excludedportrange protocol=udp)")
+    suggestion = free_port_base()
+    if suggestion is not None:
+        lines.append(f"  try: py -m fmofp_demo --port-base {suggestion}")
+    return "\n".join(lines)
 
 
 def child_env(headless):
@@ -757,6 +809,10 @@ def main(argv=None):
                         help="the six displays' lighting mode, sent on the bus at 0.5 s (their DSP_*_MODE_CMD)")
     args = parser.parse_args(argv)
 
+    blocked = blocked_ports(args.port_base)
+    if blocked:
+        print(port_advice(args.port_base, blocked), file=sys.stderr)
+        return 2
     paths = binaries(args.build or default_build_dir())
     missing = missing_binaries(paths)
     if missing:

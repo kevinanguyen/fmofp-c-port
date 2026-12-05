@@ -121,7 +121,7 @@ int main(int argc, char** argv) {
     fmofp::rt::RtProcess process;
     const Status init = process.init(o.rt);
     if (init != Status::kOk) {
-        std::fprintf(stderr, "airframe: init failed: %s (port %u in use?)\n", fmofp::to_string(init),
+        std::fprintf(stderr, "airframe: init failed: %s (port %u in use, or reserved by the OS?)\n", fmofp::to_string(init),
                      static_cast<unsigned>(o.rt.port_base + kRt));
         return 1;
     }

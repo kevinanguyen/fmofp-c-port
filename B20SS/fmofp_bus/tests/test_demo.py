@@ -96,6 +96,44 @@ class DashboardTest(unittest.TestCase):
         self.assertEqual(TerminalState.NORMAL, dash.latest[(m.TermStatus, m.FcsStatus.RT)].state)
 
 
+class PortCheckTest(unittest.TestCase):
+    """The demo checks its bus's ports before it starts anything (a reserved or taken range gave every C++
+    partition its own start-up error before)."""
+
+    def test_a_taken_port_is_named_and_a_free_base_suggested(self):
+        import socket
+
+        from fmofp_demo import demo as demo_module
+        base = free_port_base(62700)
+        self.assertEqual([], demo_module.blocked_ports(base), "the base the helper chose must be free")
+        holder = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            holder.bind(("127.0.0.1", base + 12))  # where the FMS would answer
+            self.assertEqual([base + 12], demo_module.blocked_ports(base))
+            advice = demo_module.port_advice(base, [base + 12])
+            self.assertIn(str(base + 12), advice)
+            self.assertIn("--port-base", advice)
+        finally:
+            holder.close()
+        self.assertEqual([], demo_module.blocked_ports(base), "the port is free again once released")
+
+    def test_the_demo_refuses_to_start_on_a_blocked_base(self):
+        import socket
+
+        base = free_port_base(62600)
+        holder = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            holder.bind(("127.0.0.1", base + 5))
+            result = subprocess.run([sys.executable, "-m", "fmofp_demo", "--port-base", str(base), "--headless",
+                                     "--seconds", "1"], cwd=B20SS, capture_output=True, text=True, timeout=120,
+                                    env=binary_env())
+        finally:
+            holder.close()
+        self.assertEqual(2, result.returncode, result.stdout + result.stderr)
+        self.assertIn("cannot be bound", result.stderr)
+        self.assertNotIn("init failed", result.stdout + result.stderr, "nothing was started")
+
+
 @needs("FMOFP_BC", "FMOFP_FCS", "FMOFP_NAV", "FMOFP_FMS", "FMOFP_RADAR", "FMOFP_ENGINE")
 @unittest.skipUnless(importlib.util.find_spec("PyQt6"), "PyQt6 is needed for the display programs")
 class DemoRunTest(unittest.TestCase):

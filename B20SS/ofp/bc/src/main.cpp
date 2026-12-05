@@ -291,7 +291,7 @@ int main(int argc, char** argv) {
     static fmofp::bc::BusController bc;  // ~80 KB of buffers; not for the stack
     s = bc.init(o.bc, schedule);
     if (s != Status::kOk) {
-        std::fprintf(stderr, "bc: init failed: %s (port %u in use?)\n", fmofp::to_string(s),
+        std::fprintf(stderr, "bc: init failed: %s (port %u in use, or reserved by the OS?)\n", fmofp::to_string(s),
                      static_cast<unsigned>(o.bc.port_base + o.bc.bc_port_offset));
         return 1;
     }
