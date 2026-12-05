@@ -229,8 +229,11 @@ person may continue it in their next session; when it is green it is rebased ont
   from it, and the fault is planted in the FMS's C++. **Built, reviewed by Kevin and pushed on 2026-12-05**
   (the clean addition `beef5ad` on `port/cpp`, `sstr/nav-cardinals/bug` `ca16f68`, `sstr/nav-cardinals/fix`
   `d868734`, the write-up and pictures in `sstr/nav-cardinals/`; 2 points). Two SSTRs exist; no SSTR is in
-  review on Kevin's machine. Owed by Kevin's agent: the together-check script (section 9.6's last line). Next:
-  Kevin's third description, and whichever descriptions he hands Alee. **Since 2026-12-05 Alee authors SSTRs too,
+  review on Kevin's machine. Owed by Kevin's agent: the together-check script (section 9.6's last line).
+  **Third description received 2026-12-05, "Navigation Display Missing Compass Presentation"** (the MFD's
+  Navigation page with neither its circle nor its letters): **it clashes with `nav-cardinals`** (the same page;
+  the letters are that ticket's) and the circle is fixed Python drawing with no C++ behind it. Put to Kevin
+  (section 7's last entry), nothing built or claimed, awaiting his choice. **Since 2026-12-05 Alee authors SSTRs too,
   with his own agent: section 9 is the method for both agents, and the claims table at the head of
   `sstr/LEDGER.md` says who is building what, where, and with which ICD version. Claim before you build.**
 - **For the day the SSTRs move to the interns' Bitbucket repository** (Kevin, 2026-11-29; nothing to do before
@@ -3508,6 +3511,34 @@ done before this file existed are condensed from the private session notes.
 - *Files*: this file, `sstr/LEDGER.md`.
 - *Tests and numbers*: `verify.sh icd` OK for this entry; the code's gate is the entry above. Meter unchanged,
   37.5 / 37.5 = 100 %.
+
+### 2026-12-05 - the third SSTR description: "Navigation Display Missing Compass Presentation": a clash, put to Kevin - by Kevin's agent
+- *What*: Kevin's third description: on the MFD in Navigation mode the compass presentation is absent (his
+  pictures: the page empty under its title; the page with its circle and four letters). Nothing built, nothing
+  claimed: section 9.2 says a clash and a ticket without an honest C++ cause are both told to the human first.
+- *The clash* (the ledger's independence table): the symptom is on the page `nav-cardinals` owns the letters
+  of. A bug that removed circle and letters would keep the letters away after `nav-cardinals` is fixed: one
+  ticket would need the other. So this ticket can own only the circle.
+- *No C++ behind the circle today*: `draw_nav_page` draws it at a fixed size from nothing (section 6). The
+  Python-era ticket was the old SSTR-003 (`compass_rect = QRectF()`).
+- *Proposed to Kevin, not decided*: (A, recommended) keep two tickets. First make the circle mean something a
+  computer decides: the navigation display's range ring, its range scale (10 to 160 nm) chosen by the mission
+  computer from the distance to the next waypoint and carried in the eight spare bits of `MSN_STATUS`, which
+  the MFD already hears (ICD v1.31, no message or word added); the MFD draws the ring, with its range, only
+  while the mission computer vouches for a scale. Then the fault in the mission computer's C++ (one wrong
+  condition: the scale is never vouched for), in another partition, message and function than `nav-cardinals`.
+  About 2 points (reach 1, trail 3, disguise 2, fix 1, knowledge 2 = 9). Suggested title: "Compass Ring Missing
+  on MFD Navigation Page". (B) join it with `nav-cardinals` into one ticket, "the compass presentation is
+  absent", two causes in two computers, about 5 points, 19 tickets in all. (C) leave it out.
+- *Found while weighing it, for every ticket that shares a window with another*: the interns' copy has every
+  bug in, so on that copy this page shows nothing (Kevin's "actual" picture exactly), and one ticket's fix
+  brings back only its own part. The expected and actual pictures the interns are given must be taken from
+  the all-bugs build with and without that one fix, when all the tickets exist; the pictures made at each
+  ticket's review are single-bug pictures for the review.
+- *CI*: `41c53fe` (the push of `nav-cardinals`) run 47576390284 in progress when this was written; `aafc640`
+  run 47571148695 green.
+- *Files*: this file.
+- *Tests and numbers*: `verify.sh icd` OK (documents only). Meter unchanged, 37.5 / 37.5 = 100 %.
 
 ---
 
