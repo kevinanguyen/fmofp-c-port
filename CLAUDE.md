@@ -110,12 +110,12 @@ person may continue it in their next session; when it is green it is rebased ont
   one unanswered poll in the display e2e on the slow runner, the same code green on the next run, the Linux 3.13
   Python leg red on the flaky `test_weather_radar_live`), `782078f` (the rename and Alee), `8d67afd` (this file and
   `B20SS/verify.sh`), `d82173f` (merge of upstream/main `4c25f52`), `051e57d` (mission computer + comms, ICD v1.16).
-- **ICD** v1.30 since `nav-cardinals`' clean-code addition of 2026-12-05 (the FMS's compass rose: `rose_ssm` and
+- **ICD** v1.31 since `nav-ring`'s clean-code addition of 2026-12-05 (below). v1.30 is `nav-cardinals`' clean-code addition of the same day (the FMS's compass rose: `rose_ssm` and
   `rose_north`, `rose_east`, `rose_south`, `rose_west` in `FMS_FLIGHT_DATA`, 21 words to 25; no message, relay or
   listener added; **RT 13, the MFD, has no free receive subaddress left**, so anything new for the MFD rides in a
   message it already hears). v1.30 was reviewed and pushed on 2026-12-05. **v1.31 is `nav-ring`'s**
   (`MSN_STATUS.nav_range`, the navigation display's range scale, in that message's eight spare bits; nothing
-  added), built on Kevin's machine and on `origin` only once that SSTR is reviewed and pushed; **the next change
+  added), reviewed and pushed on 2026-12-05 too; **the next change
   takes v1.32** (claim it in `sstr/LEDGER.md`'s claims table or here before using it). `B20SS/icd/fmofp_icd.xml`: 28 terminals, 168 message definitions
   (218 after per-terminal expansion), 58 message relays (15 broadcast), 24 block streams (12 layouts, 12 relayed
   copies), 9 mode codes, 89/89 legacy types mapped. The bus controller has a **command port** at `port_base + 34`
@@ -170,7 +170,7 @@ person may continue it in their next session; when it is green it is rebased ont
   before that part: 2-3 overruns with 23 terminals (13 right after the gate), 0 with 22; after it, with the
   optimised build (2026-11-11, section 7): three runs, 1500 frames each, 0 overruns in all three, worst frame 11.5, 9.5 and 9.7 ms (24-26 ms on the debug build the day before), 23/23 answering, 19 scripted commands sent; after unit 29 (2026-11-14, section 7): four runs, 0 overruns in each, worst frame 7.6-8.3 ms, every terminal's worst answer under 1.8 ms; after the repairs of that day, the machine hours into builds: four runs, 0 overruns in each, worst frame 11.7-14.9 ms. **That rise was the machine that afternoon, not the repairs** (measured 2026-11-17, section 7): the code before the repairs and each step after them, flown in turn with two fixed plant seeds, thirty flights: 0 overruns in every one, the five versions' median worst frame 6.8 to 7.6 ms (7.0 before the repairs, 7.4 at the head), the radar computer's mean answer 40 us and its worst 1.0 to 1.6 ms for every version; the one flight flown while the desktop was busy read 18.9 ms. `fmofp_bc --report` now says which terminal held each overrun frame up (section
   5.5).
-- **Tests**: Python 400 OK and 372 gtests with `nav-ring`'s range ring (local until pushed); 397 and 370 with
+- **Tests**: Python 400 OK and 372 gtests with `nav-ring`'s range ring (pushed 2026-12-05); 397 and 370 with
   the compass rose of 2026-12-05 (393 and 368 after Alee's punch
   list phase 1; 390 since the radar start-up report of 2026-11-29; 388 before; `fmofp_bus/tests`, about 75 s on Kevin's machine, 90 s on Alee's); C++
   ctest 2/2 (355 hand-written gtests + generated ICD round-trip tests) on the debug build and on the optimised
@@ -231,18 +231,17 @@ person may continue it in their next session; when it is green it is rebased ont
   reserved: the MFD has no free receive subaddress for a message of its own), the MFD window draws the letters
   from it, and the fault is planted in the FMS's C++. **Built, reviewed by Kevin and pushed on 2026-12-05**
   (the clean addition `beef5ad` on `port/cpp`, `sstr/nav-cardinals/bug` `ca16f68`, `sstr/nav-cardinals/fix`
-  `d868734`, the write-up and pictures in `sstr/nav-cardinals/`; 2 points). Two SSTRs exist; no SSTR is in
-  review on Kevin's machine. Owed by Kevin's agent: the together-check script (section 9.6's last line).
+  `d868734`, the write-up and pictures in `sstr/nav-cardinals/`; 2 points). Owed by Kevin's agent: the together-check script (section 9.6's last line).
   **Third description received 2026-12-05, "Navigation Display Missing Compass Presentation"** (the MFD's
   Navigation page with neither its circle nor its letters): **it clashes with `nav-cardinals`** (the same page;
   the letters are that ticket's) and the circle is fixed Python drawing with no C++ behind it. **Kevin chose
   its own ticket ("Separate ring ticket", section 8): claimed as `nav-ring`, ICD v1.31 reserved**: the circle
   becomes the navigation display's range ring, its scale chosen by the mission computer and carried in
-  `MSN_STATUS`'s spare bits; the fault goes in the mission computer's C++. Built on Kevin's machine
-  2026-12-05 (the clean addition `e506863` on the local `port/cpp`, `sstr/nav-ring/bug` `9e12b7e`,
-  `sstr/nav-ring/fix` `ac00427`, the write-up and pictures in `sstr/nav-ring/`; 2 points);
-  until section 7 says it was reviewed and pushed it is local work awaiting his review. **The next ICD change
-  after it takes v1.32.** **Since 2026-12-05 Alee authors SSTRs too,
+  `MSN_STATUS`'s spare bits; the fault goes in the mission computer's C++. **Built, reviewed by Kevin and
+  pushed on 2026-12-05** (the clean addition `e506863` on `port/cpp`, `sstr/nav-ring/bug` `9e12b7e`,
+  `sstr/nav-ring/fix` `ac00427`, the write-up and pictures in `sstr/nav-ring/`; 2 points). **Three SSTRs exist
+  (`radar-init`, `nav-cardinals`, `nav-ring`); no SSTR is in review on Kevin's machine. The MFD's Navigation
+  page has its two tickets: no third one on that page. The next ICD change takes v1.32.** **Since 2026-12-05 Alee authors SSTRs too,
   with his own agent: section 9 is the method for both agents, and the claims table at the head of
   `sstr/LEDGER.md` says who is building what, where, and with which ICD version. Claim before you build.**
 - **For the day the SSTRs move to the interns' Bitbucket repository** (Kevin, 2026-11-29; nothing to do before
@@ -3622,6 +3621,25 @@ done before this file existed are condensed from the private session notes.
   finds nothing. Not run: the lint and `linux-asan` (CI's, at the push); the NIGHT theme in a live window.
   Meter unchanged, 37.5 / 37.5 = 100 %.
 
+### 2026-12-05 - nav-ring reviewed by Kevin and pushed - by Kevin's agent
+- *What*: Kevin was told the bug, its file and its solution, shown what the intern has to go on (the comment
+  above the line, the header's constants and helper, the field's description, the prompt's `state = NORMAL`
+  beside `nav_range = 0`), the suggested title and description, and the three pictures, and gave the word
+  ("Yes, push it"). Pushed: `port/cpp` (the range ring `e506863`, the ledger and write-up `8a2253f`, this
+  entry), `sstr/nav-ring/bug` (`9e12b7e`) and `sstr/nav-ring/fix` (`ac00427`). The helper branch
+  `sstr/prep/nav-ring` (the same commit as `e506863`) deleted locally, never pushed. `main` was not moved.
+- *Before the push*: `git fetch`: nothing new on `origin` since the claim `92eb731`, and the only other SSTRs
+  there are `radar-init` and `nav-cardinals`, which the together-check and the merge check of the entry above
+  already had in. No rebase.
+- *CI*: `5bc91d8` run 47577045625, `9b020d2` run 47577814580, `3a8265a` run 47578532503 and `92eb731` (the
+  claim) run 47578730532 all green (documents only). The push of `port/cpp` starts a run, the first with ICD
+  v1.31: its lint and `linux-asan` jobs are the checks this machine could not make. To be recorded.
+- *Still owed*: the together-check and merge-check script (section 9.6's last line); three tickets were
+  checked by hand.
+- *Files*: this file, `sstr/LEDGER.md`.
+- *Tests and numbers*: `verify.sh icd` OK for this entry; the code's gate is the entry above. Meter unchanged,
+  37.5 / 37.5 = 100 %.
+
 ---
 
 ## 8. Decisions (append-only: date, who, what, why)
@@ -3969,6 +3987,9 @@ done before this file existed are condensed from the private session notes.
   proposed (section 7): the circle is first made the navigation display's range ring, scaled by the mission
   computer (ICD v1.31, a field in `MSN_STATUS`'s spare bits), and the fault is planted in the mission
   computer's C++. Working name `nav-ring`; it and `nav-cardinals` will be at least four numbers apart.
+- 2026-12-05, Kevin ("Yes, push it"): `nav-ring` is accepted as built (the navigation display's range ring
+  scaled by the mission computer, `MSN_STATUS.nav_range`, ICD v1.31; the vouching statement's two outcomes
+  exchanged as the fault; 2 points) and is pushed.
 
 ---
 
