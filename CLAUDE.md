@@ -4137,6 +4137,16 @@ done before this file existed are condensed from the private session notes.
 - 2026-12-05, Alee ("Yes, add it", punch list C4, the question put to Kevin on 2026-11-14 and unanswered): the
   optimised build is a leg of the gate. `bash B20SS/verify.sh` builds and tests `<preset>-release` after the debug
   preset and runs the Python suite against it; `verify.sh fast` is the old gate. Kevin may overrule.
+- 2026-12-05, Alee (four answers on the production punch list's phase 3, health and built-in test; Kevin may
+  overrule any): (1) a partition's built-in test can fail: continuous checks every frame (a producer's data
+  FAILURE_WARNING for over a second, a non-finite output, repeated malformed commands) and a known-answer test
+  when a self-test is commanded (the partition's own logic on a fixed input against a stored answer); a failure
+  latches until a reset or a passing self-test. Stale inputs stay DEGRADED and never unhealthy, so a waiting radar
+  reads healthy (`radar-init` relies on it). (2) A probe of a system the aircraft does not have answers ABORT
+  (could not run), not PASS: no ICD change. (3) Per-terminal BIT words (mode code 19) go into the avionics LRU
+  table under ICD v1.32, claimed in `sstr/LEDGER.md` before building so that the next SSTR takes v1.33. (4) Each
+  is a departure from the frozen Python (its BIT never failed: a health signal that cannot fail is unusable), with
+  its row in the ICD README section 2.
 
 ---
 
