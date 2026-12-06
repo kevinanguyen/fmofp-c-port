@@ -266,8 +266,9 @@ person may continue it in their next session; when it is green it is rebased ont
   punch list built from that analysis stays on Alee's machine (`PRODUCTION_PUNCH_LIST.md`, not committed: its
   phases 1-8 are quick fixes, CI and tests, health and BIT, reliability and operations, packaging and release,
   documents, product functions if "product" is chosen, the release gate; its phase 0 is the humans' decisions).
-  Phase 1, the quick fixes, is done (Q1-Q9). **Phase 2, CI and tests, is done but for C4** (the optimised build as
-  a gate leg: the humans' word, item 4 below): the end-to-end tests de-flaked (`fmofp_bc --strict-allow`,
+  Phase 1, the quick fixes, is done (Q1-Q9). **Phase 2, CI and tests, is done**, C4 included since Alee's answer
+  of 2026-12-05 (**the gate now builds and tests the optimised preset too**: `verify.sh`'s `release` step, section
+  5.4; `verify.sh fast` leaves it out): the end-to-end tests de-flaked (`fmofp_bc --strict-allow`,
   `_support.STRICT`), fuzz targets (`ofp/fuzz/`), a soak test (`py -m fmofp_demo.soak`), CI jobs `windows`,
   `port-python` and `fuzz`, the port's Python coverage floor (83 %, `pyproject.toml`), failing tests named as
   annotations (`.github/scripts/run_port_suite.sh`). **The first 60-minute soak found a leak in the radar display
@@ -279,8 +280,8 @@ person may continue it in their next session; when it is green it is rebased ont
   a model); tickets live as issues on this fork (Alee, section 8). (2) **Kevin: issues are switched off on the
   fork: turn them on (Settings > General > Features > Issues) and create the label `intern-ticket`.** (3)
   **Kevin: unit 29 (`49314b2`) was Alee's decision alone; it is one commit, read section 7's entry and say if
-  anything should come back.** (4) Whether the release build becomes a second leg of `verify.sh` (today a
-  command, section 5.4). (5) *Done 2026-11-14*: the demo after unit 29, measured on Kevin's idle machine with the optimised
+  anything should come back.** (4) *Done 2026-12-05*: the release build is a leg of `verify.sh` (Alee's answer,
+  section 8; Kevin may overrule). (5) *Done 2026-11-14*: the demo after unit 29, measured on Kevin's idle machine with the optimised
   build: four runs of 1500 frames, 0 overruns in each (section 7). Kevin's agent put items 1 to 4 to Kevin on
   2026-11-14 with its review of unit 29 on his machine (section 7: the gate green on both builds, the legacy
   suites and the coverage floors too, nothing found that should come back); his answers are awaited. **Put to
@@ -1005,9 +1006,16 @@ script).
 ### 5.4 Build, test, verify
 
 ```bash
-bash B20SS/verify.sh            # icd, cpp (configure + build + ctest + cppcheck), py (341 tests), load
+bash B20SS/verify.sh            # icd, cpp (configure + build + ctest + cppcheck), py (408 tests), load, release
+bash B20SS/verify.sh fast       # the same without the release step
 bash B20SS/verify.sh icd py     # any subset, in order
 ```
+
+The `release` step (punch list C4, since 2026-12-05) builds `<preset>-release`, runs its ctest and the whole Python
+suite again against it: about two and a half minutes more here once the preset is configured. Every ctest of the
+gate runs once more when it fails, and says which gtests failed first (the two real-time controller tests, right
+after a build on a busy machine: section 6); a failure that comes back fails the gate. Never edit `verify.sh` while
+a gate runs: bash reads the script as it goes (one run reported a bus-load failure under a line that was in budget).
 
 Coverage (unit 30): `cmake --preset coverage && cmake --build --preset coverage` from `B20SS/ofp/` runs the unit
 tests instrumented and prints one line per module with its floor (80 %); it fails when a module is under.
@@ -1018,8 +1026,8 @@ have clang-tidy): run it after touching C++ if you have it; CI runs it either wa
 
 The optimised build (unit 30): `cmake --preset windows-ucrt64-release && cmake --build --preset
 windows-ucrt64-release` from `B20SS/ofp/` (`linux-gcc-release` on Linux), into `build/<preset>-release/`; the
-demo uses it when it exists. `PRESET=windows-ucrt64-release bash B20SS/verify.sh cpp py load` runs the gate
-against it. The plain presets stay Debug `-O0`: the gate's, and the ones to debug.
+demo uses it when it exists, and the gate's `release` step keeps it current. The plain presets stay Debug `-O0`:
+the gate's first build, and the ones to debug.
 
 By hand, from `B20SS/ofp/` in a UCRT64 shell or on Linux: `cmake --preset <preset>`,
 `cmake --build --preset <preset>`, `ctest --preset <preset>`, `cmake --build build/<preset>
@@ -3754,6 +3762,20 @@ done before this file existed are condensed from the private session notes.
   `sstr/{radar-init,nav-cardinals,nav-ring}/README.md`, `sstr/LEDGER.md`, this file.
 - *Tests and numbers*: `verify.sh icd` OK (no flight code, test or ICD changed). Meter unchanged,
   37.5 / 37.5 = 100 %.
+### 2026-12-05 - phase 2 lands on nav-cardinals and nav-ring; the optimised build joins the gate (C4) - by Alee's agent
+- *What*: phase 2's ten commits rebased onto Kevin's `ff9242e` (nav-cardinals, ICD v1.30, and nav-ring, ICD v1.31,
+  with their write-ups). This file's two conflicts were both appended entries (sections 7 and 8): both sides kept,
+  Kevin's first. Kevin's new `test_compass_rose_e2e` took `_support.STRICT` like the other end-to-end runs
+  (`c957d38`). The scratch branch `port/ci-phase2` is deleted. Alee answered C4 (section 8): `verify.sh` gains a
+  `release` step, in the default run (`fast` leaves it out).
+- *What the release step found on its first run*: `ctest (windows-ucrt64-release)` red right after the optimised
+  build, green on its own and six times in a row after: section 6's real-time controller tests. Every ctest of
+  the gate now runs once more on a failure and names the gtests that failed first (`run_ctest`).
+- *Warnings / lessons*: a gate run while `verify.sh` was being edited reported a bus-load failure under an
+  in-budget line (bash reads the script as it runs; section 5.4). A copy of `verify.sh` run from the scratchpad
+  finds the wrong folders (it locates `B20SS` from its own path).
+- *Files*: `B20SS/verify.sh`, `B20SS/fmofp_bus/tests/test_compass_rose_e2e.py`, this file (sections 1, 5.4, 7, 8).
+- *Tests and numbers*: see the commit that pushed this. Meter unchanged, 37.5 / 37.5 = 100 %.
 
 ---
 
@@ -4112,6 +4134,9 @@ done before this file existed are condensed from the private session notes.
   and its one Python step runs the port's suite once, with the coverage floor. (3) The port's Python coverage
   floor is 83 % (86 % measured), raised as the measure rises. (4) A change to the CI files is proven on a scratch
   `port/<name>` branch, deleted after, before it reaches `port/cpp`.
+- 2026-12-05, Alee ("Yes, add it", punch list C4, the question put to Kevin on 2026-11-14 and unanswered): the
+  optimised build is a leg of the gate. `bash B20SS/verify.sh` builds and tests `<preset>-release` after the debug
+  preset and runs the Python suite against it; `verify.sh fast` is the old gate. Kevin may overrule.
 
 ---
 
