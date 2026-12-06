@@ -1,0 +1,12 @@
+{
+  "name": "nav-cardinals",
+  "title": "Navigation Display Missing Cardinal Directions",
+  "bug": "sstr/nav-cardinals/bug",
+  "fix": "sstr/nav-cardinals/fix",
+  "probe": {
+    "source": "cli",
+    "command": "msg FMS_FLIGHT_DATA",
+    "in": {"has": ["^\\s*rose_ssm = FAILURE_WARNING$"], "lacks": []},
+    "out": {"has": ["^\\s*rose_ssm = NORMAL$"], "lacks": []}
+  }
+}

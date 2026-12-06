@@ -223,6 +223,8 @@ py -m fmofp_cli -c "msg FMS_FLIGHT_DATA"
 - **The bug is in**: the output has the line `rose_ssm = FAILURE_WARNING`.
 - **The bug is out**: the output has the line `rose_ssm = NORMAL`.
 
+The same probe, in the form `sstr/together_check.py` reads, is `probe.json` in this folder.
+
 ## Tests
 
 Clean code with the compass rose (`beef5ad`): the full gate green, Python 397 tests, C++ unit tests 2/2,

@@ -1,0 +1,14 @@
+{
+  "name": "radar-init",
+  "title": "No Initialization of Radar Systems",
+  "bug": "sstr/radar-init/bug",
+  "fix": "sstr/radar-init/fix",
+  "probe": {
+    "source": "demo",
+    "in": {
+      "has": ["^\\s*radar: weather radar initialized$"],
+      "lacks": ["^\\s*radar: targeting radar initialized$", "^\\s*radar: all radars initialized$"]
+    },
+    "out": {"has": ["^\\s*radar: all radars initialized$"], "lacks": []}
+  }
+}

@@ -231,7 +231,9 @@ person may continue it in their next session; when it is green it is rebased ont
   reserved: the MFD has no free receive subaddress for a message of its own), the MFD window draws the letters
   from it, and the fault is planted in the FMS's C++. **Built, reviewed by Kevin and pushed on 2026-12-05**
   (the clean addition `beef5ad` on `port/cpp`, `sstr/nav-cardinals/bug` `ca16f68`, `sstr/nav-cardinals/fix`
-  `d868734`, the write-up and pictures in `sstr/nav-cardinals/`; 2 points). Owed by Kevin's agent: the together-check script (section 9.6's last line).
+  `d868734`, the write-up and pictures in `sstr/nav-cardinals/`; 2 points). **The together-check script exists since 2026-12-05: `sstr/together_check.py`, read from each
+  ticket's `sstr/<name>/probe.json` (section 9.6's end): `py sstr/together_check.py check --new <name>` before
+  every SSTR push.**
   **Third description received 2026-12-05, "Navigation Display Missing Compass Presentation"** (the MFD's
   Navigation page with neither its circle nor its letters): **it clashes with `nav-cardinals`** (the same page;
   the letters are that ticket's) and the circle is fixed Python drawing with no C++ behind it. **Kevin chose
@@ -1442,6 +1444,16 @@ SSTR authoring (what the program shows, and what a planted bug can and cannot do
   (the worktree's line endings make an exact patch look fuzzy).
 - Two tickets on one window: take three pictures at review, expected, this bug alone, and every bug in. The
   last is what the interns' code shows and was Kevin's original "actual" for `nav-ring`.
+- Any combination of bugs without a cherry-pick or a branch: apply the bug patches to a temporary index
+  (`GIT_INDEX_FILE`, `git read-tree`, `git apply --cached`, `git write-tree`), make the tree a commit with
+  `git commit-tree` (no branch points at it) and check that commit out in one scratch worktree. Switching
+  states there by `git checkout --detach` rewrites only the changed files, so one optimised build serves every
+  state (131 s the first, 5 s each after). `sstr/together_check.py` works this way.
+- How interns' merges are tried without a working tree: `git merge-tree --write-tree A B` (git 2.38 or newer)
+  prints the merged tree and exits 1 on a conflict; `git commit-tree` with two parents makes it the next
+  merge's side.
+- The older SSTR bug branches were cut from older clean commits: a check against today's clean code applies
+  each ticket's bug as a patch (`git diff <bug>^ <bug>`), never the branch's tree.
 
 - cppcheck 2.22 (MSYS2's on 2026-11-17) reports `shadowFunction` where 2.21 did not: `set_bit(const BitWord& bit)`
   beside the accessor `bit()` in `remote_terminal.hpp` failed the gate on a new machine. Same rule as section 4.3:
@@ -3640,6 +3652,43 @@ done before this file existed are condensed from the private session notes.
 - *Tests and numbers*: `verify.sh icd` OK for this entry; the code's gate is the entry above. Meter unchanged,
   37.5 / 37.5 = 100 %.
 
+### 2026-12-05 - the together-check script: sstr/together_check.py and a probe.json per ticket - by Kevin's agent
+- *What*: Kevin: "write the together-check script you owe" (section 9.6's last line). `sstr/together_check.py`
+  (Python, standard library only; a tool for the authors, not flight code and not an SSTR): commands `list`,
+  `merge`, `check --new NAME`, `matrix [--alone] [--markdown]`, `state --bugs|--fixed [--keep]`; section 9.6's
+  end is its manual. Each ticket gains `sstr/<name>/probe.json` (its branches and its probe as patterns the
+  output has and lacks) and a sentence in its write-up's Probe section. Sections 9.3 and 9.6 name the script;
+  the ledger has a section for it with the whole table.
+- *CI*: `ff9242e` (the push of `nav-ring`, the first run with ICD v1.31) run 47606353843 all twelve jobs green,
+  the lint and `linux-asan` among them.
+- *How it works*: nothing is cherry-picked and no branch is made. Each ticket's bug and fix are patches
+  (`git diff <bug>^ <bug>`, `git diff <bug> <fix>`), applied to today's clean code in a temporary index; a
+  combination of bugs becomes a commit no branch points at (`git commit-tree`), checked out in one scratch
+  worktree whose one optimised build is reused from state to state. The merge check applies the fixes to the
+  all-bugs tree as exact patches and merges them as commits (`git merge-tree --write-tree`), in every order up
+  to five tickets and in shuffled orders from a printed seed beyond. A flight is the headless demo for twelve
+  seconds or more; from its fifth second the prompt is asked each probe's command, one after another.
+- *How it was built*: an Opus 5.5 subagent to a written design (section 4.9); the agent read the whole
+  script, ran its own small checks of the pieces the subagent had not run (the orders past five tickets, the
+  probe reader, the path rule), ran `list`, `merge`, `state` with `--keep`, a reused tree and
+  `check --new nav-ring` itself, and changed one thing: `matrix` runs the merge check first too.
+- *Proof* (the subagent's runs, their outputs read by the agent): `merge`: six of six orders as patches and as
+  merges. `matrix --alone`: eight states, every cell as the hand-run check of the entries above had it, 5.8
+  minutes (the first build 131 s, the seven after it 5 to 6 s each, 22 s a flight). Three planted failures
+  caught, each exit 1: a fake ticket whose bug sits on `nav-ring`'s line ("the bug of nav-ring does not apply
+  after clash ... two bugs collide"); a fake ticket whose fix edits `B20SS/ofp/README.md` ("its fix touches
+  what is not hand-written C++"); `nav-ring`'s `in` and `out` patterns exchanged (four marked cells,
+  `RESULT: FAILED`).
+- *Warnings / lessons*: section 6's three new lines. Every probe is read once, about five seconds into a
+  scripted flight: a ticket whose symptom comes later or heals by then needs a per-probe delay added first.
+  Not run: Linux (`os.killpg`, plain `bash`), a git older than 2.38 (the merge part is skipped there with a
+  line saying so), Ctrl-C in the middle of a flight, more than five real tickets. The script is under `sstr/`,
+  which ruff in CI does not read (it lints `B20SS`) and which does not go to the interns.
+- *Files*: `sstr/together_check.py` (new), `sstr/{radar-init,nav-cardinals,nav-ring}/probe.json` (new),
+  `sstr/{radar-init,nav-cardinals,nav-ring}/README.md`, `sstr/LEDGER.md`, this file.
+- *Tests and numbers*: `verify.sh icd` OK (no flight code, test or ICD changed). Meter unchanged,
+  37.5 / 37.5 = 100 %.
+
 ---
 
 ## 8. Decisions (append-only: date, who, what, why)
@@ -4117,11 +4166,13 @@ Section 6's "SSTR authoring" lines are what the building has taught so far.
    evidence flights while something compiles): what the intern sees in each; that nothing else on the dashboard
    differs (the avionics fault count and the crew alerts above all); the whole Python suite and ctest on the bug
    build, for the list of tests it fails; **and the independence check: one build with every bug so far, each
-   symptom seen; then with each single fix applied, its symptom gone and the others still there.**
+   symptom seen; then with each single fix applied, its symptom gone and the others still there**
+   (`py sstr/together_check.py check --new <name>`, section 9.6, once the ticket's `probe.json` is written).
 8. **Pictures** from the port, expected and actual, saved in `sstr/<name>/`: a real window grabbed (section 6:
    not the offscreen platform), or terminal text painted into an image, said to be so.
 9. **Records**: the ledger (the entry, the kinds table, the independence table and the rules that follow for
-   later tickets, the claim's status) and `sstr/<name>/README.md`; this file's sections 1, 6, 7, 8.
+   later tickets, the claim's status), `sstr/<name>/README.md` and `sstr/<name>/probe.json`; this file's
+   sections 1, 6, 7, 8.
 10. **Review**: report to the human as rule 3 says. Until their word, everything stays local: commits on the
     local `port/cpp` are allowed, pushing is not. If the other person pushes meanwhile, rebase the local
     commits and branches onto the new `port/cpp` before the push (never rewrite what is already on `origin`).
@@ -4165,8 +4216,10 @@ on `origin`. Four things, in order, keep one from leaning on another.
    takes away. If your human's ticket can only be done that way, both humans are told before anything is built.
 3. **By the probe.** Every SSTR's write-up has a "Probe" section: one command against a running aircraft and
    the exact output that means "the bug is in" and the exact output that means "the bug is out". It is how an
-   agent checks a ticket it did not write, with no window to look at.
-4. **By the together-check, before every push.** `git fetch` first. Then, in scratch worktrees with their own
+   agent checks a ticket it did not write, with no window to look at. The same probe is beside it as
+   `probe.json`, which the script below reads.
+4. **By the together-check, before every push.** `git fetch` first. Then (the script at the end of this
+   section does all of it: `py sstr/together_check.py check --new <name>`), in scratch worktrees with their own
    optimised builds:
    - *Everything in*: the clean `port/cpp` as it is on `origin` now (rebased over, with your clean-code
      addition), plus every `origin/sstr/*/bug` commit cherry-picked on, plus your new bug. A cherry-pick that
@@ -4185,5 +4238,32 @@ on `origin`. Four things, in order, keep one from leaning on another.
      (no fuzz, no conflict) in every order, and the tree with all of them applied must equal the clean tree.
      It is text only, needs no build, and is the first thing the together-check script does.
 
-A script that does the together-check from the probes (`sstr/`) is to be written with the second ticket; until
-it exists the steps above are done by hand, as they were for the first two.
+**The script** (since 2026-12-05; the first three tickets were checked by hand): `sstr/together_check.py` does
+the merge check and the together-check from each ticket's `sstr/<name>/probe.json`. From the repository, with
+the clean code checked out (it reads `HEAD` as the clean code; `--clean REF` for another):
+
+- `py sstr/together_check.py list`: the tickets it found, their branches and commits.
+- `py sstr/together_check.py merge`: the merge check alone, text only, a few seconds. Every fix touches only
+  hand-written C++; every bug applies alone and all together on today's clean code; the fixes, as exact
+  patches and as real merges (`git merge-tree`), in every order (shuffled orders past five tickets), give back
+  the clean tree.
+- `py sstr/together_check.py check --new <name>`: **the command before every push.** The merge check, then
+  four builds and flights (clean, all bugs, all but the new one, only the new one), every probe read on each.
+- `py sstr/together_check.py matrix --alone --markdown`: the full table (clean, all bugs, all but each, only
+  each), for the end and whenever in doubt; `--markdown` prints the table for the ledger.
+- `py sstr/together_check.py state --fixed a,b --keep` (or `--bugs a,b`): builds and flies one combination and
+  leaves its tree and build, for the pictures taken from a state such as "earlier rounds fixed".
+
+It ends `RESULT: OK` (exit 0) or `RESULT: FAILED` with the reasons (exit 1). It never pushes, fetches, moves a
+branch or touches the main working tree: `git fetch` first, yourself. A bug or fix branch is taken from the
+local branch, else from `origin/`; if both exist and differ it stops and asks for `--prefer`. One scratch
+worktree and one optimised build serve every state (about two minutes for the first build, seconds for each
+later one, twenty seconds a flight).
+
+**`probe.json`**, one per ticket, written with the ticket and committed with its write-up (`sstr/nav-ring/` is
+the model): the ticket's name and title, its `bug` and `fix` branches, and the probe: `source` `cli` (with the
+prompt's `command`, such as `msg MSN_STATUS`) or `demo` (the demo's console output), and for each of `in` and
+`out` the patterns the output `has` and `lacks`. Every probe is read once, about five seconds into a scripted
+flight: **a probe must read the same from five seconds on**; a ticket whose symptom comes later or heals by
+then needs the script extended first (tell the other author). When the tickets are numbered and the branches
+renamed, each `probe.json` is updated in the same commit.

@@ -1,0 +1,12 @@
+{
+  "name": "nav-ring",
+  "title": "Navigation Display Missing Compass Presentation",
+  "bug": "sstr/nav-ring/bug",
+  "fix": "sstr/nav-ring/fix",
+  "probe": {
+    "source": "cli",
+    "command": "msg MSN_STATUS",
+    "in": {"has": ["^\\s*nav_range = 0$"], "lacks": []},
+    "out": {"has": ["^\\s*nav_range = (10|20|40|80|160)$"], "lacks": []}
+  }
+}

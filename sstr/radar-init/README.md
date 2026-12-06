@@ -157,6 +157,8 @@ Read the lines between `start-up report:` and the first line that begins `t=`.
 - **The bug is in**: exactly one line begins `  radar:`, and it is `  radar: weather radar initialized`.
 - **The bug is out**: six lines begin `  radar:`, the last of them `  radar: all radars initialized`.
 
+The same probe, in the form `sstr/together_check.py` reads, is `probe.json` in this folder.
+
 ## Tests
 
 Clean code with the start-up report (`cd811d0`): the full gate green, Python 390 tests, C++ unit tests 2/2,

@@ -27,6 +27,27 @@ pushed; never delete a line.
 | nav-cardinals | Navigation Display Missing Cardinal Directions | Kevin | 2026-12-05 | `partitions/fms/src/flight_management.cpp`, a new `fill_compass_rose()`; five new fields `rose_*` in `FMS_FLIGHT_DATA` | The N, E, S, W letters on the MFD's Navigation page; the `rose_*` fields | Nothing else: every other field of `FMS_FLIGHT_DATA` is untouched | v1.30 | pushed 2026-12-05 |
 | nav-ring | Navigation Display Missing Compass Presentation | Kevin | 2026-12-05 | `partitions/mission/src/mission_computer.cpp`, where `MSN_STATUS` is filled: the line that vouches for the navigation display's range scale; one new field `nav_range` in the eight spare bits of `MSN_STATUS` | The ring (circle) on the MFD's Navigation page and its range label; the `nav_range` field | Nothing else: the letters on that page are `nav-cardinals`' and stay; every other field of `MSN_STATUS` is untouched | v1.31 | pushed 2026-12-05 |
 
+## The check script
+
+`together_check.py` in this folder does the merge check and the together-check of the root `CLAUDE.md`'s
+section 9.6 (its end lists the commands). It reads each ticket's `<name>/probe.json`, so **a ticket without a
+`probe.json` is not checked: write it with the ticket.** Before every SSTR push:
+`py sstr/together_check.py check --new <name>`, and paste its table into the ticket's entry below.
+
+The whole table by script on 2026-12-05 (`matrix --alone`, three tickets, eight builds and flights, 5.8
+minutes; the merge check before it: six of six orders as exact patches and as real merges):
+
+| state | builds | flies | nav-cardinals | nav-ring | radar-init |
+|---|---|---|---|---|---|
+| clean | yes | 25/25 | out | out | out |
+| all bugs | yes | 25/25 | in | in | in |
+| all but nav-cardinals | yes | 25/25 | out | in | in |
+| all but nav-ring | yes | 25/25 | in | out | in |
+| all but radar-init | yes | 25/25 | in | in | out |
+| only nav-cardinals | yes | 25/25 | in | out | out |
+| only nav-ring | yes | 25/25 | out | in | out |
+| only radar-init | yes | 25/25 | out | out | in |
+
 ## How the branches are laid out
 
 | Branch | What it is |

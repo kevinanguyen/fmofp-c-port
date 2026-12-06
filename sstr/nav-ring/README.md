@@ -185,6 +185,8 @@ py -m fmofp_cli -c "msg MSN_STATUS"
 - **The bug is in**: the output has the line `nav_range = 0`.
 - **The bug is out**: the output has `nav_range = 10` (or 20, 40, 80, 160).
 
+The same probe, in the form `sstr/together_check.py` reads, is `probe.json` in this folder.
+
 ## Tests
 
 Clean code with the range ring (`e506863`): the full gate green, Python 400 tests, C++ unit tests 2/2,
