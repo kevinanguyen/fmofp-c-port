@@ -3843,6 +3843,15 @@ done before this file existed are condensed from the private session notes.
   and the tests' port bases are shared: a second gate's `test_demo` failed with "28 of the bus's ports cannot be
   bound" while the first held them). A first background launch that looks dead may still be running: list the
   processes before launching again. An empty heredoc given to `py -` hung a tool call (section 4.8 stands).
+- *CI*: `581effa` run 48694348943: 13 of 15 jobs green (the lint, `linux-asan`, coverage, `linux-gcc-release`, fuzz and
+  every Python leg among them), **two red, neither read to its cause**. (1) `C++ OFP (linux-gcc)`, step `cppcheck`: the
+  same step failed on `30d0164` (run 48678480633), so `port/cpp` was red there before this commit; the finding is in
+  the job log, which needs a GitHub login (the API says only exit code 1), and cppcheck 2.21 here, also with Linux
+  defines over the phase 3 files, finds nothing: **open, whoever has a login reads it**. (2) `Windows C++ and port
+  suite (Python 3.10)`, `test_recorder_e2e.test_the_tables_fill_from_the_bus`: `fcs_data` 10 rows against 60
+  (the recorder saw about the first 50 of 400 frames); the same test passed on the 3.13 Windows leg of the same run
+  and in the local gate on both builds, and nothing changed here touches the recorder: **taken as a timing flake on
+  the slow runner, not proven** (a rerun of the job would show it).
 - *Files*: `B20SS/fmofp_display/weather_fast.py`, `B20SS/fmofp_bus/tests/test_weather_fast.py`,
   `B20SS/ofp/partitions/common/{include/fmofp/rt/rt_process.hpp, src/rt_process.cpp}`, the 18 partitions' `src/main.cpp`,
   `B20SS/ofp/tests/rt_process_test.cpp`, `B20SS/ofp/{README.md, docs/DEBUGGING.md}`, `PRODUCTION_READINESS.md`, this
