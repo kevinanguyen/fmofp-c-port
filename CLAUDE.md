@@ -275,7 +275,10 @@ person may continue it in their next session; when it is green it is rebased ont
   window** (432 MB to 1,578 MB in an hour; everything else flat): phase 4's to fix (section 7). **Phase 3, health
   and built-in test, is done** (H1-H4, 2026-12-10, section 7): a partition's built-in test can fail, and a failure
   reaches the EICAS. H5, the fitness check, waits on the humans: it is `TICKETS.md`'s example ticket OFP-001.
-  The phase needed no ICD change, so **v1.32 is free again**. Phase 4 next.
+  The phase needed no ICD change, so **v1.32 is free again**. **Phase 4, first part (2026-12-10, section 7)**: the radar
+  window's colour tables are pruned (the hour-long soak's growth: cause found, no new soak flown yet) and a partition exits
+  with code 3 after 30 s with no controller (`FMOFP_BUS_LOST_S`, 0 = off). Phase 4's rest: restarting a dead partition, a
+  terminal that resynchronises when the controller restarts, timing headroom, the command port's access.
 - **Open work / claims**: none; no `wip/` branch. **CI**: `linux-asan` was red on its Build step from unit 37
   (`2fbc4b0`) to unit 38 (`314431a`), every other job green; repaired 2026-11-23 (section 7). **Waiting on the humans, outside the
   meter**: (1) the ticket format: `ofp/docs/TICKETS.md` is still marked DRAFT, with five questions for Alee and
@@ -3802,6 +3805,52 @@ done before this file existed are condensed from the private session notes.
 - *Tests and numbers*: `verify.sh` (icd cpp py load release) OK before `test_built_in_test_e2e` was added, Python
   409 OK on both builds; that test then passed alone on both (410 in all). ctest 5/5, cppcheck and clang-tidy
   clean, worst minor frame 8760 us. Meter unchanged, 37.5 / 37.5 = 100 %.
+
+### 2026-12-10 - production punch list, phase 4 (first part): the radar window's colour leak; a partition notices a lost controller - by the agent of the session on `claude/fmofp-c-port-pull`
+- *What was asked*: an in-depth analysis of the repository and a repair of what keeps it from being operational and
+  production-ready. Read first: `PRODUCTION_READINESS.md` (2026-12-05), section 1 and the log since. Its findings 3,
+  4, 6, 9 to 13 and 16 are closed by phases 1 to 3 (checked: the gate on `30d0164`, below). **Open and not mine to
+  decide**: finding 1 (what "production" means), finding 2 (the proprietary `LICENSE` beside GPL PyQt6), and so
+  findings 14, 15 and 17 (releases, the 89 MB of bundled packages, the frozen Python's future). Open and left
+  alone: finding 8 (the command port has no authentication; it would change the frame protocol, and the bus binds
+  to loopback only), finding 7 (timing headroom: 8760 of 10000 us; `PLANT_SENSORS` as one broadcast saves about
+  1 ms a frame) and the rest of finding 5 (a supervisor that restarts a partition that died).
+- *The radar window's leak* (the phase 2 soak's finding, "432 MB to 1,578 MB in an hour"): found by reading, not by
+  a new soak. The frozen `WeatherRadarDisplay` stores a `QColor` for every precipitation and VIL reading it draws
+  (`_particle_colors`, `weather_radar_display.py` lines 2211 and 3075) and its five-second sweep
+  (`_periodic_cleanup`) pops the storm cells' colours only (line 3235). `radar_feed` names each scan's readings
+  anew (`wx<scan>v<version>`), so the two tables grew by a few thousand colours a scan. `fmofp_display/weather_fast.py`
+  now replaces `_periodic_cleanup` too (the frozen sweep, then `prune_particle_colors`: the colours of every
+  particle group that is gone are dropped); `uninstall()` puts it back; a failure in the pruning is logged once and
+  never stops the sweep. The frozen file is not edited.
+- *A partition notices a lost controller* (finding 5, its first half): `RtProcess` counts the time `poll()` waited
+  with nothing arriving (any datagram, junk included, ends the silence); `controller_lost()` is true at
+  `RtProcessConfig::lost_after`, 30 s by default; each of the 18 partitions' mains prints `<name>: no bus
+  controller for 30 s, exiting` and returns 3. A launcher killed during a flight no longer leaves a day of orphans.
+  `FMOFP_BUS_LOST_S` overrides the limit at `init()` (whole seconds; 0 turns it off; anything but a plain number
+  is ignored): **a controller or a partition held under gdb needs it** (`ofp/docs/DEBUGGING.md`, section 5's
+  table). The test stub `fmofp_rt_stub` has no check. Not done: restarting a partition that died, and a terminal
+  that resynchronises when the controller restarts (ICD README section 12).
+- *Evidence*: gtests for the count, the reset by any datagram, the zero limit, the default and the environment's
+  eight cases; `test_weather_fast` has five new tests (the frozen sweep leaves the colours: if it is ever repaired
+  that test says the replacement can go; the replacement drops them and keeps the drawn ones; 300 scans leave the
+  tables at 4 and 5 entries; a failing prune does not stop the sweep; `uninstall`). A real process: `fmofp_comms`
+  with no controller and `FMOFP_BUS_LOST_S=2` exits 3 after 2 s; with 0 it ran until stopped.
+- *Not verified*: that the memory growth is gone in a live window over an hour. The cause is read from the code and
+  held by the tests above, but no new soak was flown (`py -m fmofp_demo.soak`, section 5.5): run one before
+  calling it closed.
+- *Warnings / lessons*: **never start `verify.sh` twice at once** (the debug and optimised builds, the build folders
+  and the tests' port bases are shared: a second gate's `test_demo` failed with "28 of the bus's ports cannot be
+  bound" while the first held them). A first background launch that looks dead may still be running: list the
+  processes before launching again. An empty heredoc given to `py -` hung a tool call (section 4.8 stands).
+- *Files*: `B20SS/fmofp_display/weather_fast.py`, `B20SS/fmofp_bus/tests/test_weather_fast.py`,
+  `B20SS/ofp/partitions/common/{include/fmofp/rt/rt_process.hpp, src/rt_process.cpp}`, the 18 partitions' `src/main.cpp`,
+  `B20SS/ofp/tests/rt_process_test.cpp`, `B20SS/ofp/{README.md, docs/DEBUGGING.md}`, `PRODUCTION_READINESS.md`, this
+  file. No ICD change (v1.32 stays free).
+- *Tests and numbers*: baseline `bash B20SS/verify.sh` on `30d0164` (no change): OK (icd cpp py load release),
+  Python 410 OK on both builds, ctest 5/5, cppcheck clean, 111 messages for 25 terminals, 8760 us. After the change: `verify.sh` OK (icd cpp py load release), Python 415 OK on both builds (was 410: five in
+  `test_weather_fast`), ctest 5/5 on both (the gtests for the watchdog included), cppcheck clean, `lint: OK (45
+  flight sources, no finding)`, the same 111 messages and 8760 us. Meter unchanged, 37.5 / 37.5 = 100 %.
 
 ---
 

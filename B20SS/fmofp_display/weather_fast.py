@@ -15,12 +15,17 @@ then lays that image down once. Laying one pass down n times is what painting th
 "over" operator being associative, so the picture is the frozen one to within the rounding of eight-bit colour
 (fmofp_bus/tests/test_weather_fast.py holds the two against each other). The ids are looked up in a set.
 
+The third method is the five-second cleanup: the frozen sweep releases the storm cells' colours and no others, so
+the precipitation and VIL colours, which the feed's new scan names never reuse, grew without end in
+the radar window (20 MB a minute, 1.5 GB at the hour). The replacement runs the frozen sweep and then drops the
+colours of every particle group that is gone.
+
 The image is painted again when a new repaint finds the particles moved, recoloured, added or gone; a repaint in
 which nothing changed only lays it down. Particles generated in the middle of a repaint (the display makes a
 reading's particles just before it draws that reading) join the picture at the next repaint, a twentieth of a
 second later.
 
-Nothing in the frozen file is edited: install() replaces two methods of the class in this process, as
+Nothing in the frozen file is edited: install() replaces three methods of the class in this process, as
 fmofp_display.app replaces the modules the displays read their data from. FMOFP_FROZEN_PARTICLES=1 in the
 environment leaves the frozen drawing in place, for comparing the two.
 """
@@ -234,8 +239,42 @@ def draw_radar_elements(display, *args, **kwargs):
     return _frozen["elements"](display, *args, **kwargs)
 
 
+def prune_particle_colors(display):
+    """Drops the colour of every particle group that no longer exists; returns how many were dropped.
+
+    The frozen display records a colour for each precipitation and VIL reading it draws (_particle_colors) and
+    never removes it: its cleanup pops the storm cells' colours only. The feed names every scan's readings anew
+    ("wx<scan>v<version>"), so in the radar window the two tables grew by a few thousand colours a scan, about
+    20 MB a minute (the first hour-long soak, 2026-12-05: 432 MB to 1,578 MB, everything else flat).
+    """
+    colors = getattr(display, "_particle_colors", None)
+    particles = getattr(display, "_particles", None)
+    if not isinstance(colors, dict) or not isinstance(particles, dict):
+        return 0
+    dropped = 0
+    for data_type, by_id in colors.items():
+        alive = particles.get(data_type, {})
+        for data_id in [key for key in by_id if key not in alive]:
+            del by_id[data_id]
+            dropped += 1
+    return dropped
+
+
+def periodic_cleanup(display, *args, **kwargs):
+    """In place of WeatherRadarDisplay._periodic_cleanup (its five-second timer): the frozen sweep, then the
+    colours it leaves behind."""
+    result = _frozen["cleanup"](display, *args, **kwargs)
+    try:
+        prune_particle_colors(display)
+    except Exception as error:  # a display must never stop repainting for the sake of a table
+        if "prune" not in _reported:
+            _reported.add("prune")
+            logger.warning("pruning the particle colours failed (%s): they will not be released", error)
+    return result
+
+
 def install():
-    """Replaces the two methods on the frozen class for this process: every weather display in it, the radar
+    """Replaces three methods on the frozen class for this process: every weather display in it, the radar
     window's and the one the MFD builds for its radar page, draws its particles the fast way. Does nothing the
     second time, or when FMOFP_FROZEN_PARTICLES=1 asks for the frozen drawing. Returns whether it is installed."""
     if _frozen:
@@ -247,9 +286,11 @@ def install():
     _frozen["class"] = cls
     _frozen["particles"] = cls._draw_particles
     _frozen["elements"] = cls.draw_radar_elements
+    _frozen["cleanup"] = cls._periodic_cleanup
     _frozen["unknown_color"] = frozen_module.UNKNOWN_SEVERITY_COLOR
     cls._draw_particles = draw_particles
     cls.draw_radar_elements = draw_radar_elements
+    cls._periodic_cleanup = periodic_cleanup
     return True
 
 
@@ -260,6 +301,7 @@ def uninstall():
     cls = _frozen["class"]
     cls._draw_particles = _frozen["particles"]
     cls.draw_radar_elements = _frozen["elements"]
+    cls._periodic_cleanup = _frozen["cleanup"]
     _frozen.clear()
 
 

@@ -13,6 +13,7 @@ Skipped where PyQt6, numpy or the FMOFP display code cannot be imported.
 import logging
 import os
 import random
+import time
 import unittest
 from unittest import mock
 
@@ -75,6 +76,7 @@ class WeatherParticlesTest(unittest.TestCase):
         weather_fast.uninstall()
         cls.display_class = WeatherRadarDisplay
         cls.frozen = staticmethod(WeatherRadarDisplay._draw_particles)
+        cls.frozen_cleanup = staticmethod(WeatherRadarDisplay._periodic_cleanup)
         logging.disable(logging.ERROR)  # the frozen display logs each batch of particles it generates
 
     @classmethod
@@ -209,6 +211,66 @@ class WeatherParticlesTest(unittest.TestCase):
                     logging.disable(logging.ERROR)
         self.assertEqual(1, len(logs.records), "said once, not at every call")
         self.assertGreater(int((pixels(image)[..., :3].sum(axis=2) > 30).sum()), 500, "the frozen method drew")
+
+    def keep_readings_alive(self):
+        """Registers the setUp's readings as current data, as the frozen sweep asks (it deletes the particles of
+        any precipitation or VIL id its data does not list)."""
+        self.display._precipitation_data = [{"id": f"p{n}"} for n in range(4)]
+        for n in range(5):
+            self.display._vil_data_timestamp[f"v{n}"] = time.time()
+
+    def stale_colors(self, count, prefix="gone"):
+        """Colours of readings that have no particles: what the feed's new scan names leave behind."""
+        for data_type in ("precipitation", "vil"):
+            for n in range(count):
+                self.display._particle_colors[data_type][f"{prefix}{n}"] = QColor(*COLORS[n % 5])
+
+    def test_the_frozen_sweep_leaves_the_colours_of_vanished_readings(self):
+        """Why the replacement exists: the frozen sweep pops the storm cells' colours and no others. If the frozen
+        display is ever repaired, this test says so and the replacement can go."""
+        weather_fast.uninstall()
+        try:
+            self.stale_colors(5)
+            self.display._periodic_cleanup()
+            self.assertEqual(5 + 4, len(self.display._particle_colors["precipitation"]))
+            self.assertEqual(5 + 5, len(self.display._particle_colors["vil"]))
+        finally:
+            self.assertTrue(weather_fast.install())
+
+    def test_the_replacement_sweep_releases_them_and_keeps_the_drawn_ones(self):
+        self.keep_readings_alive()
+        self.stale_colors(5)
+        self.display._periodic_cleanup()
+        self.assertEqual({f"p{n}" for n in range(4)}, set(self.display._particle_colors["precipitation"]))
+        self.assertEqual({f"v{n}" for n in range(5)}, set(self.display._particle_colors["vil"]))
+        self.assertEqual(0, weather_fast.prune_particle_colors(self.display), "nothing left to drop")
+
+    def test_the_colour_tables_stay_bounded_over_many_scans(self):
+        """The radar window's growth: a few thousand new reading names a scan, one scan a second or so."""
+        for scan in range(300):
+            self.keep_readings_alive()
+            self.stale_colors(40, prefix=f"wx{scan}v1_")
+            self.display._periodic_cleanup()
+        self.assertEqual(4, len(self.display._particle_colors["precipitation"]))
+        self.assertEqual(5, len(self.display._particle_colors["vil"]))
+
+    def test_a_failure_in_the_pruning_does_not_stop_the_sweep(self):
+        weather_fast._reported.clear()
+        with mock.patch.object(weather_fast, "prune_particle_colors", side_effect=ValueError("no table today")):
+            with self.assertLogs(weather_fast.logger, level="WARNING") as logs:
+                logging.disable(logging.NOTSET)
+                try:
+                    self.display._periodic_cleanup()
+                    self.display._periodic_cleanup()
+                finally:
+                    logging.disable(logging.ERROR)
+        self.assertEqual(1, len(logs.records), "said once")
+
+    def test_uninstall_puts_the_frozen_sweep_back(self):
+        weather_fast.uninstall()
+        self.assertIs(self.frozen_cleanup, self.display_class._periodic_cleanup)
+        self.assertTrue(weather_fast.install())
+        self.assertIsNot(self.frozen_cleanup, self.display_class._periodic_cleanup)
 
 
 if __name__ == "__main__":

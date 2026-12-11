@@ -207,6 +207,7 @@ controller as started above, with its command port closed; without `--no-command
 | The partition exits at once under gdb with an odd exit code, the breakpoint never hit | It could not open its port: another process has it (a run you left behind: `Get-CimInstance Win32_Process` in PowerShell, names `fmofp_*`), or Windows has reserved that range today (`netsh int ipv4 show excludedportrange protocol=udp`). Take another `--port-base`. |
 | `fmofp_bc` prints its usage line and stops | An argument it refuses: `--timeout-ms` above 1000, `--port-base` above 65000, no `--rt`. |
 | `Function "..." not defined` | The name is wrong (not a guess: `info functions ClassName::`), or the function is in another executable. |
+| A partition exits by itself with `no bus controller for 30 s`, exit code 3 | Nothing reached it for 30 seconds: the controller was held under gdb, exited, or has another `--port-base`. Set `FMOFP_BUS_LOST_S=0` in the partition's environment for a long debugging session (or a larger number of seconds). |
 | The program runs but never stops in `step` on the bus | The controller is not running, has another `--port-base`, or was not given this terminal's `--rt`. |
 | `<optimized out>` | You are in the `-release` build. |
 | gdb starts with `auto-loading has been declined` for `libstdc++-6.dll-gdb.py` | Harmless: gdb did not load the pretty-printers for the standard library, so a `std::array` prints as its raw members. To have them, add the `add-auto-load-safe-path` line the notice shows to the file it names. |

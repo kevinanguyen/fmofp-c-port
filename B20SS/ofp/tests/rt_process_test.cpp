@@ -5,6 +5,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 
 #include <fmofp/bus/command_word.hpp>
 #include <fmofp/bus/transport.hpp>
@@ -165,6 +166,64 @@ TEST_F(RtProcessTest, OnlyAPassingSelfTestReleasesALinkFault) {
     EXPECT_TRUE(process.with_link(running).failed);
     EXPECT_FALSE(process.with_link(idle).failed) << "it passed";
     EXPECT_FALSE(process.link_failed());
+}
+
+TEST_F(RtProcessTest, ALostControllerIsNoticedAfterTheConfiguredSilence) {
+    RtProcessConfig c = config();
+    c.lost_after = 100 * kNsPerMs;
+    RtProcess process;
+    ASSERT_EQ(Status::kOk, process.init(c));
+    EXPECT_FALSE(process.controller_lost());
+    EXPECT_EQ(Status::kTimeout, process.poll(40 * kNsPerMs));
+    EXPECT_EQ(Status::kTimeout, process.poll(40 * kNsPerMs));
+    EXPECT_FALSE(process.controller_lost()) << "80 ms of the 100";
+    const std::array<std::uint8_t, 3> junk{0x01, 0x02, 0x03};
+    send(junk.data(), junk.size());
+    ASSERT_EQ(Status::kOk, process.poll(40 * kNsPerMs));
+    EXPECT_EQ(Status::kTimeout, process.poll(40 * kNsPerMs));
+    EXPECT_EQ(Status::kTimeout, process.poll(40 * kNsPerMs));
+    EXPECT_FALSE(process.controller_lost()) << "any datagram, even junk, ends the silence";
+    EXPECT_EQ(Status::kTimeout, process.poll(40 * kNsPerMs));
+    EXPECT_TRUE(process.controller_lost());
+    ASSERT_EQ(Status::kOk, process.init(c));
+    EXPECT_FALSE(process.controller_lost()) << "init starts the count again";
+}
+
+TEST_F(RtProcessTest, AZeroLimitNeverLosesTheController) {
+    RtProcessConfig c = config();
+    c.lost_after = 0;
+    RtProcess process;
+    ASSERT_EQ(Status::kOk, process.init(c));
+    for (int i = 0; i < 5; ++i) {
+        EXPECT_EQ(Status::kTimeout, process.poll(20 * kNsPerMs));
+    }
+    EXPECT_FALSE(process.controller_lost());
+}
+
+TEST_F(RtProcessTest, TheDefaultLimitIsThirtySeconds) {
+    RtProcess process;
+    ASSERT_EQ(Status::kOk, process.init(config()));
+    EXPECT_EQ(30 * fmofp::osal::kNsPerS, process.config().lost_after);
+}
+
+#ifdef _WIN32
+#define FMOFP_TEST_SETENV(name, value) (void)_putenv_s(name, value)
+#else
+#define FMOFP_TEST_SETENV(name, value) (void)setenv(name, value, 1)
+#endif
+
+TEST_F(RtProcessTest, TheEnvironmentOverridesTheLimitWhenItIsAPlainNumber) {
+    const struct {
+        const char* text;
+        std::int64_t seconds;
+    } cases[] = {{"5", 5}, {"0", 0}, {"120", 120}, {"", 30}, {"abc", 30}, {"-3", 30}, {"4x", 30}, {"99999999", 30}};
+    for (const auto& c : cases) {
+        FMOFP_TEST_SETENV("FMOFP_BUS_LOST_S", c.text);
+        RtProcess process;
+        ASSERT_EQ(Status::kOk, process.init(config())) << c.text;
+        EXPECT_EQ(c.seconds * fmofp::osal::kNsPerS, process.config().lost_after) << "FMOFP_BUS_LOST_S=" << c.text;
+    }
+    FMOFP_TEST_SETENV("FMOFP_BUS_LOST_S", "");
 }
 
 }  // namespace

@@ -145,6 +145,11 @@ int main(int argc, char** argv) {
     unsigned readings = 0;
     for (;;) {
         (void)process.poll(100 * fmofp::osal::kNsPerMs);
+        if (process.controller_lost()) {
+            std::fprintf(stderr, "hydraulics: no bus controller for %lld s, exiting\n",
+                         static_cast<long long>(process.config().lost_after / fmofp::osal::kNsPerS));
+            return 3;
+        }
         bus::Word sync = 0;
         if (!terminal.take_sync(sync)) {
             if (terminal.take_reset_request()) {

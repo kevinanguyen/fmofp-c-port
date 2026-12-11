@@ -2,10 +2,34 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdlib>
+#include <string_view>
 
 #include <fmofp/bus/transport.hpp>
 
 namespace fmofp::rt {
+
+namespace {
+
+constexpr osal::Nanoseconds kLongestLostAfterSeconds = 86400;  // a day: a longer number is a typing mistake
+
+// FMOFP_BUS_LOST_S in whole seconds, or `fallback` when it is not set or is not a plain number.
+osal::Nanoseconds lost_after_from_environment(osal::Nanoseconds fallback) noexcept {
+    const char* const value = std::getenv("FMOFP_BUS_LOST_S");
+    if (value == nullptr || *value == '\0') {
+        return fallback;
+    }
+    osal::Nanoseconds seconds = 0;
+    for (const char digit : std::string_view{value}) {
+        if (digit < '0' || digit > '9' || seconds > kLongestLostAfterSeconds) {
+            return fallback;
+        }
+        seconds = seconds * 10 + (digit - '0');
+    }
+    return seconds > kLongestLostAfterSeconds ? fallback : seconds * osal::kNsPerS;
+}
+
+}  // namespace
 
 Status RtProcess::init(const RtProcessConfig& cfg) noexcept {
     shutdown();
@@ -14,6 +38,8 @@ Status RtProcess::init(const RtProcessConfig& cfg) noexcept {
         return t;
     }
     config_ = cfg;
+    config_.lost_after = lost_after_from_environment(cfg.lost_after);
+    silence_ = 0;
     stats_ = RtProcessStats{};
     link_ = bus::LinkWatch{};
     self_test_seen_ = false;
@@ -41,8 +67,10 @@ Status RtProcess::poll(osal::Nanoseconds timeout) noexcept {
     std::size_t length = 0;
     const Status r = socket_.receive(bytes.data(), bytes.size(), length, timeout, nullptr);
     if (r == Status::kTimeout) {
+        silence_ += timeout;
         return Status::kTimeout;
     }
+    silence_ = 0;
     ++stats_.datagrams;
     if (r != Status::kOk) {
         ++stats_.bad_frames;

@@ -16,10 +16,18 @@
 
 namespace fmofp::rt {
 
+// How long a partition waits for the bus controller before it gives up. A launcher that was killed, or a
+// controller that exited, leaves the partitions running for ever otherwise (production readiness finding 5).
+constexpr osal::Nanoseconds kDefaultLostAfter = 30 * osal::kNsPerS;
+
 struct RtProcessConfig {
     std::uint8_t rt{0};
     std::uint16_t port_base{51000};
     std::uint8_t bc_port_offset{32};
+    // Silence from the controller, counted in the time poll() waited, after which controller_lost() is true; 0
+    // turns the check off. FMOFP_BUS_LOST_S (whole seconds, 0 = off) overrides it at init(): a controller held
+    // under a debugger is not a lost one.
+    osal::Nanoseconds lost_after{kDefaultLostAfter};
 };
 
 struct RtProcessStats {
@@ -37,6 +45,12 @@ public:
     // Waits up to `timeout` for one datagram and handles it. kTimeout when
     // nothing arrived; kOk when a datagram was processed, valid or not.
     [[nodiscard]] Status poll(osal::Nanoseconds timeout) noexcept;
+
+    // True once nothing has arrived for config().lost_after (any datagram, valid or not, ends the silence). The
+    // partition's main exits when it is, so a partition never outlives its bus.
+    [[nodiscard]] bool controller_lost() const noexcept {
+        return config_.lost_after > 0 && silence_ >= config_.lost_after;
+    }
 
     [[nodiscard]] bus::RemoteTerminal& terminal() noexcept { return terminal_; }
     [[nodiscard]] const bus::RemoteTerminal& terminal() const noexcept { return terminal_; }
@@ -66,6 +80,7 @@ private:
     osal::UdpSocket socket_{};
     bus::RemoteTerminal terminal_{};
     RtProcessStats stats_{};
+    osal::Nanoseconds silence_{0};
     bus::LinkWatch link_{};
     bool self_test_seen_{false};
 };

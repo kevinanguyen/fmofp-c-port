@@ -106,6 +106,12 @@ frozen drawing, to compare.
 
 ## Running the partitions
 
+A partition does not outlive its bus: when no datagram has reached it for 30 seconds (the controller exited,
+or the launcher was killed and left it behind) it prints `<name>: no bus controller for 30 s, exiting` and
+exits with code 3. `FMOFP_BUS_LOST_S=<seconds>` in its environment changes the limit and `0` turns the
+check off, which is what a controller held under a debugger wants (`docs/DEBUGGING.md`). The test stub
+`fmofp_rt_stub` does not have the check.
+
 Flight control, navigation, flight management, the five radars (weather,
 terrain-following, synthetic aperture, targeting and AEWC) with the track fusion,
 engine management, the mission computer, communications, the defensive systems, sensor management,

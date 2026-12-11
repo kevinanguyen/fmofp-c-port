@@ -120,6 +120,9 @@ can't change. To fix this:
 What's needed: a supervisor that restarts or stops processes cleanly, a partition that notices its controller is
 gone, and terminals that resynchronise from the sync word.
 
+**Update 2026-12-10:** the second of the three is done: a partition exits with code 3 after 30 s with no controller
+(`FMOFP_BUS_LOST_S` changes the limit, 0 turns it off). The supervisor and the resynchronisation are still open.
+
 **6. Fixed UDP ports collide with ports Windows reserves.** On this machine the gate fails: 5 UDP tests in
 `ofp/tests/osal_test.cpp` can't bind ports 58101 and 58102. Windows has reserved UDP 58041-58140 for itself
 (`netsh int ipv4 show excludedportrange protocol=udp`). Those ranges are handed out by Hyper-V, WSL and Docker, and
