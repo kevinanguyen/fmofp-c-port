@@ -280,7 +280,7 @@ void term_status_command(icd::TermStatus& ts, LastCommand last) {
     }
 }
 
-Status load_outputs(bus::RemoteTerminal& terminal, LastCommand last, bus::Word last_sync) {
+Status load_outputs(bus::RemoteTerminal& terminal, LastCommand last, bus::Word last_sync, bool link_failed) {
     Status result = Status::kOk;
     result = fmofp::worst(result, load(terminal, g_weather.status()));
     result = fmofp::worst(result, load(terminal, g_weather.scan_summary()));
@@ -293,11 +293,11 @@ Status load_outputs(bus::RemoteTerminal& terminal, LastCommand last, bus::Word l
     const bus::BitWord bit = combined_bit();
     icd::TermStatus ts{};
     ts.state = combined_state();
-    ts.healthy = g_weather.status().healthy && g_tfr.status().healthy && g_targeting.status().healthy &&
+    ts.healthy = !link_failed && g_weather.status().healthy && g_tfr.status().healthy && g_targeting.status().healthy &&
                  g_aewc.status().healthy && g_sar.status().healthy;
     term_status_command(ts, last);
     ts.bit_in_progress = bit.in_progress;
-    ts.bit_failed = bit.failed;
+    ts.bit_failed = bit.failed || link_failed;
     ts.fault_count = bit.fault_count;
     ts.icd_major = icd::kIcdMajor;
     ts.icd_minor = icd::kIcdMinor;
@@ -487,7 +487,7 @@ int main(int argc, char** argv) {
     }
     start_radars();
     LastCommand last_command = LastCommand::kNone;
-    (void)load_outputs(terminal, last_command, 0);
+    (void)load_outputs(terminal, last_command, 0, process.link_failed());
     (void)serve_blocks(terminal, blocks);
     if (!o.quiet) {
         std::printf("radar: RT %u on 127.0.0.1:%u\n", kRt, static_cast<unsigned>(o.rt.port_base + kRt));
@@ -500,6 +500,7 @@ int main(int argc, char** argv) {
         bus::Word sync = 0;
         if (!terminal.take_sync(sync)) {
             if (terminal.take_reset_request()) {
+                process.clear_link_fault();
                 g_weather.reset();
                 g_tfr.reset();
                 g_targeting.reset();
@@ -509,7 +510,7 @@ int main(int argc, char** argv) {
                 g_allocator.reset();
                 (void)init_blocks(blocks);
                 last_command = LastCommand::kNone;
-                (void)load_outputs(terminal, last_command, 0);
+                (void)load_outputs(terminal, last_command, 0, process.link_failed());
                 (void)serve_blocks(terminal, blocks);
             }
             continue;
@@ -523,7 +524,7 @@ int main(int argc, char** argv) {
             g_aewc.start_self_test();
             g_sar.start_self_test();
         }
-        terminal.set_bit(combined_bit());
+        terminal.set_bit(process.with_link(combined_bit()));
 
         // The mission phase's configuration first, so that a command heard in the same frame still has the last word.
         icd::BcastMsnStatus mission{};
@@ -606,7 +607,7 @@ int main(int argc, char** argv) {
 
         publish_all(terminal, blocks);
         terminal.set_subsystem_flag(any_degraded());
-        (void)load_outputs(terminal, last_command, sync);
+        (void)load_outputs(terminal, last_command, sync, process.link_failed());
 
         if (!o.quiet && syncs % 50 == 1) {
             print_frame(sync);

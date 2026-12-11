@@ -27,7 +27,7 @@ Status HydraulicController::init() noexcept {
     status_.healthy = true;
     self_test_started_ = 0;
     self_test_running_ = false;
-    bit_ = bus::BitWord{};
+    bit_.reset();
     mode_seq_ = bus::CommandSequence{};
     cmd_seq_ = bus::CommandSequence{};
     fill_status(0);
@@ -38,7 +38,7 @@ void HydraulicController::reset() noexcept { (void)init(); }
 
 void HydraulicController::start_self_test() noexcept {
     self_test_running_ = true;
-    bit_.in_progress = true;
+    bit_.start();
 }
 
 bool HydraulicController::pressures_fresh(std::uint32_t frame) const noexcept {
@@ -90,7 +90,7 @@ void HydraulicController::step(const icd::PlantHydraulics* pressures, std::uint3
         } else if (frame - self_test_started_ >= kSelfTestFrames) {
             self_test_running_ = false;
             self_test_started_ = 0;
-            bit_.in_progress = false;
+            bit_.finish(known_answer_test());
         }
     }
 
@@ -103,6 +103,21 @@ void HydraulicController::step(const icd::PlantHydraulics* pressures, std::uint3
     }
     status_.mode_transition = false;
     fill_status(frame);
+}
+
+bool HydraulicController::known_answer_test() noexcept {
+    // 2800 psi on the primary is OK, 2400 a WARNING, 1900 CRITICAL and the backup taken: hydrConfig.xml's
+    // thresholds judged at-or-under. A wrong answer is a fault in this partition's own logic.
+    HydraulicController t;
+    (void)t.init();  // cannot fail: it only sets members
+    t.monitor(2800.0, 2950.0);
+    const bool ok = t.pressure_status() == icd::PressureStatus::OK &&
+                    t.active_system() == icd::HydraulicSystem::PRIMARY;
+    t.monitor(2400.0, 2950.0);
+    const bool warning = t.pressure_status() == icd::PressureStatus::WARNING;
+    t.monitor(1900.0, 2950.0);
+    return ok && warning && t.pressure_status() == icd::PressureStatus::CRITICAL &&
+           t.active_system() == icd::HydraulicSystem::BACKUP;
 }
 
 void HydraulicController::command_mode(const icd::HydModeCmd& cmd) noexcept {
@@ -141,7 +156,7 @@ void HydraulicController::fill_status(std::uint32_t frame) noexcept {
     status_.hyd_cmd_status = cmd_status_;
     status_.pressures_valid = pressures_fresh(frame);
     status_.pressure_status = pressure_status_;
-    status_.healthy = !bit_.failed;
+    status_.healthy = !bit_.failed();
     status_.primary_psi = reading_.primary_psi;
     status_.backup_psi = reading_.backup_psi;
 }

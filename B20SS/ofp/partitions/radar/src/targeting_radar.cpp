@@ -67,7 +67,7 @@ Status TargetingRadar::init() noexcept {
     have_update_ = false;
     self_test_running_ = false;
     self_test_started_ = 0;
-    bit_ = bus::BitWord{};
+    bit_.reset();
     return Status::kOk;
 }
 
@@ -75,7 +75,7 @@ void TargetingRadar::reset() noexcept { (void)init(); }
 
 void TargetingRadar::start_self_test() noexcept {
     self_test_running_ = true;
-    bit_.in_progress = true;
+    bit_.start();
 }
 
 void TargetingRadar::run_self_test(std::uint32_t frame) noexcept {
@@ -87,8 +87,18 @@ void TargetingRadar::run_self_test(std::uint32_t frame) noexcept {
     } else if (frame - self_test_started_ >= kTgtSelfTestFrames) {
         self_test_running_ = false;
         self_test_started_ = 0;
-        bit_.in_progress = false;  // nothing in this partition can fail yet
+        bit_.finish(known_answer_test());
     }
+}
+
+bool TargetingRadar::known_answer_test() noexcept {
+    // The signature analyser's classes and confidence (target_processing_test) and the SNR model's lock quality:
+    // 10 km gives 10 dB, a third of full quality.
+    const SignatureResult fighter = analyse_signature(2.0, 1.0, 100.0, 0.0);
+    return fighter.type == icd::TargetClass::FIGHTER && std::fabs(fighter.confidence - 0.95) < 1e-9 &&
+           analyse_signature(40.0, 1.0, 100.0, 0.0).type == icd::TargetClass::BOMBER &&
+           analyse_signature(0.01, 1.0, 100.0, 0.0).type == icd::TargetClass::DRONE &&
+           std::fabs(quality_of(snr_for(10000.0)) - 1.0 / 3.0) < 1e-9;
 }
 
 bool TargetingRadar::operating() const noexcept {
@@ -194,7 +204,13 @@ void TargetingRadar::step(const icd::PlantTraffic* traffic, std::uint32_t frame)
     } else if (held_tracks() != 0) {
         clear_tracks();
     }
-    status_.healthy = !bit_.failed;
+    // PLANT_TRAFFIC carries no SSM to watch; what the radar computed of its tracks must be a number.
+    bit_.check_finite(std::isfinite(lock_quality_) &&
+                      std::all_of(tracks_.begin(), tracks_.end(), [](const TgtTrack& t) {
+                          return !t.held || (std::isfinite(t.snr_db) && std::isfinite(t.confidence) &&
+                                             std::isfinite(t.rcs_corrected));
+                      }));
+    status_.healthy = !bit_.failed();
     status_.mode = status_.state == TerminalState::NORMAL ? mode_ : TargetingMode::NONE;
     status_.mode_transition = mode_transition_;
     fill_status();

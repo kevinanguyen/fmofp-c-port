@@ -208,4 +208,37 @@ TEST(StoresManagement, TheUnitWeights) {
     EXPECT_FALSE(is_weapon(StoreKind::ALE_55));
 }
 
+TEST(StoresManagementBuiltInTest, TheKnownAnswerTestPasses) { EXPECT_TRUE(StoresManagement::known_answer_test()); }
+
+TEST(StoresManagementBuiltInTest, ASelfTestEndsNotFailedAndHealthy) {
+    StoresManagement x;
+    ASSERT_EQ(fmofp::Status::kOk, x.init());
+    const FmsStatus in = fms_with(WeaponsState::SAFE);
+    x.start_self_test();
+    EXPECT_TRUE(x.bit().in_progress);
+    for (std::uint32_t f = 1; f <= fmofp::stores::kSelfTestFrames + 2; ++f) {
+        x.step(&in, f);
+    }
+    EXPECT_FALSE(x.bit().in_progress);
+    EXPECT_FALSE(x.bit().failed);
+    EXPECT_EQ(0U, x.bit().fault_count);
+    EXPECT_TRUE(x.status().healthy);
+}
+
+TEST(StoresManagementBuiltInTest, StaleInputDegradesButStaysHealthy) {
+    StoresManagement x;
+    ASSERT_EQ(fmofp::Status::kOk, x.init());
+    const FmsStatus in = fms_with(WeaponsState::SAFE);
+    for (std::uint32_t f = 1; f <= 2; ++f) {
+        x.step(&in, f);
+    }
+    EXPECT_EQ(TerminalState::NORMAL, x.state());
+    for (std::uint32_t f = 3; f < 500; ++f) {
+        x.step(nullptr, f);
+    }
+    EXPECT_EQ(TerminalState::DEGRADED, x.state());
+    EXPECT_TRUE(x.status().healthy);
+    EXPECT_FALSE(x.bit().failed);
+}
+
 }  // namespace

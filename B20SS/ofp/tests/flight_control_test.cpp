@@ -377,6 +377,45 @@ TEST(FlightControl, SelfTestRunsForAFewFramesAndResetReinitialises) {
     EXPECT_EQ(Ssm::NO_COMPUTED_DATA, fc.attitude().roll_ssm) << "and NCD once it has run without data";
 }
 
+TEST(FlightControl, TheKnownAnswerTestPasses) { EXPECT_TRUE(FlightControl::known_answer_test()); }
+
+TEST(FlightControl, AnInputThePlantMarksFailedForASecondFailsTheBuiltInTest) {
+    FlightControl fc;
+    ASSERT_EQ(Status::kOk, fc.init());
+    PlantSensors bad = sensors(30000, 0);
+    bad.roll_ssm = Ssm::FAILURE_WARNING;
+    const FcsSensors in = as_fcs(bad);
+    for (std::uint32_t f = 1; f < 50; ++f) {
+        fc.step(&in, nullptr, nullptr, f);
+    }
+    EXPECT_TRUE(fc.status().healthy) << "49 frames are not yet a second";
+    fc.step(&in, nullptr, nullptr, 50);
+    EXPECT_FALSE(fc.status().healthy);
+    EXPECT_TRUE(fc.bit().failed);
+    EXPECT_EQ(1U, fc.bit().fault_count);
+
+    // A self test with the producer mended releases it; a reset does too.
+    const FcsSensors good = as_fcs(sensors(30000, 0));
+    fc.start_self_test();
+    for (std::uint32_t f = 51; f < 70; ++f) {
+        fc.step(&good, nullptr, nullptr, f);
+    }
+    EXPECT_TRUE(fc.status().healthy);
+    EXPECT_FALSE(fc.bit().failed);
+}
+
+TEST(FlightControl, StaleSensorsDegradeButStayHealthy) {
+    FlightControl fc;
+    ASSERT_EQ(Status::kOk, fc.init());
+    const FcsSensors in = as_fcs(sensors(30000, 0));
+    fc.step(&in, nullptr, nullptr, 1);
+    for (std::uint32_t f = 2; f < 200; ++f) {
+        fc.step(nullptr, nullptr, nullptr, f);
+    }
+    EXPECT_EQ(TerminalState::DEGRADED, fc.state());
+    EXPECT_TRUE(fc.status().healthy);
+}
+
 TEST(FlightControl, OutputsEncodeCleanly) {
     FlightControl fc;
     ASSERT_EQ(Status::kOk, fc.init());

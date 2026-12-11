@@ -369,4 +369,37 @@ TEST(DefensiveSystemsTest, TheBandTableAndTheGeometryMatchTheService) {
     EXPECT_DOUBLE_EQ(3.0, range_nm_of(0.0, 1852.0 * 3.0, 0.0));
 }
 
+TEST(DefensiveSystemsTest, TheKnownAnswerTestPasses) { EXPECT_TRUE(DefensiveSystems::known_answer_test()); }
+
+TEST(DefensiveSystemsTest, ASelfTestEndsPassedAndHealthy) {
+    DefensiveSystems ds;
+    ASSERT_EQ(Status::kOk, ds.init());
+    const PlantEsm e = esm(1, {{10000.0, 90.0, 40.0}});
+    ds.step(nullptr, &e, 1);
+    ds.start_self_test();
+    ds.step(nullptr, &e, 2);
+    EXPECT_TRUE(ds.bit().in_progress);
+    for (std::uint32_t f = 3; f < 30; ++f) {
+        ds.step(nullptr, &e, f);
+    }
+    EXPECT_FALSE(ds.bit().in_progress);
+    EXPECT_FALSE(ds.bit().failed);
+    EXPECT_EQ(0U, ds.bit().fault_count);
+    EXPECT_TRUE(ds.status().healthy);
+    EXPECT_EQ(1U, ds.status().contact_count) << "the test left the table alone";
+}
+
+TEST(DefensiveSystemsTest, StaleInputsDegradeButStayHealthy) {
+    DefensiveSystems ds;
+    ASSERT_EQ(Status::kOk, ds.init());
+    const PlantEsm e = esm(1, {});
+    ds.step(nullptr, &e, 1);
+    for (std::uint32_t f = 2; f < 400; ++f) {
+        ds.step(nullptr, nullptr, f);
+    }
+    EXPECT_EQ(TerminalState::DEGRADED, ds.state());
+    EXPECT_TRUE(ds.status().healthy);
+    EXPECT_FALSE(ds.bit().failed);
+}
+
 }  // namespace

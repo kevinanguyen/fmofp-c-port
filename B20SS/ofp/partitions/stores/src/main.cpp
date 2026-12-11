@@ -88,15 +88,15 @@ Status load(bus::RemoteTerminal& terminal, const Message& message) {
     return terminal.set_transmit(Message::kSubaddress, words.data(), Message::kWords);
 }
 
-Status load_outputs(bus::RemoteTerminal& terminal, const fmofp::stores::StoresManagement& sms, bus::Word last_sync) {
+Status load_outputs(bus::RemoteTerminal& terminal, const fmofp::stores::StoresManagement& sms, bus::Word last_sync, bool link_failed) {
     Status result = load(terminal, sms.status());
     icd::TermStatus ts{};
     ts.state = sms.state();
-    ts.healthy = sms.status().healthy;
+    ts.healthy = !link_failed && sms.status().healthy;
     ts.last_cmd_seq = sms.status().last_cmd_seq;
     ts.cmd_rejected = sms.status().cmd_rejected;
     ts.bit_in_progress = sms.bit().in_progress;
-    ts.bit_failed = sms.bit().failed;
+    ts.bit_failed = sms.bit().failed || link_failed;
     ts.fault_count = sms.bit().fault_count;
     ts.icd_major = icd::kIcdMajor;
     ts.icd_minor = icd::kIcdMinor;
@@ -137,7 +137,7 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "stores: cannot accept the FMS status broadcast\n");
         return 1;
     }
-    (void)load_outputs(terminal, g_stores, 0);
+    (void)load_outputs(terminal, g_stores, 0, process.link_failed());
     if (!o.quiet) {
         std::printf("stores: RT %u on 127.0.0.1:%u\n", kRt, static_cast<unsigned>(o.rt.port_base + kRt));
     }
@@ -149,8 +149,9 @@ int main(int argc, char** argv) {
         bus::Word sync = 0;
         if (!terminal.take_sync(sync)) {
             if (terminal.take_reset_request()) {
+                process.clear_link_fault();
                 g_stores.reset();
-                (void)load_outputs(terminal, g_stores, 0);
+                (void)load_outputs(terminal, g_stores, 0, process.link_failed());
             }
             continue;
         }
@@ -159,7 +160,7 @@ int main(int argc, char** argv) {
         if (terminal.take_self_test_request()) {
             g_stores.start_self_test();
         }
-        terminal.set_bit(g_stores.bit());
+        terminal.set_bit(process.with_link(g_stores.bit()));
 
         icd::SmsModeCmd mode_cmd{};
         if (take_fresh(terminal, mode_cmd)) {
@@ -173,7 +174,7 @@ int main(int argc, char** argv) {
             g_stores.command(cmd);  // after the step: a release is judged on this frame's master arm
         }
         terminal.set_subsystem_flag(g_stores.state() == icd::TerminalState::DEGRADED);
-        (void)load_outputs(terminal, g_stores, sync);
+        (void)load_outputs(terminal, g_stores, sync, process.link_failed());
 
         if (!o.quiet && syncs % 50 == 1) {
             std::uint16_t major = 0;

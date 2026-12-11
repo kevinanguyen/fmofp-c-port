@@ -418,3 +418,21 @@ TEST(SarRadar, NoImageWithoutASceneOrAFix) {
     EXPECT_TRUE(r->take_image_update());
     EXPECT_EQ(1U, r->images());
 }
+
+TEST(SarRadar, TheKnownAnswerTestPasses) { EXPECT_TRUE(radar::SarRadar::known_answer_test()); }
+
+TEST(SarRadar, NeverSteppedOrWithoutAFixItStaysHealthyAndASelfTestPasses) {
+    auto r = std::make_unique<radar::SarRadar>();
+    ASSERT_EQ(Status::kOk, r->init());
+    EXPECT_EQ(TerminalState::INITIALIZING, r->state());
+    EXPECT_TRUE(r->status().healthy) << "never stepped (radar-init): healthy";
+
+    r->command_mode(command(1, TerminalState::NORMAL, SarMode::STRIPMAP));
+    r->start_self_test();
+    std::uint32_t frame = 0;
+    run_to(*r, frame, 100, nullptr);  // no scene and no fix: it waits, it does not fail
+    EXPECT_FALSE(r->nav_valid());
+    EXPECT_FALSE(r->bit().in_progress);
+    EXPECT_FALSE(r->bit().failed);
+    EXPECT_TRUE(r->status().healthy);
+}

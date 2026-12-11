@@ -492,7 +492,7 @@ Status CrewAlerting::init() noexcept {
     status_.healthy = true;
     self_test_started_ = 0;
     self_test_running_ = false;
-    bit_ = bus::BitWord{};
+    bit_.reset();
     mode_seq_ = bus::CommandSequence{};
     fill_status();
     return Status::kOk;
@@ -502,7 +502,7 @@ void CrewAlerting::reset() noexcept { (void)init(); }
 
 void CrewAlerting::start_self_test() noexcept {
     self_test_running_ = true;
-    bit_.in_progress = true;
+    bit_.start();
 }
 
 template <typename Message>
@@ -654,7 +654,7 @@ void CrewAlerting::step(const Received& received, std::uint32_t frame) noexcept 
         } else if (frame - self_test_started_ >= kSelfTestFrames) {
             self_test_running_ = false;
             self_test_started_ = 0;
-            bit_.in_progress = false;
+            bit_.finish(known_answer_test());
         }
     }
     const bool fresh = any_heard(frame);
@@ -666,7 +666,28 @@ void CrewAlerting::step(const Received& received, std::uint32_t frame) noexcept 
         status_.state = TerminalState::NORMAL;
     }
     status_.mode_transition = false;
+    bit_.check_finite(std::isfinite(inputs_.thrust_pct) && std::isfinite(inputs_.fuel_balance_kg));
     fill_status();
+}
+
+bool CrewAlerting::known_answer_test() noexcept {
+    // Full thrust (100 %, an EGT of exactly 800 C: a caution, the warning is above it) gives the EGT caution and
+    // the maximum-thrust advisory, cruise (70 %, 665 C) neither; 400 kg of fuel is FUEL QTY LOW, 5000 kg nothing.
+    // A wrong answer is a fault in this partition's own logic.
+    AlertInputs hot{};
+    hot.thrust_pct = 100.0;
+    hot.fuel_total_valid = true;
+    hot.fuel_total_kg = 400.0;
+    AlertInputs cruise = hot;
+    cruise.thrust_pct = 70.0;
+    cruise.fuel_total_kg = 5000.0;
+    const AlertSet a = evaluate(hot);
+    const AlertSet b = evaluate(cruise);
+    const auto on = [](const AlertSet& s, Alert alert) { return s[static_cast<std::size_t>(alert)]; };
+    return !on(a, Alert::kEngEgtHigh) && on(a, Alert::kEngEgtCaution) &&
+           on(a, Alert::kEngMaxContinuousThrust) && on(a, Alert::kFuelQuantityLow) &&
+           !on(b, Alert::kEngEgtHigh) && !on(b, Alert::kEngEgtCaution) && !on(b, Alert::kEngMaxContinuousThrust) &&
+           !on(b, Alert::kFuelQuantityLow) && !on(b, Alert::kFuelQuantityCaution);
 }
 
 void CrewAlerting::command_mode(const icd::CasModeCmd& cmd) noexcept {
@@ -710,7 +731,7 @@ void CrewAlerting::fill_status() noexcept {
     status_.caution_count = static_cast<std::uint8_t>(cautions);
     status_.advisory_count = static_cast<std::uint8_t>(advisories);
     status_.computed = computed_;
-    status_.healthy = !bit_.failed;
+    status_.healthy = !bit_.failed();
     status_.chaff_remaining = clamp_count(inputs_.chaff_remaining);
     status_.flares_remaining = clamp_count(inputs_.flares_remaining);
     status_.rwr_high_priority = clamp_count(inputs_.rwr_high_priority);

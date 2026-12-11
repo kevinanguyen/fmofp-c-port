@@ -154,4 +154,35 @@ TEST(HydraulicController, ModeCommandsTheSelfTestAndRecovery) {
     EXPECT_TRUE(hyd.status().pressures_valid);
 }
 
+TEST(HydraulicControllerBuiltInTest, TheKnownAnswerTestPasses) { EXPECT_TRUE(HydraulicController::known_answer_test()); }
+
+TEST(HydraulicControllerBuiltInTest, ASelfTestEndsNotFailedAndHealthy) {
+    HydraulicController x;
+    ASSERT_EQ(fmofp::Status::kOk, x.init());
+    x.start_self_test();
+    EXPECT_TRUE(x.bit().in_progress);
+    for (std::uint32_t f = 1; f <= fmofp::hydraulics::kSelfTestFrames + 2; ++f) {
+        { const PlantHydraulics in = reading(static_cast<std::uint8_t>(1U + f % 200U), 2900.0, 2950.0); x.step(&in, f); }
+    }
+    EXPECT_FALSE(x.bit().in_progress);
+    EXPECT_FALSE(x.bit().failed);
+    EXPECT_EQ(0U, x.bit().fault_count);
+    EXPECT_TRUE(x.status().healthy);
+}
+
+TEST(HydraulicControllerBuiltInTest, StaleInputDegradesButStaysHealthy) {
+    HydraulicController x;
+    ASSERT_EQ(fmofp::Status::kOk, x.init());
+    for (std::uint32_t f = 1; f <= 2; ++f) {
+        { const PlantHydraulics in = reading(static_cast<std::uint8_t>(1U + f % 200U), 2900.0, 2950.0); x.step(&in, f); }
+    }
+    EXPECT_EQ(TerminalState::NORMAL, x.state());
+    for (std::uint32_t f = 3; f < 500; ++f) {
+        x.step(nullptr, f);
+    }
+    EXPECT_EQ(TerminalState::DEGRADED, x.state());
+    EXPECT_TRUE(x.status().healthy);
+    EXPECT_FALSE(x.bit().failed);
+}
+
 }  // namespace

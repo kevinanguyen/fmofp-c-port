@@ -126,7 +126,7 @@ Status Navigation::init() noexcept {
     last_cmd_seq_ = 0;
     cmd_rejected_ = false;
     cmd_seq_ = bus::CommandSequence{};
-    bit_ = bus::BitWord{};
+    bit_.reset();
     self_test_running_ = false;
     self_test_started_ = 0;
     produce_solution();
@@ -137,7 +137,7 @@ void Navigation::reset() noexcept { (void)init(); }
 
 void Navigation::start_self_test() noexcept {
     self_test_running_ = true;
-    bit_.in_progress = true;
+    bit_.start();
 }
 
 void Navigation::command(const icd::TermCmd& cmd) noexcept {
@@ -155,6 +155,13 @@ void Navigation::command(const icd::TermCmd& cmd) noexcept {
 
 void Navigation::step(const icd::NavSensors* sensors, const icd::NavGps* gps, std::uint32_t frame) noexcept {
     if (sensors != nullptr) {
+        // The plant vouches for every quantity it sends: one dead reckoning needs, marked failed frame after frame,
+        // is a failed producer, not stale data (stale is DEGRADED and stays healthy).
+        const icd::PlantSensors& p = sensors->payload;
+        bit_.watch_input(0,
+                         p.airspeed_ssm == Ssm::FAILURE_WARNING || p.heading_ssm == Ssm::FAILURE_WARNING ||
+                             p.vertical_speed_ssm == Ssm::FAILURE_WARNING,
+                         frame);
         last_sensors_ = sensors->payload;
         have_sensors_ = true;
         last_sensor_frame_ = frame;
@@ -167,7 +174,7 @@ void Navigation::step(const icd::NavSensors* sensors, const icd::NavGps* gps, st
         } else if (frame - self_test_started_ >= kSelfTestFrames) {
             self_test_running_ = false;
             self_test_started_ = 0;
-            bit_.in_progress = false;
+            bit_.finish(known_answer_test());
         }
     }
 
@@ -200,6 +207,27 @@ void Navigation::step(const icd::NavSensors* sensors, const icd::NavGps* gps, st
         ++frames_since_fix_;
     }
     produce_solution();
+    bit_.check_finite(std::isfinite(solution_.latitude) && std::isfinite(solution_.longitude) &&
+                      std::isfinite(solution_.altitude) && std::isfinite(solution_.clock_bias));
+}
+
+bool Navigation::known_answer_test() noexcept {
+    // 450 kt due east climbing 600 fpm at the equator: no latitude rate, 0.0020855857621621624 deg/s of longitude,
+    // 10 ft/s. The filter {0, 1, 0.5, 2} predicted 2 s at 3 then updated with 10 sits at 8 with P 1. The point
+    // 0 N 0 E at 0 ft is (a, 0, 0) and back. A wrong answer is a fault in this partition's own logic.
+    const DeadReckoningRates r = dead_reckoning_rates(450.0, 90.0, 600.0, 0.0);
+    const bool dr = std::fabs(r.lat_dps) < 1e-15 && std::fabs(r.lon_dps - 0.0020855857621621624) < 1e-15 &&
+                    std::fabs(r.alt_fps - 10.0) < 1e-12;
+    ScalarKalman k{0.0, 1.0, 0.5, 2.0};
+    k.predict(2.0, 3.0);
+    k.update(10.0);
+    const bool filter = std::fabs(k.x - 8.0) < 1e-12 && std::fabs(k.p - 1.0) < 1e-12;
+    const Ecef e = wgs84_to_ecef(Geodetic{});
+    const Geodetic g = ecef_to_wgs84(e);
+    const bool wgs = std::fabs(e.x - kWgs84A) < 1e-6 && std::fabs(e.y) < 1e-6 && std::fabs(e.z) < 1e-6 &&
+                     std::fabs(g.latitude_deg) < 1e-9 && std::fabs(g.longitude_deg) < 1e-9 &&
+                     std::fabs(g.altitude_ft) < 1e-3;
+    return dr && filter && wgs;
 }
 
 void Navigation::solve_epoch(const icd::PlantGps& gps) noexcept {

@@ -34,7 +34,7 @@ Status EcsControl::init() noexcept {
     status_.healthy = true;
     self_test_started_ = 0;
     self_test_running_ = false;
-    bit_ = bus::BitWord{};
+    bit_.reset();
     mode_seq_ = bus::CommandSequence{};
     cmd_seq_ = bus::CommandSequence{};
     fill_status(0);
@@ -45,7 +45,7 @@ void EcsControl::reset() noexcept { (void)init(); }
 
 void EcsControl::start_self_test() noexcept {
     self_test_running_ = true;
-    bit_.in_progress = true;
+    bit_.start();
 }
 
 bool EcsControl::cabin_fresh(std::uint32_t frame) const noexcept {
@@ -94,7 +94,7 @@ void EcsControl::step(const icd::PlantCabin* cabin, std::uint32_t frame) noexcep
         } else if (frame - self_test_started_ >= kSelfTestFrames) {
             self_test_running_ = false;
             self_test_started_ = 0;
-            bit_.in_progress = false;
+            bit_.finish(known_answer_test());
         }
     }
 
@@ -107,7 +107,21 @@ void EcsControl::step(const icd::PlantCabin* cabin, std::uint32_t frame) noexcep
         status_.state = TerminalState::NORMAL;
     }
     status_.mode_transition = false;
+    bit_.check_finite(std::isfinite(oxygen_level_));
     fill_status(frame);
+}
+
+bool EcsControl::known_answer_test() noexcept {
+    // A warm, thin, stale cabin (25 C, 98 kPa, 90 %) raises all three checks; the nominal cabin (22 C, 101.3 kPa,
+    // 98 %) none; each pass adds a tenth to the oxygen. A wrong answer is a fault in this partition's own logic.
+    EcsControl t;
+    (void)t.init();  // cannot fail: it only sets members
+    t.monitor(25.0, 98.0, 90.0);
+    const bool all_on = t.temperature_adjusting() && t.pressure_adjusting() && t.purification_active();
+    t.monitor(22.0, 101.3, 98.0);
+    const bool all_off = !t.temperature_adjusting() && !t.pressure_adjusting() && !t.purification_active();
+    return all_on && all_off && std::fabs(t.oxygen_level() - 21.2) < 1e-9 && t.passes() == 2U &&
+           std::fabs(t.climate_temperature() - 22.0) < 1e-9;
 }
 
 void EcsControl::set_oxygen_rate(double rate) noexcept {
@@ -178,7 +192,7 @@ void EcsControl::fill_status(std::uint32_t frame) noexcept {
     status_.temperature_adjusting = temperature_adjusting_;
     status_.pressure_adjusting = pressure_adjusting_;
     status_.purification_active = purification_active_;
-    status_.healthy = !bit_.failed;
+    status_.healthy = !bit_.failed();
     status_.temperature = reading_.temperature;
     status_.pressure = reading_.pressure;
     status_.air_quality = reading_.air_quality;

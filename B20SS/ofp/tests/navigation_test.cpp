@@ -236,4 +236,62 @@ TEST(Navigation, TerminalCommandsFollowTheSequenceRule) {
     EXPECT_EQ(2, nav.last_cmd_seq());
 }
 
+TEST(Navigation, TheKnownAnswerTestPasses) { EXPECT_TRUE(Navigation::known_answer_test()); }
+
+TEST(Navigation, ASelfTestEndsPassedAndHealthy) {
+    Navigation nav;
+    ASSERT_EQ(Status::kOk, nav.init());
+    const NavSensors s = sensors(450.0, 90.0, 0.0);
+    nav.start_self_test();
+    for (std::uint32_t f = 1; f < 20; ++f) {
+        nav.step(&s, nullptr, f);
+    }
+    EXPECT_FALSE(nav.bit().in_progress);
+    EXPECT_FALSE(nav.bit().failed);
+    EXPECT_EQ(0U, nav.bit().fault_count);
+    EXPECT_TRUE(nav.healthy());
+}
+
+TEST(Navigation, ASensorThePlantMarksFailedForASecondFailsTheBuiltInTest) {
+    Navigation nav;
+    ASSERT_EQ(Status::kOk, nav.init());
+    NavSensors bad = sensors(450.0, 90.0, 0.0);
+    bad.payload.heading_ssm = Ssm::FAILURE_WARNING;
+    for (std::uint32_t f = 1; f < 50; ++f) {
+        nav.step(&bad, nullptr, f);
+    }
+    EXPECT_TRUE(nav.healthy()) << "49 frames are not yet a second";
+    nav.step(&bad, nullptr, 50);
+    EXPECT_FALSE(nav.healthy());
+    EXPECT_TRUE(nav.bit().failed);
+    EXPECT_EQ(1U, nav.bit().fault_count);
+
+    // A self test with the producer mended releases it; so does a reset.
+    const NavSensors good = sensors(450.0, 90.0, 0.0);
+    nav.start_self_test();
+    for (std::uint32_t f = 51; f < 70; ++f) {
+        nav.step(&good, nullptr, f);
+    }
+    EXPECT_TRUE(nav.healthy());
+    EXPECT_FALSE(nav.bit().failed);
+    for (std::uint32_t f = 70; f < 120; ++f) {
+        nav.step(&bad, nullptr, f);
+    }
+    EXPECT_FALSE(nav.healthy());
+    nav.reset();
+    EXPECT_TRUE(nav.healthy());
+}
+
+TEST(Navigation, StaleSensorsDegradeButStayHealthy) {
+    Navigation nav;
+    ASSERT_EQ(Status::kOk, nav.init());
+    const NavSensors s = sensors(450.0, 90.0, 0.0);
+    nav.step(&s, nullptr, 1);
+    for (std::uint32_t f = 2; f < 200; ++f) {
+        nav.step(nullptr, nullptr, f);
+    }
+    EXPECT_EQ(TerminalState::DEGRADED, nav.state());
+    EXPECT_TRUE(nav.healthy());
+}
+
 }  // namespace

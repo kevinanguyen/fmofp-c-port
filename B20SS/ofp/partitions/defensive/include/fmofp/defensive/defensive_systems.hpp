@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 
+#include <fmofp/bus/built_in_test.hpp>
 #include <fmofp/bus/remote_terminal.hpp>
 #include <fmofp/bus/status.hpp>
 #include <fmofp/icd/blocks.hpp>
@@ -104,10 +105,14 @@ public:
     // True once after each RWR update: the contacts block has a new version to publish.
     [[nodiscard]] bool take_contacts_update() noexcept;
     [[nodiscard]] icd::TerminalState state() const noexcept { return status_.state; }
-    [[nodiscard]] bus::BitWord bit() const noexcept { return bit_; }
+    [[nodiscard]] bus::BitWord bit() const noexcept { return bit_.word(); }
     [[nodiscard]] std::size_t contact_count() const noexcept;
     [[nodiscard]] std::uint8_t chaff() const noexcept { return chaff_; }
     [[nodiscard]] std::uint8_t flares() const noexcept { return flares_; }
+
+    // The self test's known answers: the band table, THREAT_DB and the geometry on fixed inputs
+    // (bus/built_in_test.hpp).
+    [[nodiscard]] static bool known_answer_test() noexcept;
 
 private:
     [[nodiscard]] std::size_t find(icd::RwrSource source, icd::RwrBand band, std::uint16_t id) const noexcept;
@@ -147,7 +152,7 @@ private:
     icd::DefRwrContacts contacts_{};
     std::uint32_t self_test_started_{0};
     bool self_test_running_{false};
-    bus::BitWord bit_{};
+    bus::BuiltInTest bit_{};
     bus::CommandSequence mode_seq_{};
     bus::CommandSequence cmd_seq_{};
 };

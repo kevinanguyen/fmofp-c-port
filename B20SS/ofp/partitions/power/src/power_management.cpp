@@ -187,7 +187,7 @@ Status PowerManagement::init() noexcept {
     gen_cmd_ = icd::PwrGenCmd{};
     self_test_started_ = 0;
     self_test_running_ = false;
-    bit_ = bus::BitWord{};
+    bit_.reset();
     mode_seq_ = bus::CommandSequence{};
     cmd_seq_ = bus::CommandSequence{};
     fill_status(0);
@@ -198,7 +198,7 @@ void PowerManagement::reset() noexcept { (void)init(); }
 
 void PowerManagement::start_self_test() noexcept {
     self_test_running_ = true;
-    bit_.in_progress = true;
+    bit_.start();
 }
 
 bool PowerManagement::electrical_fresh(std::uint32_t frame) const noexcept {
@@ -223,7 +223,7 @@ void PowerManagement::step(const icd::PlantElectrical* electrical, std::uint32_t
         } else if (frame - self_test_started_ >= kSelfTestFrames) {
             self_test_running_ = false;
             self_test_started_ = 0;
-            bit_.in_progress = false;
+            bit_.finish(known_answer_test());
         }
     }
 
@@ -236,7 +236,23 @@ void PowerManagement::step(const icd::PlantElectrical* electrical, std::uint32_t
         status_.state = TerminalState::NORMAL;
     }
     status_.mode_transition = false;
+    // PLANT_ELECTRICAL carries no SSM to watch; the bookkeeping's results must be numbers.
+    bit_.check_finite(std::isfinite(main_battery_.charge_pct()) && std::isfinite(apu_battery_.charge_pct()) &&
+                      std::isfinite(emergency_battery_.charge_pct()) && std::isfinite(cooling_.coolant_temp_c()) &&
+                      std::isfinite(hvac_.cabin_temp_c()));
     fill_status(frame);
+}
+
+bool PowerManagement::known_answer_test() noexcept {
+    // A 20 kW deficit for one second on a full 40 Ah, 24 V battery (power_management_test, the Python's
+    // arithmetic), and the fan controller and heat rejection of the dissipation unit; local objects only.
+    Battery b(40.0, 24.0, 100.0);
+    const double supplied_ah = b.discharge(20.0 * 1000.0 / 24.0, kDtHours);
+    ActiveDissipationUnit fan;
+    fan.auto_control(27.5, 25.0);
+    const double rejected_w = fan.reject_heat(30.0, 20.0);
+    return std::fabs(supplied_ah - 0.2314814814814815) < 1e-12 && std::fabs(b.charge_pct() - 99.42129629629629) < 1e-9 &&
+           std::fabs(fan.fan_pct() - 55.0) < 1e-9 && std::fabs(rejected_w - 330.0) < 1e-9;
 }
 
 // adjust_power_parameters(dt_hours = 1/3600) with the reading's draws in place of random.uniform, then monitor().
@@ -430,7 +446,7 @@ void PowerManagement::fill_status(std::uint32_t frame) noexcept {
     status_.hvac_powered = hvac_.powered();
     status_.dissipation_active = cooling_.dissipation_unit().active();
     status_.hvac_at_setpoint = hvac_.at_setpoint();
-    status_.healthy = !bit_.failed;
+    status_.healthy = !bit_.failed();
     status_.main_battery_charge = main_battery_.charge_pct();
     status_.emergency_battery_charge = emergency_battery_.charge_pct();
     status_.apu_battery_charge = apu_battery_.charge_pct();

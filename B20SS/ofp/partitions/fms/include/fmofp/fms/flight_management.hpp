@@ -3,6 +3,7 @@
 
 #include <cstdint>
 
+#include <fmofp/bus/built_in_test.hpp>
 #include <fmofp/bus/remote_terminal.hpp>
 #include <fmofp/bus/status.hpp>
 #include <fmofp/icd/messages.hpp>
@@ -154,7 +155,11 @@ public:
     [[nodiscard]] const icd::FmsEnergy& energy() const noexcept { return energy_; }
     [[nodiscard]] icd::TerminalState state() const noexcept { return status_.state; }
     [[nodiscard]] icd::FmsFlightMode flight_mode() const noexcept { return status_.flight_mode; }
-    [[nodiscard]] bus::BitWord bit() const noexcept { return bit_; }
+    [[nodiscard]] bus::BitWord bit() const noexcept { return bit_.word(); }
+
+    // The self test's known answers: the envelope limits, set_thrust's clamp and the mode's tactical systems on
+    // fixed inputs (bus/built_in_test.hpp).
+    [[nodiscard]] static bool known_answer_test() noexcept;
 
 private:
     // The attitude an absent command field keeps: the measured one, as the
@@ -193,7 +198,7 @@ private:
     bus::CommandSequence nav_update_seq_{};
     bus::CommandSequence maneuver_seq_{};
     bus::CommandSequence control_seq_{};
-    bus::BitWord bit_{};
+    bus::BuiltInTest bit_{};
     bool self_test_running_{false};
     std::uint32_t self_test_started_{0};
 };

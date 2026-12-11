@@ -403,4 +403,41 @@ TEST(CrewAlertingTerminal, TheStatusEncodes) {
     EXPECT_EQ(cas.status().caution_count, back.caution_count);
 }
 
+TEST(CrewAlertingBuiltInTest, TheKnownAnswerTestPasses) { EXPECT_TRUE(CrewAlerting::known_answer_test()); }
+
+TEST(CrewAlertingBuiltInTest, ASelfTestEndsNotFailedAndHealthy) {
+    CrewAlerting x;
+    ASSERT_EQ(fmofp::Status::kOk, x.init());
+    const FmsStatus fms{};
+    Received in{};
+    in.fms = &fms;
+    x.start_self_test();
+    EXPECT_TRUE(x.bit().in_progress);
+    for (std::uint32_t f = 1; f <= 12U; ++f) {
+        x.step(in, f);
+    }
+    EXPECT_FALSE(x.bit().in_progress);
+    EXPECT_FALSE(x.bit().failed);
+    EXPECT_EQ(0U, x.bit().fault_count);
+    EXPECT_TRUE(x.status().healthy);
+}
+
+TEST(CrewAlertingBuiltInTest, StaleInputDegradesButStaysHealthy) {
+    CrewAlerting x;
+    ASSERT_EQ(fmofp::Status::kOk, x.init());
+    const FmsStatus fms{};
+    Received in{};
+    in.fms = &fms;
+    for (std::uint32_t f = 1; f <= 2; ++f) {
+        x.step(in, f);
+    }
+    EXPECT_EQ(TerminalState::NORMAL, x.state());
+    for (std::uint32_t f = 3; f < 500; ++f) {
+        x.step(Received{}, f);
+    }
+    EXPECT_EQ(TerminalState::DEGRADED, x.state());
+    EXPECT_TRUE(x.status().healthy);
+    EXPECT_FALSE(x.bit().failed);
+}
+
 }  // namespace

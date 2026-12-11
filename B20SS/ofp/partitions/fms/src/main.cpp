@@ -91,7 +91,7 @@ Status load(fmofp::bus::RemoteTerminal& terminal, const Message& message) {
 }
 
 Status load_outputs(fmofp::bus::RemoteTerminal& terminal, const fmofp::fms::FlightManagement& fm,
-                    fmofp::bus::Word last_sync) {
+                    fmofp::bus::Word last_sync, bool link_failed) {
     Status result = Status::kOk;
     result = fmofp::worst(result, load(terminal, fm.status()));
     result = fmofp::worst(result, load(terminal, fm.flight_data()));
@@ -103,11 +103,11 @@ Status load_outputs(fmofp::bus::RemoteTerminal& terminal, const fmofp::fms::Flig
 
     icd::TermStatus ts{};
     ts.state = fm.state();
-    ts.healthy = fm.status().healthy;
+    ts.healthy = !link_failed && fm.status().healthy;
     ts.last_cmd_seq = fm.status().last_cmd_seq;
     ts.cmd_rejected = fm.status().cmd_rejected;
     ts.bit_in_progress = fm.bit().in_progress;
-    ts.bit_failed = fm.bit().failed;
+    ts.bit_failed = fm.bit().failed || link_failed;
     ts.fault_count = fm.bit().fault_count;
     ts.icd_major = icd::kIcdMajor;
     ts.icd_minor = icd::kIcdMinor;
@@ -142,7 +142,7 @@ int main(int argc, char** argv) {
         return 1;
     }
     fmofp::bus::RemoteTerminal& terminal = process.terminal();
-    (void)load_outputs(terminal, fm, 0);
+    (void)load_outputs(terminal, fm, 0, process.link_failed());
     if (!o.quiet) {
         std::printf("fms: RT %u on 127.0.0.1:%u\n", kRt, static_cast<unsigned>(o.rt.port_base + kRt));
     }
@@ -154,8 +154,9 @@ int main(int argc, char** argv) {
         fmofp::bus::Word sync = 0;
         if (!terminal.take_sync(sync)) {
             if (terminal.take_reset_request()) {
+                process.clear_link_fault();
                 fm.reset();
-                (void)load_outputs(terminal, fm, 0);
+                (void)load_outputs(terminal, fm, 0, process.link_failed());
             }
             continue;
         }
@@ -164,7 +165,7 @@ int main(int argc, char** argv) {
         if (terminal.take_self_test_request()) {
             fm.start_self_test();
         }
-        terminal.set_bit(fm.bit());
+        terminal.set_bit(process.with_link(fm.bit()));
 
         icd::FmsModeCmd mode_cmd{};
         if (take_fresh(terminal, mode_cmd)) {
@@ -199,7 +200,7 @@ int main(int argc, char** argv) {
         fm.step(have_sensors ? &sensors : nullptr, have_attitude ? &attitude : nullptr, have_nav ? &nav : nullptr,
                 frame);
         terminal.set_subsystem_flag(fm.state() == icd::TerminalState::DEGRADED);
-        (void)load_outputs(terminal, fm, sync);
+        (void)load_outputs(terminal, fm, sync, process.link_failed());
 
         if (!o.quiet && syncs % 50 == 1) {
             std::uint16_t major = 0;

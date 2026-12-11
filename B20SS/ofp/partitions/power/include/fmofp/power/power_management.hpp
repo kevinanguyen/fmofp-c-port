@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 
+#include <fmofp/bus/built_in_test.hpp>
 #include <fmofp/bus/remote_terminal.hpp>
 #include <fmofp/bus/status.hpp>
 #include <fmofp/icd/messages.hpp>
@@ -243,7 +244,10 @@ public:
     [[nodiscard]] const icd::PwrStatus& status() const noexcept { return status_; }
     [[nodiscard]] const icd::PwrGenCmd& gen_cmd() const noexcept { return gen_cmd_; }
     [[nodiscard]] icd::TerminalState state() const noexcept { return status_.state; }
-    [[nodiscard]] bus::BitWord bit() const noexcept { return bit_; }
+    [[nodiscard]] bus::BitWord bit() const noexcept { return bit_.word(); }
+    // The self test's known answers: this partition's own decision functions on fixed inputs
+    // (bus/built_in_test.hpp).
+    [[nodiscard]] static bool known_answer_test() noexcept;
     [[nodiscard]] bool updated() const noexcept { return updated_; }
     [[nodiscard]] const MainBattery& main_battery() const noexcept { return main_battery_; }
     [[nodiscard]] const EmergencyBattery& emergency_battery() const noexcept { return emergency_battery_; }
@@ -274,7 +278,7 @@ private:
     icd::PwrGenCmd gen_cmd_{};
     std::uint32_t self_test_started_{0};
     bool self_test_running_{false};
-    bus::BitWord bit_{};
+    bus::BuiltInTest bit_{};
     bus::CommandSequence mode_seq_{};
     bus::CommandSequence cmd_seq_{};
 };

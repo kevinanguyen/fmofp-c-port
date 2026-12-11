@@ -357,14 +357,17 @@ class BuiltInTestOracleTest(unittest.TestCase):
             self.set_view(view)
             results = self.controller.run_interface_tests()  # InitiatedBIT.run_all: all three families
             self.assertEqual(15, len(results))
-            self.tool.send("initiated", " ".join(r.status.value for r in results))
+            # The last two are weaponSystem and fireControlRadar, which no terminal carries: the Python's
+            # simulated probe passes, the port's says it could not run (ICD README section 2).
+            expected = [r.status.value for r in results[:-2]] + ["ABORT", "ABORT"]
+            self.tool.send("initiated", " ".join(expected))
         self.assertEqual([], self.controller.get_summary_strings(),
                          "an initiated run leaves the controller's own power-on results alone")
         self.tool.check()
 
     def test_the_simulated_probe_could_fail(self):
         """The Python's probe of a system with no singleton behind it failed one time in a hundred; the port's
-        never does (ICD README section 2)."""
+        answers ABORT, could not run (ICD README section 2)."""
         with mock.patch.object(self.bit, "random", types.SimpleNamespace(random=lambda: 0.001)):
             result = self.bit._probe_system("weaponSystem", "weaponSystem")
         self.assertEqual("FAIL", result.status.value)

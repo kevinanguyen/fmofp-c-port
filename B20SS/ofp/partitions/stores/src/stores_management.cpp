@@ -1,6 +1,7 @@
 #include <fmofp/stores/stores_management.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <numeric>
 
 namespace fmofp::stores {
@@ -173,7 +174,7 @@ Status StoresManagement::init() noexcept {
     status_.healthy = true;
     self_test_started_ = 0;
     self_test_running_ = false;
-    bit_ = bus::BitWord{};
+    bit_.reset();
     mode_seq_ = bus::CommandSequence{};
     cmd_seq_ = bus::CommandSequence{};
     fill_status();
@@ -184,7 +185,7 @@ void StoresManagement::reset() noexcept { (void)init(); }
 
 void StoresManagement::start_self_test() noexcept {
     self_test_running_ = true;
-    bit_.in_progress = true;
+    bit_.start();
 }
 
 void StoresManagement::set_master_arm(icd::MasterArm arm) noexcept {
@@ -212,7 +213,7 @@ void StoresManagement::step(const icd::FmsStatus* fms, std::uint32_t frame) noex
         } else if (frame - self_test_started_ >= kSelfTestFrames) {
             self_test_running_ = false;
             self_test_started_ = 0;
-            bit_.in_progress = false;
+            bit_.finish(known_answer_test());
         }
     }
     if (status_.state == TerminalState::INITIALIZING && fresh) {
@@ -223,7 +224,20 @@ void StoresManagement::step(const icd::FmsStatus* fms, std::uint32_t frame) noex
         status_.state = TerminalState::NORMAL;
     }
     status_.mode_transition = false;
+    bit_.check_finite(std::isfinite(total_weight_kg(loadout_)));
     fill_status();
+}
+
+bool StoresManagement::known_answer_test() noexcept {
+    // sms.py's default loadout weighs 7806 kg with two stations armed; the master arm is ARMED from the FMS's
+    // ARMED and TRAIN from its READY. A wrong answer is a fault in this partition's own logic.
+    const Loadout loadout = default_loadout();
+    icd::FmsStatus fms{};
+    fms.weapons = icd::WeaponsState::ARMED;
+    const bool armed = master_arm_from(&fms) == icd::MasterArm::ARMED;
+    fms.weapons = icd::WeaponsState::READY;
+    const bool train = master_arm_from(&fms) == icd::MasterArm::TRAIN;
+    return std::fabs(total_weight_kg(loadout) - 7806.0) < 1e-6 && armed_count(loadout) == 2U && armed && train;
 }
 
 void StoresManagement::command_mode(const icd::SmsModeCmd& cmd) noexcept {
@@ -352,7 +366,7 @@ void StoresManagement::fill_status() noexcept {
     status_.sms_cmd_status = cmd_status_;
     status_.fms_valid = fms_fresh(frame_);
     status_.jettisoned = jettisoned_;
-    status_.healthy = !bit_.failed;
+    status_.healthy = !bit_.failed();
     status_.release_mode = release_mode_;
     status_.delivery_mode = delivery_mode_;
     status_.selected_station = selected_;

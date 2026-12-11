@@ -133,7 +133,7 @@ Status SensorManagement::init() noexcept {
     status_.healthy = true;
     self_test_started_ = 0;
     self_test_running_ = false;
-    bit_ = bus::BitWord{};
+    bit_.reset();
     mode_seq_ = bus::CommandSequence{};
     cmd_seq_ = bus::CommandSequence{};
     fill_status(0);
@@ -144,7 +144,7 @@ void SensorManagement::reset() noexcept { (void)init(); }
 
 void SensorManagement::start_self_test() noexcept {
     self_test_running_ = true;
-    bit_.in_progress = true;
+    bit_.start();
 }
 
 void SensorManagement::step(const icd::PlantSensorScan* scan, const icd::PlantEsm* esm, std::uint32_t frame) noexcept {
@@ -174,7 +174,7 @@ void SensorManagement::step(const icd::PlantSensorScan* scan, const icd::PlantEs
         } else if (frame - self_test_started_ >= kSelfTestFrames) {
             self_test_running_ = false;
             self_test_started_ = 0;
-            bit_.in_progress = false;
+            bit_.finish(known_answer_test());
         }
     }
 
@@ -199,7 +199,22 @@ void SensorManagement::step(const icd::PlantSensorScan* scan, const icd::PlantEs
         status_.state = TerminalState::NORMAL;
     }
     status_.mode_transition = false;
+    // The plant's scans and intercepts carry no SSM to watch; the contacts the fusion made must be numbers.
+    bit_.check_finite(std::all_of(table_.begin(), table_.begin() + static_cast<std::ptrdiff_t>(count_),
+                                  [](const Contact& c) {
+                                      return std::isfinite(c.confidence) && std::isfinite(c.range_m) &&
+                                             std::isfinite(c.bearing_deg) && std::isfinite(c.elevation_deg) &&
+                                             std::isfinite(c.speed_ms);
+                                  }));
     fill_status(frame);
+}
+
+bool SensorManagement::known_answer_test() noexcept {
+    // The ESM band map at an edge and out of every band, and the fusion's bearing gate across north.
+    return classify_band(10e9) == icd::RwrBand::X && classify_band(2e9) == icd::RwrBand::S &&
+           classify_band(50e9) == icd::RwrBand::UNKNOWN &&
+           std::fabs(bearing_delta(true, 355.0, true, 5.0) - 10.0) < 1e-9 &&
+           std::fabs(bearing_delta(true, 90.0, true, 300.0) - 150.0) < 1e-9;
 }
 
 // SensorService._update: SensorDataFusion.update (the active sensors' scans, the passive sensors' detections,
@@ -445,7 +460,7 @@ void SensorManagement::fill_status(std::uint32_t frame) noexcept {
     status_.sensor_cmd_status = cmd_status_;
     status_.scan_valid = have_scan_ && frame >= scan_frame_ && frame - scan_frame_ < kScanStaleFrames;
     status_.esm_valid = have_esm_ && frame >= esm_frame_ && frame - esm_frame_ < kEsmStaleFrames;
-    status_.healthy = !bit_.failed;
+    status_.healthy = !bit_.failed();
     status_.main_radar_active = active_[index_of(icd::SensorId::MAIN_RADAR)];
     status_.tfr_radar_active = active_[index_of(icd::SensorId::TFR_RADAR)];
     status_.lidar_active = active_[index_of(icd::SensorId::LIDAR)];

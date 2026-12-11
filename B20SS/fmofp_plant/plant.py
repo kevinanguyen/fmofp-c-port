@@ -46,7 +46,8 @@ import sys
 
 from fmofp_bus.block import BlockPublisher
 from fmofp_bus.icd.blocks import PlantGround, PlantSensorScan, PlantTerrain, PlantTraffic
-from fmofp_bus.icd.enums import GearPosition, Ssm
+from fmofp_bus.icd.enums import GearPosition, Ssm, TerminalState
+from fmofp_bus.icd.messages import ICD_MAJOR, ICD_MINOR, TermStatus
 from fmofp_bus.icd.messages import (PlantAirframe, PlantCabin, PlantElectrical, PlantEsm, PlantFcsSurfaces,
                                     PlantGenCmd, PlantGps,
                                     PlantHydraulics, PlantInjectContact, PlantInjectWeather, PlantRf, PlantSensors,
@@ -513,7 +514,14 @@ class PlantTerminal:
             self.serve_sensors()
             self.publish_electrical()
             self.publish_utilities()
+            self.publish_term_status(0)
         return status
+
+    def publish_term_status(self, sync_word):
+        """TERM_STATUS: the plant is test equipment, always NORMAL and healthy while it answers (it used to
+        leave the message at zeros, which read as an unhealthy terminal stuck INITIALIZING)."""
+        self._load(TermStatus(state=TerminalState.NORMAL, healthy=True, icd_major=ICD_MAJOR, icd_minor=ICD_MINOR,
+                              last_sync=sync_word))
 
     def _load(self, message):
         status, words = message.encode()
@@ -624,7 +632,7 @@ class PlantTerminal:
     def poll(self, timeout_s=0.1):
         """One iteration of the loop: handle a datagram, step on sync. Returns True on a sync."""
         self.process.poll(timeout_s)
-        got, _ = self.process.terminal.take_sync()
+        got, sync_word = self.process.terminal.take_sync()
         if not got:
             if self.process.terminal.take_reset_request():
                 self.terrain_block = BlockPublisher(PlantTerrain.MAX_PAYLOAD_WORDS)
@@ -647,8 +655,10 @@ class PlantTerminal:
                 self.serve_sensors()
                 self.publish_electrical()
                 self.publish_utilities()
+                self.publish_term_status(0)
             return False
         self.syncs += 1
+        self.publish_term_status(sync_word)
         self.take_thrust_command()
         self.take_surface_command()
         self.take_generator_command()

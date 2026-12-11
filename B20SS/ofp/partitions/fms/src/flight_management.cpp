@@ -273,7 +273,7 @@ Status FlightManagement::init() noexcept {
     nav_update_seq_ = bus::CommandSequence{};
     maneuver_seq_ = bus::CommandSequence{};
     control_seq_ = bus::CommandSequence{};
-    bit_ = bus::BitWord{};
+    bit_.reset();
     self_test_running_ = false;
     self_test_started_ = 0;
     produce_outputs(0);
@@ -284,12 +284,20 @@ void FlightManagement::reset() noexcept { (void)init(); }
 
 void FlightManagement::start_self_test() noexcept {
     self_test_running_ = true;
-    bit_.in_progress = true;
+    bit_.start();
 }
 
 void FlightManagement::step(const icd::FmsSensors* sensors, const icd::FmsAttitudeIn* attitude,
                             const icd::FmsNavSolution* nav, std::uint32_t frame) noexcept {
     if (sensors != nullptr) {
+        // The plant vouches for every quantity it sends: one marked failed frame after frame is a failed producer,
+        // not stale data (stale is DEGRADED and stays healthy).
+        const icd::PlantSensors& p = sensors->payload;
+        bit_.watch_input(0,
+                         p.altitude_ssm == Ssm::FAILURE_WARNING || p.airspeed_ssm == Ssm::FAILURE_WARNING ||
+                             p.vertical_speed_ssm == Ssm::FAILURE_WARNING || p.g_ssm == Ssm::FAILURE_WARNING ||
+                             p.aoa_ssm == Ssm::FAILURE_WARNING,
+                         frame);
         sensors_ = sensors->payload;
         have_sensors_ = true;
         sensor_frame_ = frame;
@@ -314,7 +322,7 @@ void FlightManagement::step(const icd::FmsSensors* sensors, const icd::FmsAttitu
         } else if (frame - self_test_started_ >= kSelfTestFrames) {
             self_test_running_ = false;
             self_test_started_ = 0;
-            bit_.in_progress = false;
+            bit_.finish(known_answer_test());
         }
     }
 
@@ -328,6 +336,31 @@ void FlightManagement::step(const icd::FmsSensors* sensors, const icd::FmsAttitu
         status_.state = TerminalState::NORMAL;
     }
     produce_outputs(frame);
+    // What this partition computes (not what it copies, and not the compass rose, which has its own validity).
+    bit_.check_finite(std::isfinite(flight_data_.mach) && std::isfinite(flight_data_.energy_state) &&
+                      std::isfinite(energy_.specific_excess_power) && std::isfinite(energy_.max_sustained_turn_rate) &&
+                      std::isfinite(energy_.max_instantaneous_turn_rate) && std::isfinite(energy_.max_climb_rate) &&
+                      std::isfinite(energy_.energy_advantage));
+    status_.healthy = !bit_.failed();
+}
+
+bool FlightManagement::known_answer_test() noexcept {
+    // NORMAL holds a 90 degree bank to 30 and a 10 deg/s yaw rate to 3; set_thrust holds 0.95 to 0.9 (throttle
+    // 90) and 0.0 to 0.1; COMBAT arms the weapons. A wrong answer is a fault in this partition's own logic. (Not
+    // the Mach number: a one-line constant formula that cppcheck folds and reports as always true.)
+    AttitudeRequest r{};
+    r.roll_present = true;
+    r.yaw_rate_present = true;
+    r.value.roll = 90.0;
+    r.value.yaw_rate = 10.0;
+    const LimitedAttitude l = limit_attitude(r, Attitude{}, profile(FmsFlightMode::NORMAL));
+    const bool limits = std::fabs(l.applied.roll - 30.0) < 1e-12 && l.bank_limited &&
+                        std::fabs(l.applied.yaw_rate - 3.0) < 1e-12 && l.yaw_rate_limited && !l.pitch_limited;
+    ThrustState t{};
+    const bool high = std::fabs(apply_thrust(t, 0.95) - 0.9) < 1e-12 && t.throttle_position == 90U && !t.afterburner;
+    const bool low = std::fabs(apply_thrust(t, 0.0) - 0.1) < 1e-12 && t.throttle_position == 10U;
+    const bool combat = tactical_systems(FmsFlightMode::COMBAT).weapons == icd::WeaponsState::ARMED;
+    return limits && high && low && combat;
 }
 
 Attitude FlightManagement::current_attitude() const noexcept {
@@ -474,7 +507,7 @@ void FlightManagement::command_control(const icd::FmsControlCmd& cmd) noexcept {
 void FlightManagement::produce_outputs(std::uint32_t frame) noexcept {
     (void)frame;
     // Status: the terminal part, then what fmsControl's mode set.
-    status_.healthy = !bit_.failed;
+    status_.healthy = !bit_.failed();
     status_.mode_transition = false;
     const TacticalSystems t = tactical_systems(status_.flight_mode);
     status_.countermeasures = t.countermeasures;

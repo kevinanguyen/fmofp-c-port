@@ -403,4 +403,22 @@ TEST(PowerManagement, ModeCommandsFollowTheSharedRules) {
     EXPECT_FALSE(pm.bit().in_progress);
 }
 
+TEST(PowerManagement, TheKnownAnswerTestPasses) { EXPECT_TRUE(PowerManagement::known_answer_test()); }
+
+TEST(PowerManagement, StaleReadingsDegradeButStayHealthyAndASelfTestPasses) {
+    PowerManagement pm;
+    ASSERT_EQ(Status::kOk, pm.init());
+    const PlantElectrical e = reading(1, 230.0, 200.0);
+    pm.step(&e, 1);
+    EXPECT_EQ(TerminalState::NORMAL, pm.state());
+    pm.start_self_test();
+    for (std::uint32_t frame = 2; frame < 300; ++frame) {
+        pm.step(nullptr, frame);
+    }
+    EXPECT_EQ(TerminalState::DEGRADED, pm.state());
+    EXPECT_FALSE(pm.bit().in_progress);
+    EXPECT_FALSE(pm.bit().failed);
+    EXPECT_TRUE(pm.status().healthy);
+}
+
 }  // namespace

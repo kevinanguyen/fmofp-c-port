@@ -7,6 +7,7 @@ add_executable(ofp_tests
     status_word_test.cpp
     transport_test.cpp
     block_test.cpp
+    built_in_test_test.cpp
     osal_test.cpp
     remote_terminal_test.cpp
     schedule_test.cpp

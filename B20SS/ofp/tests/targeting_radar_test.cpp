@@ -248,4 +248,19 @@ TEST_F(TargetingRadarTest, CommandsFollowTheSequenceRuleAndBadOnesAreRejected) {
     EXPECT_EQ(4U, radar_.status().last_cmd_seq);
 }
 
+TEST(TargetingRadarBit, TheKnownAnswerTestPasses) { EXPECT_TRUE(radar::TargetingRadar::known_answer_test()); }
+
+TEST_F(TargetingRadarTest, ARadarNeverSteppedStaysHealthyAndASelfTestPasses) {
+    EXPECT_EQ(TerminalState::INITIALIZING, radar_.state());
+    EXPECT_TRUE(radar_.status().healthy) << "never stepped (radar-init): healthy";
+    radar_.command_mode(command(1, TerminalState::NORMAL, TargetingMode::TARGET_SEARCH));
+    const icd::PlantTraffic t = traffic_of({{10000.0, 0.0, 0.0, 0.0, 200.0, 0.0, 2.0}});
+    radar_.start_self_test();
+    run(1, &t);
+    run(radar::kTgtSelfTestFrames + 60);  // and the traffic stops: tracks drop, nothing fails
+    EXPECT_FALSE(radar_.bit().in_progress);
+    EXPECT_FALSE(radar_.bit().failed);
+    EXPECT_TRUE(radar_.status().healthy);
+}
+
 }  // namespace

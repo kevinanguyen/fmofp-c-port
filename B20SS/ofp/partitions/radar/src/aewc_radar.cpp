@@ -176,7 +176,7 @@ Status AewcRadar::init() noexcept {
     have_progress_ = false;
     self_test_running_ = false;
     self_test_started_ = 0;
-    bit_ = bus::BitWord{};
+    bit_.reset();
     return Status::kOk;
 }
 
@@ -184,7 +184,7 @@ void AewcRadar::reset() noexcept { (void)init(); }
 
 void AewcRadar::start_self_test() noexcept {
     self_test_running_ = true;
-    bit_.in_progress = true;
+    bit_.start();
 }
 
 void AewcRadar::run_self_test(std::uint32_t frame) noexcept {
@@ -196,8 +196,15 @@ void AewcRadar::run_self_test(std::uint32_t frame) noexcept {
     } else if (frame - self_test_started_ >= kAewcSelfTestFrames) {
         self_test_running_ = false;
         self_test_started_ = 0;
-        bit_.in_progress = false;
+        bit_.finish(known_answer_test());
     }
+}
+
+bool AewcRadar::known_answer_test() noexcept {
+    // The radar equation as written (dBW and dBm mixed, aewc_radar_test) and the sector arithmetic.
+    return std::fabs(aewc_snr_db(10.0, 5000.0) - 38.61) < 0.01 && std::fabs(aewc_snr_db(10.0, 20000.0) - 14.53) < 0.01 &&
+           aewc_snr_db(10.0, 100000.0) <= 0.0 && aewc_sector_of({0.0, 1000.0, 0.0}) == 2U &&
+           aewc_sector_of({-1000.0, 0.0, 0.0}) == 4U;
 }
 
 bool AewcRadar::operating() const noexcept { return status_.state == TerminalState::NORMAL && mode_ != AewcMode::NONE; }
@@ -283,7 +290,11 @@ void AewcRadar::step(const icd::PlantTraffic* traffic, std::uint32_t frame) noex
     } else if (held_tracks() != 0) {
         clear_tracks();
     }
-    status_.healthy = !bit_.failed;
+    // PLANT_TRAFFIC carries no SSM to watch; what the radar computed of its tracks must be a number.
+    bit_.check_finite(std::all_of(tracks_.begin(), tracks_.end(), [](const AewcTrack& t) {
+        return !t.held || (std::isfinite(t.snr_db) && std::isfinite(t.confidence));
+    }));
+    status_.healthy = !bit_.failed();
     status_.mode = status_.state == TerminalState::NORMAL ? mode_ : AewcMode::NONE;
     status_.mode_transition = mode_transition_;
     fill_status();

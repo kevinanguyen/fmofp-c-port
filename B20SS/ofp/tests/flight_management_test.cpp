@@ -534,4 +534,76 @@ TEST(FlightManagement, CommandsWithNoFieldPresentAreRejected) {
     EXPECT_DOUBLE_EQ(0.0, fm.attitude_status().roll);
 }
 
+TEST(FlightManagement, TheKnownAnswerTestPasses) { EXPECT_TRUE(FlightManagement::known_answer_test()); }
+
+TEST(FlightManagement, ASelfTestEndsPassedAndHealthy) {
+    FlightManagement fm;
+    ASSERT_EQ(Status::kOk, fm.init());
+    const FmsSensors s = sensors();
+    fm.start_self_test();
+    for (std::uint32_t f = 1; f < 20; ++f) {
+        fm.step(&s, nullptr, nullptr, f);
+    }
+    EXPECT_FALSE(fm.bit().in_progress);
+    EXPECT_FALSE(fm.bit().failed);
+    EXPECT_EQ(0U, fm.bit().fault_count);
+    EXPECT_TRUE(fm.status().healthy);
+    EXPECT_DOUBLE_EQ(0.5, fm.control_status().thrust) << "the test's thrust is a scratch copy";
+}
+
+TEST(FlightManagement, ASensorThePlantMarksFailedForASecondFailsTheBuiltInTest) {
+    FlightManagement fm;
+    ASSERT_EQ(Status::kOk, fm.init());
+    FmsSensors bad = sensors();
+    bad.payload.airspeed_ssm = Ssm::FAILURE_WARNING;
+    for (std::uint32_t f = 1; f < 50; ++f) {
+        fm.step(&bad, nullptr, nullptr, f);
+    }
+    EXPECT_TRUE(fm.status().healthy) << "49 frames are not yet a second";
+    fm.step(&bad, nullptr, nullptr, 50);
+    EXPECT_FALSE(fm.status().healthy);
+    EXPECT_TRUE(fm.bit().failed);
+    EXPECT_EQ(1U, fm.bit().fault_count);
+
+    // A self test with the producer mended releases it; so does a reset.
+    const FmsSensors good = sensors();
+    fm.start_self_test();
+    for (std::uint32_t f = 51; f < 70; ++f) {
+        fm.step(&good, nullptr, nullptr, f);
+    }
+    EXPECT_TRUE(fm.status().healthy);
+    EXPECT_FALSE(fm.bit().failed);
+    for (std::uint32_t f = 70; f < 120; ++f) {
+        fm.step(&bad, nullptr, nullptr, f);
+    }
+    EXPECT_FALSE(fm.status().healthy);
+    fm.reset();
+    EXPECT_TRUE(fm.status().healthy);
+}
+
+TEST(FlightManagement, AHeadingWithoutValidityLeavesTheBuiltInTestAlone) {
+    // The heading feeds the compass rose, which says itself whether it holds; it is not watched.
+    FlightManagement fm;
+    ASSERT_EQ(Status::kOk, fm.init());
+    FmsSensors s = sensors();
+    s.payload.heading_ssm = Ssm::FAILURE_WARNING;
+    for (std::uint32_t f = 1; f < 120; ++f) {
+        fm.step(&s, nullptr, nullptr, f);
+    }
+    EXPECT_TRUE(fm.status().healthy);
+    EXPECT_FALSE(fm.bit().failed);
+}
+
+TEST(FlightManagement, StaleSensorsDegradeButStayHealthy) {
+    FlightManagement fm;
+    ASSERT_EQ(Status::kOk, fm.init());
+    const FmsSensors s = sensors();
+    fm.step(&s, nullptr, nullptr, 1);
+    for (std::uint32_t f = 2; f < 200; ++f) {
+        fm.step(nullptr, nullptr, nullptr, f);
+    }
+    EXPECT_EQ(TerminalState::DEGRADED, fm.state());
+    EXPECT_TRUE(fm.status().healthy);
+}
+
 }  // namespace

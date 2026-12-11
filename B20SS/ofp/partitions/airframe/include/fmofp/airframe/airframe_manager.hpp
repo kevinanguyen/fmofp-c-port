@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 
+#include <fmofp/bus/built_in_test.hpp>
 #include <fmofp/bus/remote_terminal.hpp>
 #include <fmofp/bus/status.hpp>
 #include <fmofp/icd/messages.hpp>
@@ -61,7 +62,9 @@ public:
 
     [[nodiscard]] const icd::AfrStatus& status() const noexcept { return status_; }
     [[nodiscard]] icd::TerminalState state() const noexcept { return status_.state; }
-    [[nodiscard]] bus::BitWord bit() const noexcept { return bit_; }
+    [[nodiscard]] bus::BitWord bit() const noexcept { return bit_.word(); }
+    // The self test's known answers: this partition's own logic on fixed inputs (bus/built_in_test.hpp).
+    [[nodiscard]] static bool known_answer_test() noexcept;
     [[nodiscard]] icd::GearState gear_state() const noexcept { return gear_state_; }
     [[nodiscard]] bool have_reading() const noexcept { return have_reading_; }
     [[nodiscard]] double wing_root_strain() const noexcept { return reading_.wing_root_strain; }
@@ -71,6 +74,7 @@ public:
 
 private:
     [[nodiscard]] bool sensors_fresh(std::uint32_t frame) const noexcept;
+    void follow_fms_gear(const icd::FmsControlStatus* fms) noexcept;
     void fill_status(std::uint32_t frame) noexcept;
 
     icd::PlantAirframe reading_{};
@@ -84,7 +88,7 @@ private:
     icd::AfrStatus status_{};
     std::uint32_t self_test_started_{0};
     bool self_test_running_{false};
-    bus::BitWord bit_{};
+    bus::BuiltInTest bit_{};
     bus::CommandSequence mode_seq_{};
     bus::CommandSequence cmd_seq_{};
 };

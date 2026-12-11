@@ -119,7 +119,7 @@ Status DefensiveSystems::init() noexcept {
     status_.healthy = true;
     self_test_started_ = 0;
     self_test_running_ = false;
-    bit_ = bus::BitWord{};
+    bit_.reset();
     mode_seq_ = bus::CommandSequence{};
     cmd_seq_ = bus::CommandSequence{};
     build_contacts();
@@ -132,7 +132,7 @@ void DefensiveSystems::reset() noexcept { (void)init(); }
 
 void DefensiveSystems::start_self_test() noexcept {
     self_test_running_ = true;
-    bit_.in_progress = true;
+    bit_.start();
 }
 
 void DefensiveSystems::step(const icd::RdrFusedTracks* fused, const icd::PlantEsm* esm, std::uint32_t frame) noexcept {
@@ -160,7 +160,7 @@ void DefensiveSystems::step(const icd::RdrFusedTracks* fused, const icd::PlantEs
         } else if (frame - self_test_started_ >= kSelfTestFrames) {
             self_test_running_ = false;
             self_test_started_ = 0;
-            bit_.in_progress = false;
+            bit_.finish(known_answer_test());
         }
     }
 
@@ -182,7 +182,29 @@ void DefensiveSystems::step(const icd::RdrFusedTracks* fused, const icd::PlantEs
         status_.state = TerminalState::NORMAL;
     }
     status_.mode_transition = false;
+    // PLANT_ESM and the fused tracks carry no validity a producer vouches for: nothing to watch, only what leaves.
+    const auto first = contacts_.contact.begin();
+    bit_.check_finite(std::all_of(first, first + std::min<std::size_t>(contacts_.contact_count, kMaxContacts),
+                                  [](const icd::DefRwrContactsContact& c) {
+                                      return std::isfinite(c.bearing) && std::isfinite(c.range);
+                                  }));
     fill_status(frame);
+}
+
+bool DefensiveSystems::known_answer_test() noexcept {
+    // A 10 GHz emitter is X band, a fighter is THREAT_DB's X-band AIR priority 2, a contact 1852 m east and as
+    // far north is at 045 and the square root of two nm away. A wrong answer is a fault in this
+    // partition's own tables or geometry.
+    const ThreatEntry fighter = threat_entry(icd::TargetClass::FIGHTER);
+    const ThreatEntry other = threat_entry(icd::TargetClass::MISSILE);
+    const bool tables = classify_frequency(10e9) == icd::RwrBand::X &&
+                        classify_frequency(40e9) == icd::RwrBand::UNKNOWN && fighter.band == icd::RwrBand::X &&
+                        fighter.type == icd::ThreatType::AIR && fighter.priority == 2U &&
+                        other.priority == kLowestPriority;
+    const bool geometry = std::fabs(bearing_of(kMetresPerNm, kMetresPerNm) - 45.0) < 1e-9 &&
+                          std::fabs(bearing_of(-1.0, 0.0) - 270.0) < 1e-9 &&
+                          std::fabs(range_nm_of(kMetresPerNm, kMetresPerNm, 0.0) - std::sqrt(2.0)) < 1e-9;
+    return tables && geometry;
 }
 
 // _update_rwr then _auto_dispense: the fusion's hostile tracks, the ESM's signals, the stale contacts out,
@@ -489,7 +511,7 @@ void DefensiveSystems::fill_status(std::uint32_t frame) noexcept {
     status_.defensive_cmd_status = cmd_status_;
     status_.fused_valid = have_fused_ && frame >= fused_frame_ && frame - fused_frame_ < kFusedStaleFrames;
     status_.esm_valid = have_esm_ && frame >= esm_frame_ && frame - esm_frame_ < kEsmStaleFrames;
-    status_.healthy = !bit_.failed;
+    status_.healthy = !bit_.failed();
     status_.chaff_remaining = chaff_;
     status_.flares_remaining = flares_;
     status_.contact_count = static_cast<std::uint8_t>(contact_count());

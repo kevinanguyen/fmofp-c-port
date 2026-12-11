@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 
+#include <fmofp/bus/built_in_test.hpp>
 #include <fmofp/bus/remote_terminal.hpp>
 #include <fmofp/bus/status.hpp>
 #include <fmofp/icd/blocks.hpp>
@@ -284,7 +285,10 @@ public:
     [[nodiscard]] bool take_plan_update() noexcept;
     [[nodiscard]] icd::TerminalState state() const noexcept { return status_.state; }
     [[nodiscard]] icd::MissionPhase phase() const noexcept { return phase_; }
-    [[nodiscard]] bus::BitWord bit() const noexcept { return bit_; }
+    [[nodiscard]] bus::BitWord bit() const noexcept { return bit_.word(); }
+    // The self test's known answers: the great-circle distance, the bearing and the name packing on fixed
+    // inputs (bus/built_in_test.hpp).
+    [[nodiscard]] static bool known_answer_test() noexcept;
     [[nodiscard]] const RouteManager& route() const noexcept { return route_; }
     [[nodiscard]] const Targeting& targeting() const noexcept { return targeting_; }
     [[nodiscard]] const OrderOfBattle& oob() const noexcept { return oob_; }
@@ -316,7 +320,7 @@ private:
     std::uint8_t plan_seq_{0};
     std::uint32_t self_test_started_{0};
     bool self_test_running_{false};
-    bus::BitWord bit_{};
+    bus::BuiltInTest bit_{};
     bus::CommandSequence mode_seq_{};
     bus::CommandSequence cmd_seq_{};
     bus::CommandSequence brief_seq_{};

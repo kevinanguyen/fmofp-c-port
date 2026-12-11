@@ -97,15 +97,15 @@ Status load(bus::RemoteTerminal& terminal, const Message& message) {
 }
 
 Status load_outputs(bus::RemoteTerminal& terminal, const fmofp::defensive::DefensiveSystems& ds,
-                    bus::Word last_sync) {
+                    bus::Word last_sync, bool link_failed) {
     Status result = load(terminal, ds.status());
     icd::TermStatus ts{};
     ts.state = ds.state();
-    ts.healthy = ds.status().healthy;
+    ts.healthy = !link_failed && ds.status().healthy;
     ts.last_cmd_seq = ds.status().last_cmd_seq;
     ts.cmd_rejected = ds.status().cmd_rejected;
     ts.bit_in_progress = ds.bit().in_progress;
-    ts.bit_failed = ds.bit().failed;
+    ts.bit_failed = ds.bit().failed || link_failed;
     ts.fault_count = ds.bit().fault_count;
     ts.icd_major = icd::kIcdMajor;
     ts.icd_minor = icd::kIcdMinor;
@@ -175,7 +175,7 @@ int main(int argc, char** argv) {
         publish_contacts(terminal, contacts_block);
     }
     (void)contacts_block.serve(terminal, ContactsOut::kDescriptorSubaddress, ContactsOut::kSegmentSubaddress);
-    (void)load_outputs(terminal, g_defensive, 0);
+    (void)load_outputs(terminal, g_defensive, 0, process.link_failed());
     if (!o.quiet) {
         std::printf("defensive: RT %u on 127.0.0.1:%u\n", kRt, static_cast<unsigned>(o.rt.port_base + kRt));
     }
@@ -188,6 +188,7 @@ int main(int argc, char** argv) {
         bus::Word sync = 0;
         if (!terminal.take_sync(sync)) {
             if (terminal.take_reset_request()) {
+                process.clear_link_fault();
                 g_defensive.reset();
                 contacts_block = bus::BlockPublisher{};
                 fused_collector = bus::BlockCollector{};
@@ -196,7 +197,7 @@ int main(int argc, char** argv) {
                     publish_contacts(terminal, contacts_block);
                 }
                 (void)contacts_block.serve(terminal, ContactsOut::kDescriptorSubaddress, ContactsOut::kSegmentSubaddress);
-                (void)load_outputs(terminal, g_defensive, 0);
+                (void)load_outputs(terminal, g_defensive, 0, process.link_failed());
             }
             continue;
         }
@@ -205,7 +206,7 @@ int main(int argc, char** argv) {
         if (terminal.take_self_test_request()) {
             g_defensive.start_self_test();
         }
-        terminal.set_bit(g_defensive.bit());
+        terminal.set_bit(process.with_link(g_defensive.bit()));
 
         icd::DefModeCmd mode_cmd{};
         if (take_fresh(terminal, mode_cmd)) {
@@ -230,7 +231,7 @@ int main(int argc, char** argv) {
         }
         (void)contacts_block.serve(terminal, ContactsOut::kDescriptorSubaddress, ContactsOut::kSegmentSubaddress);
         terminal.set_subsystem_flag(g_defensive.state() == icd::TerminalState::DEGRADED);
-        (void)load_outputs(terminal, g_defensive, sync);
+        (void)load_outputs(terminal, g_defensive, sync, process.link_failed());
 
         if (!o.quiet && syncs % 50 == 1) {
             std::uint16_t major = 0;

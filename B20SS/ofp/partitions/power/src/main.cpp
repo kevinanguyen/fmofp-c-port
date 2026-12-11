@@ -90,16 +90,16 @@ Status load(bus::RemoteTerminal& terminal, const Message& message) {
     return terminal.set_transmit(Message::kSubaddress, words.data(), Message::kWords);
 }
 
-Status load_outputs(bus::RemoteTerminal& terminal, const fmofp::power::PowerManagement& pm, bus::Word last_sync) {
+Status load_outputs(bus::RemoteTerminal& terminal, const fmofp::power::PowerManagement& pm, bus::Word last_sync, bool link_failed) {
     Status result = load(terminal, pm.status());
     result = fmofp::worst(result, load(terminal, pm.gen_cmd()));
     icd::TermStatus ts{};
     ts.state = pm.state();
-    ts.healthy = pm.status().healthy;
+    ts.healthy = !link_failed && pm.status().healthy;
     ts.last_cmd_seq = pm.status().last_cmd_seq;
     ts.cmd_rejected = pm.status().cmd_rejected;
     ts.bit_in_progress = pm.bit().in_progress;
-    ts.bit_failed = pm.bit().failed;
+    ts.bit_failed = pm.bit().failed || link_failed;
     ts.fault_count = pm.bit().fault_count;
     ts.icd_major = icd::kIcdMajor;
     ts.icd_minor = icd::kIcdMinor;
@@ -135,7 +135,7 @@ int main(int argc, char** argv) {
         return 1;
     }
     bus::RemoteTerminal& terminal = process.terminal();
-    (void)load_outputs(terminal, g_power, 0);
+    (void)load_outputs(terminal, g_power, 0, process.link_failed());
     if (!o.quiet) {
         std::printf("power: RT %u on 127.0.0.1:%u\n", kRt, static_cast<unsigned>(o.rt.port_base + kRt));
     }
@@ -148,8 +148,9 @@ int main(int argc, char** argv) {
         bus::Word sync = 0;
         if (!terminal.take_sync(sync)) {
             if (terminal.take_reset_request()) {
+                process.clear_link_fault();
                 g_power.reset();
-                (void)load_outputs(terminal, g_power, 0);
+                (void)load_outputs(terminal, g_power, 0, process.link_failed());
             }
             continue;
         }
@@ -158,7 +159,7 @@ int main(int argc, char** argv) {
         if (terminal.take_self_test_request()) {
             g_power.start_self_test();
         }
-        terminal.set_bit(g_power.bit());
+        terminal.set_bit(process.with_link(g_power.bit()));
 
         icd::PwrModeCmd mode_cmd{};
         if (take_fresh(terminal, mode_cmd)) {
@@ -175,7 +176,7 @@ int main(int argc, char** argv) {
         }
         g_power.step(have_electrical ? &electrical.payload : nullptr, frame);
         terminal.set_subsystem_flag(g_power.state() == icd::TerminalState::DEGRADED);
-        (void)load_outputs(terminal, g_power, sync);
+        (void)load_outputs(terminal, g_power, sync, process.link_failed());
 
         if (!o.quiet && syncs % 50 == 1) {
             std::uint16_t major = 0;

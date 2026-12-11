@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 
+#include <fmofp/bus/built_in_test.hpp>
 #include <fmofp/bus/remote_terminal.hpp>
 #include <fmofp/bus/status.hpp>
 #include <fmofp/icd/messages.hpp>
@@ -162,9 +163,13 @@ public:
     [[nodiscard]] const icd::EngEngineStatus& engine_status() const noexcept { return engine_status_; }
     [[nodiscard]] const icd::EngFuelStatus& fuel_status() const noexcept { return fuel_status_; }
     [[nodiscard]] icd::TerminalState state() const noexcept { return status_.state; }
-    [[nodiscard]] bus::BitWord bit() const noexcept { return bit_; }
+    [[nodiscard]] bus::BitWord bit() const noexcept { return bit_.word(); }
     [[nodiscard]] const ThrustManager& thrust() const noexcept { return thrust_; }
     [[nodiscard]] const FuelSystem& fuel() const noexcept { return fuel_; }
+
+    // The self test's known answers: the thrust manager's clamp, asymmetry and PI step and a fuel transfer, on
+    // scratch copies (bus/built_in_test.hpp).
+    [[nodiscard]] static bool known_answer_test() noexcept;
 
 private:
     void produce_outputs(bool engines_fresh) noexcept;
@@ -188,7 +193,7 @@ private:
     icd::CmdStatus cmd_status_{icd::CmdStatus::NONE};
     std::uint32_t self_test_started_{0};
     bool self_test_running_{false};
-    bus::BitWord bit_{};
+    bus::BuiltInTest bit_{};
     bus::CommandSequence mode_seq_{};
     bus::CommandSequence cmd_seq_{};
 };

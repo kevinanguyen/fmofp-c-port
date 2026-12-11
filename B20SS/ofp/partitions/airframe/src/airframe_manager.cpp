@@ -27,7 +27,7 @@ Status AirframeManager::init() noexcept {
     status_.healthy = true;
     self_test_started_ = 0;
     self_test_running_ = false;
-    bit_ = bus::BitWord{};
+    bit_.reset();
     mode_seq_ = bus::CommandSequence{};
     cmd_seq_ = bus::CommandSequence{};
     fill_status(0);
@@ -38,7 +38,7 @@ void AirframeManager::reset() noexcept { (void)init(); }
 
 void AirframeManager::start_self_test() noexcept {
     self_test_running_ = true;
-    bit_.in_progress = true;
+    bit_.start();
 }
 
 bool AirframeManager::sensors_fresh(std::uint32_t frame) const noexcept {
@@ -52,17 +52,7 @@ icd::GearState AirframeManager::control_landing_gear(GearCommand what) noexcept 
     return gear_state_;
 }
 
-void AirframeManager::step(const icd::PlantAirframe* sensors, const icd::FmsControlStatus* fms,
-                           std::uint32_t frame) noexcept {
-    if (sensors != nullptr && sensors->epoch != 0) {
-        const bool new_reading = !have_reading_ || sensors->epoch != reading_.epoch;
-        reading_ = *sensors;
-        have_reading_ = true;
-        reading_frame_ = frame;
-        if (new_reading && passes_ < 0xFFFFFFFFU) {
-            ++passes_;  // monitor_airframe: the readings logged, nothing judged
-        }
-    }
+void AirframeManager::follow_fms_gear(const icd::FmsControlStatus* fms) noexcept {
     // The FMS's gear command drives control_landing_gear when it changes: DOWN deploys, UP retracts; UNKNOWN and
     // IN_TRANSIT command nothing.
     if (fms != nullptr && (!have_fms_gear_ || fms->gear != fms_gear_)) {
@@ -74,6 +64,20 @@ void AirframeManager::step(const icd::PlantAirframe* sensors, const icd::FmsCont
             (void)control_landing_gear(GearCommand::RETRACT);
         }
     }
+}
+
+void AirframeManager::step(const icd::PlantAirframe* sensors, const icd::FmsControlStatus* fms,
+                           std::uint32_t frame) noexcept {
+    if (sensors != nullptr && sensors->epoch != 0) {
+        const bool new_reading = !have_reading_ || sensors->epoch != reading_.epoch;
+        reading_ = *sensors;
+        have_reading_ = true;
+        reading_frame_ = frame;
+        if (new_reading && passes_ < 0xFFFFFFFFU) {
+            ++passes_;  // monitor_airframe: the readings logged, nothing judged
+        }
+    }
+    follow_fms_gear(fms);
     const bool fresh = sensors_fresh(frame);
 
     if (self_test_running_) {
@@ -82,7 +86,7 @@ void AirframeManager::step(const icd::PlantAirframe* sensors, const icd::FmsCont
         } else if (frame - self_test_started_ >= kSelfTestFrames) {
             self_test_running_ = false;
             self_test_started_ = 0;
-            bit_.in_progress = false;
+            bit_.finish(known_answer_test());
         }
     }
 
@@ -95,6 +99,24 @@ void AirframeManager::step(const icd::PlantAirframe* sensors, const icd::FmsCont
     }
     status_.mode_transition = false;
     fill_status(frame);
+}
+
+bool AirframeManager::known_answer_test() noexcept {
+    // The FMS's gear DOWN deploys the gear, the same field again commands nothing (a retract by hand stands),
+    // and UP retracts a gear deployed by hand. A wrong answer is a fault in this partition's own logic.
+    AirframeManager t;
+    (void)t.init();  // cannot fail: it only sets members
+    icd::FmsControlStatus fms{};
+    fms.gear = icd::GearPosition::DOWN;
+    t.follow_fms_gear(&fms);
+    const bool deployed = t.gear_state() == icd::GearState::DEPLOYED;
+    const bool retracted = t.control_landing_gear(GearCommand::RETRACT) == icd::GearState::RETRACTED;
+    t.follow_fms_gear(&fms);
+    const bool unchanged = t.gear_state() == icd::GearState::RETRACTED;
+    (void)t.control_landing_gear(GearCommand::DEPLOY);
+    fms.gear = icd::GearPosition::UP;
+    t.follow_fms_gear(&fms);
+    return deployed && retracted && unchanged && t.gear_state() == icd::GearState::RETRACTED;
 }
 
 void AirframeManager::command_mode(const icd::AfrModeCmd& cmd) noexcept {
@@ -135,7 +157,7 @@ void AirframeManager::fill_status(std::uint32_t frame) noexcept {
     status_.gear_state = gear_state_;
     status_.afr_cmd_status = cmd_status_;
     status_.sensors_valid = sensors_fresh(frame);
-    status_.healthy = !bit_.failed;
+    status_.healthy = !bit_.failed();
     status_.wing_root_strain = reading_.wing_root_strain;
     status_.fuselage_strain = reading_.fuselage_strain;
     status_.leading_edge_temp = reading_.leading_edge_temp;

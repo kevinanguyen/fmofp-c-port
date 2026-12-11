@@ -272,7 +272,10 @@ person may continue it in their next session; when it is green it is rebased ont
   `_support.STRICT`), fuzz targets (`ofp/fuzz/`), a soak test (`py -m fmofp_demo.soak`), CI jobs `windows`,
   `port-python` and `fuzz`, the port's Python coverage floor (83 %, `pyproject.toml`), failing tests named as
   annotations (`.github/scripts/run_port_suite.sh`). **The first 60-minute soak found a leak in the radar display
-  window** (432 MB to 1,578 MB in an hour; everything else flat): phase 4's to fix (section 7). Phase 3 next.
+  window** (432 MB to 1,578 MB in an hour; everything else flat): phase 4's to fix (section 7). **Phase 3, health
+  and built-in test, is done** (H1-H4, 2026-12-10, section 7): a partition's built-in test can fail, and a failure
+  reaches the EICAS. H5, the fitness check, waits on the humans: it is `TICKETS.md`'s example ticket OFP-001.
+  The phase needed no ICD change, so **v1.32 is free again**. Phase 4 next.
 - **Open work / claims**: none; no `wip/` branch. **CI**: `linux-asan` was red on its Build step from unit 37
   (`2fbc4b0`) to unit 38 (`314431a`), every other job green; repaired 2026-11-23 (section 7). **Waiting on the humans, outside the
   meter**: (1) the ticket format: `ofp/docs/TICKETS.md` is still marked DRAFT, with five questions for Alee and
@@ -3776,6 +3779,29 @@ done before this file existed are condensed from the private session notes.
   finds the wrong folders (it locates `B20SS` from its own path).
 - *Files*: `B20SS/verify.sh`, `B20SS/fmofp_bus/tests/test_compass_rose_e2e.py`, this file (sections 1, 5.4, 7, 8).
 - *Tests and numbers*: see the commit that pushed this. Meter unchanged, 37.5 / 37.5 = 100 %.
+
+### 2026-12-10 - production punch list, phase 3: health and built-in test - by Alee's agent
+- *What was asked*: "Start phase 3" (Alee). The session of 2026-12-05 had built most of it, uncommitted, in another
+  worktree on Alee's machine when its process ended; that work was copied, reviewed and finished here.
+- *H1, a built-in test that can fail*: `bus::BuiltInTest` and `LinkWatch` (`bus/built_in_test.hpp`), used by all
+  eighteen partitions and the radar computer's five radars. What latches a fault and what releases it: ICD README
+  section 2. Two sources of a fault are narrower than they sound: only the FCS, FMS, nav, engine, flight surfaces
+  and TFR have an input whose message carries an SSM to watch, and a known-answer test proves the logic has not
+  changed, so it cannot fail in a correct build (an SSTR's bug may make it). The link fault covers every partition.
+- *H2, the LRU table*: `LruMonitor::take_bit_results` from `AVN_BUS_HEALTH.bit_failed_mask`. **A departure from
+  answer (3) of 2026-12-05 (section 8)**: mode code 19 is not polled and no ICD version is taken, because
+  `TERM_STATUS` already carries the failed bit to the controller once a second. v1.32 is released.
+- *H3*: the plant fills `TERM_STATUS`. *H4*: the weapon system and fire control radar probes answer ABORT.
+- *H5 not done*: the fitness check's equality is `TICKETS.md`'s worked example, OFP-001; repairing it uses the
+  ticket up. The humans' to answer.
+- *Also in it*: CI's `net.core.rmem_max` raised for the jobs that read the bus monitor (run 47613200472: a reader
+  slowed by coverage lost records). Not yet seen on CI.
+- *Warnings / lessons*: a `cppcheck` left running by a stopped task fails the real-time controller test twice in a
+  row, so the gate's second try does not save it: look for one before blaming the change.
+- *Not checked*: the three SSTRs' branches merge without a conflict, but `together_check.py` was not run on them.
+- *Tests and numbers*: `verify.sh` (icd cpp py load release) OK before `test_built_in_test_e2e` was added, Python
+  409 OK on both builds; that test then passed alone on both (410 in all). ctest 5/5, cppcheck and clang-tidy
+  clean, worst minor frame 8760 us. Meter unchanged, 37.5 / 37.5 = 100 %.
 
 ---
 

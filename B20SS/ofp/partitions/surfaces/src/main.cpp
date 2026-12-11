@@ -92,16 +92,16 @@ Status load(bus::RemoteTerminal& terminal, const Message& message) {
     return terminal.set_transmit(Message::kSubaddress, words.data(), Message::kWords);
 }
 
-Status load_outputs(bus::RemoteTerminal& terminal, const surfaces::FlightSurfaces& fs, bus::Word last_sync) {
+Status load_outputs(bus::RemoteTerminal& terminal, const surfaces::FlightSurfaces& fs, bus::Word last_sync, bool link_failed) {
     Status result = load(terminal, fs.status());
     result = fmofp::worst(result, load(terminal, fs.positions()));
     icd::TermStatus ts{};
     ts.state = fs.state();
-    ts.healthy = fs.status().healthy;
+    ts.healthy = !link_failed && fs.status().healthy;
     ts.last_cmd_seq = fs.status().last_cmd_seq;
     ts.cmd_rejected = fs.status().cmd_rejected;
     ts.bit_in_progress = fs.bit().in_progress;
-    ts.bit_failed = fs.bit().failed;
+    ts.bit_failed = fs.bit().failed || link_failed;
     ts.fault_count = fs.bit().fault_count;
     ts.icd_major = icd::kIcdMajor;
     ts.icd_minor = icd::kIcdMinor;
@@ -137,7 +137,7 @@ int main(int argc, char** argv) {
         return 1;
     }
     bus::RemoteTerminal& terminal = process.terminal();
-    (void)load_outputs(terminal, g_surfaces, 0);
+    (void)load_outputs(terminal, g_surfaces, 0, process.link_failed());
     if (!o.quiet) {
         std::printf("surfaces: RT %u on 127.0.0.1:%u\n", kRt, static_cast<unsigned>(o.rt.port_base + kRt));
     }
@@ -150,8 +150,9 @@ int main(int argc, char** argv) {
         bus::Word sync = 0;
         if (!terminal.take_sync(sync)) {
             if (terminal.take_reset_request()) {
+                process.clear_link_fault();
                 g_surfaces.reset();
-                (void)load_outputs(terminal, g_surfaces, 0);
+                (void)load_outputs(terminal, g_surfaces, 0, process.link_failed());
             }
             continue;
         }
@@ -160,7 +161,7 @@ int main(int argc, char** argv) {
         if (terminal.take_self_test_request()) {
             g_surfaces.start_self_test();
         }
-        terminal.set_bit(g_surfaces.bit());
+        terminal.set_bit(process.with_link(g_surfaces.bit()));
 
         icd::FsfModeCmd mode_cmd{};
         if (take_fresh(terminal, mode_cmd)) {
@@ -177,7 +178,7 @@ int main(int argc, char** argv) {
         }
         g_surfaces.step(have_sensors ? &sensors.payload : nullptr, frame);
         terminal.set_subsystem_flag(g_surfaces.state() == icd::TerminalState::DEGRADED);
-        (void)load_outputs(terminal, g_surfaces, sync);
+        (void)load_outputs(terminal, g_surfaces, sync, process.link_failed());
 
         if (!o.quiet && syncs % 50 == 1) {
             std::uint16_t major = 0;

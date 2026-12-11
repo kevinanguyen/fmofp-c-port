@@ -370,4 +370,70 @@ TEST(FlightSurfaces, OutputsEncode) {
     EXPECT_TRUE(st.healthy);
 }
 
+TEST(FlightSurfacesBuiltInTest, TheKnownAnswerTestPasses) { EXPECT_TRUE(FlightSurfaces::known_answer_test()); }
+
+TEST(FlightSurfacesBuiltInTest, ASelfTestEndsNotFailedAndHealthy) {
+    FlightSurfaces x;
+    ASSERT_EQ(fmofp::Status::kOk, x.init());
+    const PlantSensors in = sensed(0.0, 0.0, 2.0);
+    x.start_self_test();
+    EXPECT_TRUE(x.bit().in_progress);
+    for (std::uint32_t f = 1; f <= fmofp::surfaces::kSelfTestFrames + 2; ++f) {
+        x.step(&in, f);
+    }
+    EXPECT_FALSE(x.bit().in_progress);
+    EXPECT_FALSE(x.bit().failed);
+    EXPECT_EQ(0U, x.bit().fault_count);
+    EXPECT_TRUE(x.status().healthy);
+}
+
+TEST(FlightSurfacesBuiltInTest, AnInputThePlantMarksFailedForASecondFailsTheBuiltInTest) {
+    FlightSurfaces x;
+    ASSERT_EQ(fmofp::Status::kOk, x.init());
+    PlantSensors bad = sensed(0.0, 0.0, 2.0);
+    bad.aoa_ssm = Ssm::FAILURE_WARNING;
+    for (std::uint32_t f = 1; f < 50; ++f) {
+        x.step(&bad, f);
+    }
+    EXPECT_TRUE(x.status().healthy) << "49 frames are not yet a second";
+    x.step(&bad, 50);
+    EXPECT_FALSE(x.status().healthy);
+    EXPECT_TRUE(x.bit().failed);
+    EXPECT_EQ(1U, x.bit().fault_count);
+
+    // A self test with the producer mended releases it.
+    const PlantSensors good = sensed(0.0, 0.0, 2.0);
+    x.start_self_test();
+    for (std::uint32_t f = 51; f < 70; ++f) {
+        x.step(&good, f);
+    }
+    EXPECT_TRUE(x.status().healthy);
+    EXPECT_FALSE(x.bit().failed);
+
+    // And a reset does too.
+    for (std::uint32_t f = 70; f < 120; ++f) {
+        x.step(&bad, f);
+    }
+    EXPECT_TRUE(x.bit().failed);
+    x.reset();
+    EXPECT_FALSE(x.bit().failed);
+    EXPECT_TRUE(x.status().healthy);
+}
+
+TEST(FlightSurfacesBuiltInTest, StaleInputDegradesButStaysHealthy) {
+    FlightSurfaces x;
+    ASSERT_EQ(fmofp::Status::kOk, x.init());
+    const PlantSensors in = sensed(0.0, 0.0, 2.0);
+    for (std::uint32_t f = 1; f <= 2; ++f) {
+        x.step(&in, f);
+    }
+    EXPECT_EQ(TerminalState::NORMAL, x.state());
+    for (std::uint32_t f = 3; f < 500; ++f) {
+        x.step(nullptr, f);
+    }
+    EXPECT_EQ(TerminalState::DEGRADED, x.state());
+    EXPECT_TRUE(x.status().healthy);
+    EXPECT_FALSE(x.bit().failed);
+}
+
 }  // namespace

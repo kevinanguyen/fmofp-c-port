@@ -121,4 +121,50 @@ TEST_F(RtProcessTest, CountsWhatIsNotAFrameForATerminalAndAnswersNothing) {
     EXPECT_TRUE(answered());
 }
 
+
+TEST_F(RtProcessTest, RepeatedUnusableDatagramsLatchALinkFaultUntilCleared) {
+    RtProcess process;
+    ASSERT_EQ(Status::kOk, process.init(config()));
+    const std::array<std::uint8_t, 3> junk{0x01, 0x02, 0x03};
+    for (int i = 0; i < 2; ++i) {
+        send(junk.data(), junk.size());
+        ASSERT_EQ(Status::kOk, process.poll(100 * kNsPerMs));
+    }
+    EXPECT_FALSE(process.link_failed()) << "two are not yet a pattern";
+    send(junk.data(), junk.size());
+    ASSERT_EQ(Status::kOk, process.poll(100 * kNsPerMs));
+    EXPECT_TRUE(process.link_failed()) << "three within a second of bus";
+
+    fmofp::bus::BitWord partition_bit;
+    EXPECT_TRUE(process.with_link(partition_bit).failed) << "the link fault reaches the BIT word";
+    process.clear_link_fault();
+    EXPECT_FALSE(process.link_failed());
+    EXPECT_FALSE(process.with_link(partition_bit).failed);
+    send(junk.data(), junk.size());
+    ASSERT_EQ(Status::kOk, process.poll(100 * kNsPerMs));
+    EXPECT_FALSE(process.link_failed()) << "only datagrams after the reset count";
+}
+
+TEST_F(RtProcessTest, OnlyAPassingSelfTestReleasesALinkFault) {
+    RtProcess process;
+    ASSERT_EQ(Status::kOk, process.init(config()));
+    const std::array<std::uint8_t, 3> junk{0x01, 0x02, 0x03};
+    for (int i = 0; i < 3; ++i) {
+        send(junk.data(), junk.size());
+        ASSERT_EQ(Status::kOk, process.poll(100 * kNsPerMs));
+    }
+    fmofp::bus::BitWord idle;
+    fmofp::bus::BitWord running;
+    running.in_progress = true;
+    fmofp::bus::BitWord failed;
+    failed.failed = true;
+    EXPECT_TRUE(process.with_link(idle).failed) << "no self test has run";
+    EXPECT_TRUE(process.with_link(running).failed) << "still running";
+    EXPECT_TRUE(process.with_link(failed).failed) << "it failed";
+    EXPECT_TRUE(process.with_link(idle).failed) << "a reset of the partition's word is not a pass";
+    EXPECT_TRUE(process.with_link(running).failed);
+    EXPECT_FALSE(process.with_link(idle).failed) << "it passed";
+    EXPECT_FALSE(process.link_failed());
+}
+
 }  // namespace

@@ -31,7 +31,7 @@ Status FlightDataRecorder::init() noexcept {
     status_.healthy = true;
     self_test_started_ = 0;
     self_test_running_ = false;
-    bit_ = bus::BitWord{};
+    bit_.reset();
     mode_seq_ = bus::CommandSequence{};
     cmd_seq_ = bus::CommandSequence{};
     fill_status(0);
@@ -42,7 +42,7 @@ void FlightDataRecorder::reset() noexcept { (void)init(); }
 
 void FlightDataRecorder::start_self_test() noexcept {
     self_test_running_ = true;
-    bit_.in_progress = true;
+    bit_.start();
 }
 
 bool FlightDataRecorder::flight_data_fresh(std::uint32_t frame) const noexcept {
@@ -99,7 +99,7 @@ void FlightDataRecorder::step(const icd::FmsFlightData* flight_data, std::uint32
         } else if (frame - self_test_started_ >= kSelfTestFrames) {
             self_test_running_ = false;
             self_test_started_ = 0;
-            bit_.in_progress = false;
+            bit_.finish(known_answer_test());
         }
     }
 
@@ -113,6 +113,25 @@ void FlightDataRecorder::step(const icd::FmsFlightData* flight_data, std::uint32
     }
     status_.mode_transition = false;
     fill_status(frame);
+}
+
+bool FlightDataRecorder::known_answer_test() noexcept {
+    // Two records and a refused NaN keep two, oldest first; slot 2 ejects once, slot 1 stays. A wrong answer
+    // is a fault in this partition's own logic. The recorder is 12 KB: small enough for the stack.
+    FlightDataRecorder t;
+    (void)t.init();  // cannot fail: it only sets members
+    t.record(25U, 30000.0, 450.0);
+    t.record(50U, 30100.0, 455.0);
+    t.record(75U, std::nan(""), 460.0);
+    const Record first = t.record_at(0);
+    const Record last = t.record_at(1);
+    const bool ring = t.held() == 2U && t.records() == 2U && first.frame == 25U &&
+                      std::fabs(first.altitude_ft - 30000.0) < 1e-9 && last.frame == 50U &&
+                      std::fabs(last.airspeed_kt - 455.0) < 1e-9;
+    const bool ejected = t.eject_storage(2);
+    const bool again = t.eject_storage(2);
+    const bool cards = ejected && !again && t.slot_present(1) && !t.slot_present(2);
+    return ring && cards;
 }
 
 void FlightDataRecorder::command_mode(const icd::FdmModeCmd& cmd) noexcept {
@@ -155,7 +174,7 @@ void FlightDataRecorder::fill_status(std::uint32_t frame) noexcept {
     status_.flight_data_valid = flight_data_fresh(frame);
     status_.slot_1_present = slot_present_[0];
     status_.slot_2_present = slot_present_[1];
-    status_.healthy = !bit_.failed;
+    status_.healthy = !bit_.failed();
     status_.records = std::min(kMaxRecordCount, static_cast<double>(records_));
     status_.held = static_cast<double>(held_);
     const Record last = held_ > 0 ? record_at(held_ - 1) : Record{};

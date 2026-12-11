@@ -279,4 +279,19 @@ TEST_F(AewcRadarTest, CommandsFollowTheSequenceRuleAndBadOnesAreRejected) {
     EXPECT_EQ(4U, radar_.status().last_cmd_seq);
 }
 
+TEST(AewcRadarBit, TheKnownAnswerTestPasses) { EXPECT_TRUE(radar::AewcRadar::known_answer_test()); }
+
+TEST_F(AewcRadarTest, ARadarNeverSteppedStaysHealthyAndASelfTestPasses) {
+    EXPECT_EQ(TerminalState::INITIALIZING, radar_.state());
+    EXPECT_TRUE(radar_.status().healthy) << "never stepped (radar-init): healthy";
+    radar_.command_mode(command(1, TerminalState::NORMAL, AewcMode::AEWC_SEARCH));
+    const icd::PlantTraffic t = traffic_of({{100000.0, 0.0, 0.0, 0.0, 200.0, 0.0, 20.0}});
+    radar_.start_self_test();
+    run(1, &t);
+    run(radar::kAewcSelfTestFrames + 60);
+    EXPECT_FALSE(radar_.bit().in_progress);
+    EXPECT_FALSE(radar_.bit().failed);
+    EXPECT_TRUE(radar_.status().healthy);
+}
+
 }  // namespace

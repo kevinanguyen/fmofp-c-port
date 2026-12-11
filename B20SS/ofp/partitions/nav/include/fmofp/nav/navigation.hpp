@@ -3,6 +3,7 @@
 
 #include <cstdint>
 
+#include <fmofp/bus/built_in_test.hpp>
 #include <fmofp/bus/remote_terminal.hpp>
 #include <fmofp/bus/status.hpp>
 #include <fmofp/icd/messages.hpp>
@@ -99,12 +100,16 @@ public:
 
     [[nodiscard]] const icd::NavSolution& solution() const noexcept { return solution_; }
     [[nodiscard]] icd::TerminalState state() const noexcept { return state_; }
-    [[nodiscard]] bool healthy() const noexcept { return !bit_.failed; }
+    [[nodiscard]] bool healthy() const noexcept { return !bit_.failed(); }
     [[nodiscard]] std::uint8_t last_cmd_seq() const noexcept { return last_cmd_seq_; }
     [[nodiscard]] bool cmd_rejected() const noexcept { return cmd_rejected_; }
-    [[nodiscard]] bus::BitWord bit() const noexcept { return bit_; }
+    [[nodiscard]] bus::BitWord bit() const noexcept { return bit_.word(); }
     [[nodiscard]] const NavFusion& fusion() const noexcept { return fusion_; }
     [[nodiscard]] const Fix& last_fix() const noexcept { return last_fix_; }
+
+    // The self test's known answers: dead reckoning, the scalar filter and the WGS84 conversions on fixed inputs
+    // (bus/built_in_test.hpp).
+    [[nodiscard]] static bool known_answer_test() noexcept;
 
 private:
     void solve_epoch(const icd::PlantGps& gps) noexcept;
@@ -127,7 +132,7 @@ private:
     std::uint8_t last_cmd_seq_{0};
     bool cmd_rejected_{false};
     bus::CommandSequence cmd_seq_{};
-    bus::BitWord bit_{};
+    bus::BuiltInTest bit_{};
     bool self_test_running_{false};
     std::uint32_t self_test_started_{0};
 };

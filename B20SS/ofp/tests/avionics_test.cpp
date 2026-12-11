@@ -223,7 +223,9 @@ TEST(AvionicsBuiltInTest, ProbesAnswerFromTheBusView) {
     EXPECT_EQ(BitStatus::PASS, probe_system(BitSystem::kSatcom, v));
     v.valid = false;
     EXPECT_EQ(BitStatus::ABORT, probe_system(BitSystem::kSatcom, v));
-    EXPECT_EQ(BitStatus::PASS, probe_system(BitSystem::kWeaponSystem, v)) << "no terminal behind it: always PASS";
+    v.valid = true;
+    EXPECT_EQ(BitStatus::ABORT, probe_system(BitSystem::kWeaponSystem, v)) << "no terminal behind it: could not run";
+    EXPECT_EQ(BitStatus::ABORT, probe_system(BitSystem::kFireControlRadar, v));
 }
 
 TEST(AvionicsBuiltInTest, PowerOnPeriodicAndInitiated) {
@@ -252,9 +254,9 @@ TEST(AvionicsBuiltInTest, PowerOnPeriodicAndInitiated) {
     EXPECT_EQ(BitStatus::PASS, t.periodic_results()[4]);
 
     const InitiatedSummary all = t.run_all(v);
-    EXPECT_EQ(11U, all.passed);
+    EXPECT_EQ(9U, all.passed);
     EXPECT_EQ(4U, all.failed) << "POST-NAV's three components and IFT-FLT-NAV's navigation side";
-    EXPECT_EQ(0U, all.aborted);
+    EXPECT_EQ(2U, all.aborted) << "IFT-WPN-FCR: neither side is on this aircraft";
     EXPECT_EQ(BitStatus::FAIL, all.results[12]) << "IFT-FLT-NAV, navigationSystem";
     EXPECT_EQ(1U, t.initiated_runs());
     EXPECT_EQ(8U, t.stored(1)) << "an initiated run stores nothing under the periodic tests";
@@ -400,7 +402,8 @@ TEST(AvionicsTerminal, CommandsAreAppliedOncePerSequence) {
 
     a.command(command(6, AvionicsCommand::RUN_INITIATED_BIT), 8);
     EXPECT_EQ(1U, a.status().ibit_runs);
-    EXPECT_EQ(15U, a.status().ibit_pass);
+    EXPECT_EQ(13U, a.status().ibit_pass);
+    EXPECT_EQ(2U, a.status().ibit_abort) << "IFT-WPN-FCR: neither side is on this aircraft";
 
     AvnCmd load = command(7, AvionicsCommand::APPLY_DATA_LOAD);
     load.data_load = 20190601.0;
@@ -466,6 +469,57 @@ TEST(AvionicsTerminal, ModeCommandsAndTheStatusOnTheWire) {
     a.reset();
     EXPECT_EQ(TerminalState::INITIALIZING, a.state());
     EXPECT_FALSE(a.status().post_complete);
+}
+
+TEST(AvionicsTerminal, ATerminalsFailedBitReachesItsLrus) {
+    Avionics a;
+    ASSERT_EQ(fmofp::Status::kOk, a.init());
+    BusView v = healthy_view();
+    v.bit_failed |= bit(5);  // the flight control terminal: FCC-1, GCAS-1 and PERF-1
+    a.update(v, 1);
+    EXPECT_TRUE(a.lrus().at(0).has_bit_result);
+    EXPECT_EQ(BitStatus::FAIL, a.lrus().at(0).bit_result);
+    EXPECT_EQ(BitStatus::FAIL, a.lrus().at(9).bit_result);
+    EXPECT_EQ(BitStatus::FAIL, a.lrus().at(10).bit_result);
+    EXPECT_EQ(BitStatus::PASS, a.lrus().at(2).bit_result) << "NAV-1";
+    v.status &= ~bit(5);
+    v.bit_failed &= ~bit(5);
+    a.update(v, 51);
+    EXPECT_EQ(BitStatus::FAIL, a.lrus().at(0).bit_result) << "no fresh status: the last result stands";
+    v.status |= bit(5);
+    a.update(v, 101);
+    EXPECT_EQ(BitStatus::PASS, a.lrus().at(0).bit_result);
+}
+
+TEST(AvionicsBuiltInTest, TheKnownAnswerTestPasses) { EXPECT_TRUE(Avionics::known_answer_test()); }
+
+TEST(AvionicsBuiltInTest, ASelfTestEndsNotFailedAndHealthy) {
+    Avionics x;
+    ASSERT_EQ(fmofp::Status::kOk, x.init());
+    x.start_self_test();
+    EXPECT_TRUE(x.bit().in_progress);
+    for (std::uint32_t f = 1; f <= fmofp::avionics::kSelfTestFrames + 2; ++f) {
+        { const AvnBusHealth in = report_of(healthy_view(), static_cast<std::uint8_t>(1U + f % 200U)); x.step(&in, f); }
+    }
+    EXPECT_FALSE(x.bit().in_progress);
+    EXPECT_FALSE(x.bit().failed);
+    EXPECT_EQ(0U, x.bit().fault_count);
+    EXPECT_TRUE(x.status().healthy);
+}
+
+TEST(AvionicsBuiltInTest, StaleInputDegradesButStaysHealthy) {
+    Avionics x;
+    ASSERT_EQ(fmofp::Status::kOk, x.init());
+    for (std::uint32_t f = 1; f <= 2; ++f) {
+        { const AvnBusHealth in = report_of(healthy_view(), static_cast<std::uint8_t>(1U + f % 200U)); x.step(&in, f); }
+    }
+    EXPECT_EQ(TerminalState::NORMAL, x.state());
+    for (std::uint32_t f = 3; f < 500; ++f) {
+        x.step(nullptr, f);
+    }
+    EXPECT_EQ(TerminalState::DEGRADED, x.state());
+    EXPECT_TRUE(x.status().healthy);
+    EXPECT_FALSE(x.bit().failed);
 }
 
 }  // namespace

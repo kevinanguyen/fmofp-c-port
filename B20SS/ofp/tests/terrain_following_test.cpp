@@ -384,4 +384,59 @@ TEST(TerrainFollowing, StandbyClearsAndCommandsAreChecked) {
     EXPECT_TRUE(tfr->status().healthy);
 }
 
+TEST(TerrainFollowing, TheKnownAnswerTestPasses) { EXPECT_TRUE(TerrainFollowing::known_answer_test()); }
+
+TEST(TerrainFollowing, AnAltitudeThePlantMarksFailedForASecondFailsTheBuiltInTest) {
+    auto tfr = std::make_unique<TerrainFollowing>();
+    ASSERT_EQ(Status::kOk, tfr->init());
+    EXPECT_TRUE(tfr->status().healthy) << "never stepped (radar-init): healthy";
+    tfr->command_mode(command(1, TerminalState::NORMAL, TfrMode::TERRAIN_FOLLOWING));
+    RdrTfrSensors bad = sensors(3000.0);
+    bad.payload.altitude_ssm = Ssm::FAILURE_WARNING;
+    for (std::uint32_t f = 1; f < 50; ++f) {
+        tfr->step(&bad, nullptr, f);
+    }
+    EXPECT_TRUE(tfr->status().healthy) << "49 frames are not yet a second";
+    tfr->step(&bad, nullptr, 50);
+    EXPECT_FALSE(tfr->status().healthy);
+    EXPECT_TRUE(tfr->bit().failed);
+    EXPECT_EQ(1U, tfr->bit().fault_count);
+
+    // A self test with the producer mended releases it.
+    const RdrTfrSensors good = sensors(3000.0);
+    tfr->start_self_test();
+    for (std::uint32_t f = 51; f < 70; ++f) {
+        tfr->step(&good, nullptr, f);
+    }
+    EXPECT_FALSE(tfr->bit().failed);
+    EXPECT_TRUE(tfr->status().healthy);
+
+    // So does a reset, after a second failed airspeed.
+    RdrTfrSensors slow = sensors(3000.0);
+    slow.payload.airspeed_ssm = Ssm::FAILURE_WARNING;
+    for (std::uint32_t f = 70; f < 120; ++f) {
+        tfr->step(&slow, nullptr, f);
+    }
+    EXPECT_FALSE(tfr->status().healthy);
+    tfr->reset();
+    EXPECT_TRUE(tfr->status().healthy);
+    EXPECT_FALSE(tfr->bit().failed);
+}
+
+TEST(TerrainFollowing, StaleOrMissingInputsStayHealthy) {
+    auto tfr = std::make_unique<TerrainFollowing>();
+    ASSERT_EQ(Status::kOk, tfr->init());
+    tfr->command_mode(command(1, TerminalState::NORMAL, TfrMode::TERRAIN_FOLLOWING));
+    const RdrTfrSensors s = sensors(3000.0);
+    const PlantTerrain block = as_block(python_hills());
+    tfr->step(&s, &block, 1);
+    EXPECT_EQ(Ssm::NORMAL, tfr->guidance().clearance_ssm);
+    for (std::uint32_t f = 2; f < 200; ++f) {
+        tfr->step(nullptr, nullptr, f);
+    }
+    EXPECT_EQ(Ssm::NO_COMPUTED_DATA, tfr->guidance().clearance_ssm);
+    EXPECT_TRUE(tfr->status().healthy);
+    EXPECT_FALSE(tfr->bit().failed);
+}
+
 }  // namespace

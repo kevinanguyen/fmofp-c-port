@@ -201,4 +201,37 @@ TEST(FlightDataRecorder, ModeCommandsTheSelfTestAndRecovery) {
     EXPECT_EQ(0U, fdm.records());
 }
 
+TEST(FlightDataRecorderBuiltInTest, TheKnownAnswerTestPasses) { EXPECT_TRUE(FlightDataRecorder::known_answer_test()); }
+
+TEST(FlightDataRecorderBuiltInTest, ASelfTestEndsNotFailedAndHealthy) {
+    FlightDataRecorder x;
+    ASSERT_EQ(fmofp::Status::kOk, x.init());
+    const FmsFlightData in = flight(30000.0, 450.0);
+    x.start_self_test();
+    EXPECT_TRUE(x.bit().in_progress);
+    for (std::uint32_t f = 1; f <= fmofp::fdm::kSelfTestFrames + 2; ++f) {
+        x.step(&in, f);
+    }
+    EXPECT_FALSE(x.bit().in_progress);
+    EXPECT_FALSE(x.bit().failed);
+    EXPECT_EQ(0U, x.bit().fault_count);
+    EXPECT_TRUE(x.status().healthy);
+}
+
+TEST(FlightDataRecorderBuiltInTest, StaleInputDegradesButStaysHealthy) {
+    FlightDataRecorder x;
+    ASSERT_EQ(fmofp::Status::kOk, x.init());
+    const FmsFlightData in = flight(30000.0, 450.0);
+    for (std::uint32_t f = 1; f <= 2; ++f) {
+        x.step(&in, f);
+    }
+    EXPECT_EQ(TerminalState::NORMAL, x.state());
+    for (std::uint32_t f = 3; f < 500; ++f) {
+        x.step(nullptr, f);
+    }
+    EXPECT_EQ(TerminalState::DEGRADED, x.state());
+    EXPECT_TRUE(x.status().healthy);
+    EXPECT_FALSE(x.bit().failed);
+}
+
 }  // namespace

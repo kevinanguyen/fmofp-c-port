@@ -89,15 +89,15 @@ Status load(bus::RemoteTerminal& terminal, const Message& message) {
     return terminal.set_transmit(Message::kSubaddress, words.data(), Message::kWords);
 }
 
-Status load_outputs(bus::RemoteTerminal& terminal, const fmofp::avionics::Avionics& pm, bus::Word last_sync) {
+Status load_outputs(bus::RemoteTerminal& terminal, const fmofp::avionics::Avionics& pm, bus::Word last_sync, bool link_failed) {
     Status result = load(terminal, pm.status());
     icd::TermStatus ts{};
     ts.state = pm.state();
-    ts.healthy = pm.status().healthy;
+    ts.healthy = !link_failed && pm.status().healthy;
     ts.last_cmd_seq = pm.status().last_cmd_seq;
     ts.cmd_rejected = pm.status().cmd_rejected;
     ts.bit_in_progress = pm.bit().in_progress;
-    ts.bit_failed = pm.bit().failed;
+    ts.bit_failed = pm.bit().failed || link_failed;
     ts.fault_count = pm.bit().fault_count;
     ts.icd_major = icd::kIcdMajor;
     ts.icd_minor = icd::kIcdMinor;
@@ -133,7 +133,7 @@ int main(int argc, char** argv) {
         return 1;
     }
     bus::RemoteTerminal& terminal = process.terminal();
-    (void)load_outputs(terminal, g_avionics, 0);
+    (void)load_outputs(terminal, g_avionics, 0, process.link_failed());
     if (!o.quiet) {
         std::printf("avionics: RT %u on 127.0.0.1:%u\n", kRt, static_cast<unsigned>(o.rt.port_base + kRt));
     }
@@ -146,8 +146,9 @@ int main(int argc, char** argv) {
         bus::Word sync = 0;
         if (!terminal.take_sync(sync)) {
             if (terminal.take_reset_request()) {
+                process.clear_link_fault();
                 g_avionics.reset();
-                (void)load_outputs(terminal, g_avionics, 0);
+                (void)load_outputs(terminal, g_avionics, 0, process.link_failed());
             }
             continue;
         }
@@ -156,7 +157,7 @@ int main(int argc, char** argv) {
         if (terminal.take_self_test_request()) {
             g_avionics.start_self_test();
         }
-        terminal.set_bit(g_avionics.bit());
+        terminal.set_bit(process.with_link(g_avionics.bit()));
 
         icd::AvnModeCmd mode_cmd{};
         if (take_fresh(terminal, mode_cmd)) {
@@ -173,7 +174,7 @@ int main(int argc, char** argv) {
         }
         g_avionics.step(have_report ? &report : nullptr, frame);
         terminal.set_subsystem_flag(g_avionics.state() == icd::TerminalState::DEGRADED);
-        (void)load_outputs(terminal, g_avionics, sync);
+        (void)load_outputs(terminal, g_avionics, sync, process.link_failed());
 
         if (!o.quiet && syncs % 50 == 1) {
             std::uint16_t major = 0;

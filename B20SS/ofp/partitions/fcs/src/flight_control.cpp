@@ -85,7 +85,7 @@ Status FlightControl::init() noexcept {
     last_engine_frame_ = 0;
     self_test_running_ = false;
     self_test_started_ = 0;
-    bit_ = bus::BitWord{};
+    bit_.reset();
     mode_seq_ = bus::CommandSequence{};
     surface_seq_ = bus::CommandSequence{};
     return Status::kOk;
@@ -95,7 +95,7 @@ void FlightControl::reset() noexcept { (void)init(); }
 
 void FlightControl::start_self_test() noexcept {
     self_test_running_ = true;
-    bit_.in_progress = true;
+    bit_.start();
 }
 
 void FlightControl::step(const icd::FcsSensors* sensors, const icd::FcsTerrain* terrain,
@@ -103,6 +103,13 @@ void FlightControl::step(const icd::FcsSensors* sensors, const icd::FcsTerrain* 
     if (sensors != nullptr) {
         last_sensors_ = sensors->payload;
         have_sensors_ = true;
+        // The plant vouches for every quantity it sends: one it marks failed, frame after frame, is a failed
+        // producer, not stale data (stale is DEGRADED and stays healthy).
+        const icd::PlantSensors& p = sensors->payload;
+        bit_.watch_input(0,
+                         p.altitude_ssm == Ssm::FAILURE_WARNING || p.airspeed_ssm == Ssm::FAILURE_WARNING ||
+                             p.pitch_ssm == Ssm::FAILURE_WARNING || p.roll_ssm == Ssm::FAILURE_WARNING,
+                         frame);
         last_sensor_frame_ = frame;
     }
     if (terrain != nullptr) {
@@ -125,7 +132,7 @@ void FlightControl::step(const icd::FcsSensors* sensors, const icd::FcsTerrain* 
         } else if (frame - self_test_started_ >= kSelfTestFrames) {
             self_test_running_ = false;
             self_test_started_ = 0;
-            bit_.in_progress = false;  // nothing in this partition can fail yet
+            bit_.finish(known_answer_test());
         }
     }
 
@@ -140,13 +147,40 @@ void FlightControl::step(const icd::FcsSensors* sensors, const icd::FcsTerrain* 
         status_.state = TerminalState::NORMAL;
     }
 
-    status_.healthy = !bit_.failed;
+    status_.healthy = !bit_.failed();
     status_.mode_transition = false;
     if (status_.state == TerminalState::NORMAL || status_.state == TerminalState::DEGRADED) {
         produce_outputs(fresh, terrain_fresh, engine_fresh);
+        bit_.check_finite(std::isfinite(attitude_.roll) && std::isfinite(attitude_.pitch) &&
+                          std::isfinite(attitude_.yaw) && std::isfinite(perf_.fuel_efficiency));
+        status_.healthy = !bit_.failed();
     } else {
         invalidate_outputs();
     }
+}
+
+bool FlightControl::known_answer_test() noexcept {
+    // A dive below the pull-up floor must give PULL UP and a level cruise no alert; 12 g must exceed the
+    // envelope and 1 g must not. A wrong answer is a fault in this partition's own logic.
+    icd::PlantSensors dive{};
+    dive.altitude_ssm = Ssm::NORMAL;
+    dive.vertical_speed_ssm = Ssm::NORMAL;
+    dive.g_ssm = Ssm::NORMAL;
+    dive.altitude = 1500.0;
+    dive.vertical_speed = -5000.0;
+    dive.g_force = 12.0;
+    icd::PlantSensors cruise = dive;
+    cruise.altitude = 20000.0;
+    cruise.vertical_speed = 0.0;
+    cruise.g_force = 1.0;
+    const TerrainClearance none{};
+    const EngineFuelFlow no_fuel{};
+    const icd::FcsGcasAlerts a = evaluate_gcas(dive, none, GcasThresholds{});
+    const icd::FcsGcasAlerts b = evaluate_gcas(cruise, none, GcasThresholds{});
+    const icd::FcsPerfStatus pa = evaluate_envelope(dive, no_fuel, EnvelopeLimits{});
+    const icd::FcsPerfStatus pb = evaluate_envelope(cruise, no_fuel, EnvelopeLimits{});
+    return a.pullup && a.status == icd::GcasStatus::WARNING && !b.pullup && !b.sink_rate &&
+           b.status == icd::GcasStatus::ARMED && pa.exceed_g && !pb.exceed_g;
 }
 
 void FlightControl::produce_outputs(bool sensors_valid, bool terrain_valid, bool engine_valid) noexcept {

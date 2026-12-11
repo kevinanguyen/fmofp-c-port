@@ -88,15 +88,15 @@ Status load(fmofp::bus::RemoteTerminal& terminal, const Message& message) {
 }
 
 Status load_outputs(fmofp::bus::RemoteTerminal& terminal, const fmofp::nav::Navigation& nav,
-                    fmofp::bus::Word last_sync) {
+                    fmofp::bus::Word last_sync, bool link_failed) {
     Status result = load(terminal, nav.solution());
     icd::TermStatus ts{};
     ts.state = nav.state();
-    ts.healthy = nav.healthy();
+    ts.healthy = !link_failed && nav.healthy();
     ts.last_cmd_seq = nav.last_cmd_seq();
     ts.cmd_rejected = nav.cmd_rejected();
     ts.bit_in_progress = nav.bit().in_progress;
-    ts.bit_failed = nav.bit().failed;
+    ts.bit_failed = nav.bit().failed || link_failed;
     ts.fault_count = nav.bit().fault_count;
     ts.icd_major = icd::kIcdMajor;
     ts.icd_minor = icd::kIcdMinor;
@@ -131,7 +131,7 @@ int main(int argc, char** argv) {
         return 1;
     }
     fmofp::bus::RemoteTerminal& terminal = process.terminal();
-    (void)load_outputs(terminal, nav, 0);
+    (void)load_outputs(terminal, nav, 0, process.link_failed());
     if (!o.quiet) {
         std::printf("nav: RT %u on 127.0.0.1:%u\n", kRt, static_cast<unsigned>(o.rt.port_base + kRt));
     }
@@ -143,8 +143,9 @@ int main(int argc, char** argv) {
         fmofp::bus::Word sync = 0;
         if (!terminal.take_sync(sync)) {
             if (terminal.take_reset_request()) {
+                process.clear_link_fault();
                 nav.reset();
-                (void)load_outputs(terminal, nav, 0);
+                (void)load_outputs(terminal, nav, 0, process.link_failed());
             }
             continue;
         }
@@ -153,7 +154,7 @@ int main(int argc, char** argv) {
         if (terminal.take_self_test_request()) {
             nav.start_self_test();
         }
-        terminal.set_bit(nav.bit());
+        terminal.set_bit(process.with_link(nav.bit()));
 
         icd::TermCmd cmd{};
         if (take_fresh(terminal, cmd)) {
@@ -165,7 +166,7 @@ int main(int argc, char** argv) {
         const bool have_gps = take_fresh(terminal, gps);
         nav.step(have_sensors ? &sensors : nullptr, have_gps ? &gps : nullptr, frame);
         terminal.set_subsystem_flag(nav.state() == icd::TerminalState::DEGRADED);
-        (void)load_outputs(terminal, nav, sync);
+        (void)load_outputs(terminal, nav, sync, process.link_failed());
 
         if (!o.quiet && syncs % 50 == 1) {
             std::uint16_t major = 0;

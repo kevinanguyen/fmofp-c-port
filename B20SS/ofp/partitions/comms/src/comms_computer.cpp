@@ -43,7 +43,7 @@ Status CommsComputer::init() noexcept {
     packets_received_ = 0;
     self_test_started_ = 0;
     self_test_running_ = false;
-    bit_ = bus::BitWord{};
+    bit_.reset();
     mode_seq_ = bus::CommandSequence{};
     cmd_seq_ = bus::CommandSequence{};
     fill_status();
@@ -54,7 +54,7 @@ void CommsComputer::reset() noexcept { (void)init(); }
 
 void CommsComputer::start_self_test() noexcept {
     self_test_running_ = true;
-    bit_.in_progress = true;
+    bit_.start();
 }
 
 // CommsService._simulate on the plant's numbers: the radio is active above 20 %; the satcom connects when a
@@ -103,7 +103,7 @@ void CommsComputer::step(const icd::ComRf* rf, std::uint32_t frame) noexcept {
         } else if (frame - self_test_started_ >= kSelfTestFrames) {
             self_test_running_ = false;
             self_test_started_ = 0;
-            bit_.in_progress = false;
+            bit_.finish(known_answer_test());
         }
     }
 
@@ -114,9 +114,35 @@ void CommsComputer::step(const icd::ComRf* rf, std::uint32_t frame) noexcept {
     } else if (status_.state == TerminalState::DEGRADED && rf_fresh) {
         status_.state = TerminalState::NORMAL;
     }
-    status_.healthy = !bit_.failed;
+    // The plant's RF message carries no validity of its own: there is no producer to watch, only what leaves here.
+    bit_.check_finite(std::isfinite(link_.frequency) && std::isfinite(link_.radio_signal));
+    status_.healthy = !bit_.failed();
     status_.mode_transition = false;
     fill_status();
+}
+
+bool CommsComputer::known_answer_test() noexcept {
+    // A strong field with a satellite in view must make the radio active, connect the satcom and bring the data
+    // link up; a weak field with no satellite must leave all three down. A wrong answer is a fault in this
+    // partition's own rules. The scratch computer is a local: this one's state is not touched.
+    CommsComputer scratch;
+    (void)scratch.init();
+    icd::PlantRf rf{};
+    rf.radio_field = 50.0;
+    rf.satellite_available = true;
+    rf.satellite_id = 7;
+    rf.packets_out = 2;
+    scratch.apply_rf(rf);
+    const bool up = scratch.link_.radio_active && scratch.link_.satcom_state == icd::SatcomState::CONNECTED &&
+                    scratch.link_.datalink_state == icd::LinkState::ACTIVE && scratch.link_.satellite_id == 7U &&
+                    scratch.link_.packets_sent == 2U;
+    rf = icd::PlantRf{};
+    rf.radio_field = 20.0;
+    scratch.apply_rf(rf);
+    const bool down = !scratch.link_.radio_active &&
+                      scratch.link_.satcom_state == icd::SatcomState::DISCONNECTED &&
+                      scratch.link_.datalink_state == icd::LinkState::INACTIVE;
+    return up && down;
 }
 
 void CommsComputer::command_mode(const icd::ComModeCmd& cmd) noexcept {

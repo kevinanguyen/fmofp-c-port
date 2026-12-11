@@ -4,6 +4,7 @@
 #include <array>
 #include <cstdint>
 
+#include <fmofp/bus/built_in_test.hpp>
 #include <fmofp/bus/remote_terminal.hpp>
 #include <fmofp/bus/status.hpp>
 #include <fmofp/icd/messages.hpp>
@@ -86,13 +87,16 @@ public:
     [[nodiscard]] const icd::FcsPerfStatus& perf() const noexcept { return perf_; }
     [[nodiscard]] const icd::FcsSurfaceStatus& surfaces() const noexcept { return surfaces_; }
     [[nodiscard]] icd::TerminalState state() const noexcept { return status_.state; }
-    [[nodiscard]] bus::BitWord bit() const noexcept { return bit_; }
+    [[nodiscard]] bus::BitWord bit() const noexcept { return bit_.word(); }
 
     // The two decision functions, exposed so tests can table them against the Python.
     static icd::FcsGcasAlerts evaluate_gcas(const icd::PlantSensors& s, const TerrainClearance& clearance,
                                             const GcasThresholds& t) noexcept;
     static icd::FcsPerfStatus evaluate_envelope(const icd::PlantSensors& s, const EngineFuelFlow& fuel,
                                                 const EnvelopeLimits& l) noexcept;
+
+    // The self test's known answers: both decision functions on fixed states (bus/built_in_test.hpp).
+    [[nodiscard]] static bool known_answer_test() noexcept;
 
 private:
     void produce_outputs(bool sensors_valid, bool terrain_valid, bool engine_valid) noexcept;
@@ -114,7 +118,7 @@ private:
     std::uint32_t last_engine_frame_{0};
     std::uint32_t self_test_started_{0};
     bool self_test_running_{false};
-    bus::BitWord bit_{};
+    bus::BuiltInTest bit_{};
     bus::CommandSequence mode_seq_{};
     bus::CommandSequence surface_seq_{};
     GcasThresholds gcas_thresholds_{};

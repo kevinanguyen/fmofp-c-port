@@ -81,7 +81,7 @@ Status FlightSurfaces::init() noexcept {
     positions_ = icd::FsfPositions{};
     self_test_started_ = 0;
     self_test_running_ = false;
-    bit_ = bus::BitWord{};
+    bit_.reset();
     mode_seq_ = bus::CommandSequence{};
     cmd_seq_ = bus::CommandSequence{};
     fill_outputs(0);
@@ -92,7 +92,7 @@ void FlightSurfaces::reset() noexcept { (void)init(); }
 
 void FlightSurfaces::start_self_test() noexcept {
     self_test_running_ = true;
-    bit_.in_progress = true;
+    bit_.start();
 }
 
 bool FlightSurfaces::sensors_fresh(std::uint32_t frame) const noexcept {
@@ -130,6 +130,14 @@ void FlightSurfaces::step_all(double dt) noexcept {
 
 void FlightSurfaces::step(const icd::PlantSensors* sensors, std::uint32_t frame) noexcept {
     frame_ = frame;
+    if (sensors != nullptr) {
+        // The plant vouches for every quantity it sends: the roll, pitch or angle of attack marked failed, frame
+        // after frame, is a failed producer, not stale data (stale is DEGRADED and stays healthy).
+        bit_.watch_input(0,
+                         sensors->roll_ssm == Ssm::FAILURE_WARNING || sensors->pitch_ssm == Ssm::FAILURE_WARNING ||
+                             sensors->aoa_ssm == Ssm::FAILURE_WARNING,
+                         frame);
+    }
     // _sync_from_fcc read the flight control computer's current data every pass; here the pass with a fresh copy
     // of the sensed flight state syncs, and a copy with a failed roll, pitch or angle of attack is no data.
     if (sensors != nullptr && sensors->roll_ssm == Ssm::NORMAL && sensors->pitch_ssm == Ssm::NORMAL &&
@@ -147,7 +155,7 @@ void FlightSurfaces::step(const icd::PlantSensors* sensors, std::uint32_t frame)
         } else if (frame - self_test_started_ >= kSelfTestFrames) {
             self_test_running_ = false;
             self_test_started_ = 0;
-            bit_.in_progress = false;
+            bit_.finish(known_answer_test());
         }
     }
 
@@ -160,7 +168,25 @@ void FlightSurfaces::step(const icd::PlantSensors* sensors, std::uint32_t frame)
         status_.state = TerminalState::NORMAL;
     }
     status_.mode_transition = false;
+    bit_.check_finite(std::all_of(surfaces_.begin(), surfaces_.end(),
+                                  [](const Surface& s) { return std::isfinite(s.position); }));
     fill_outputs(frame);
+}
+
+bool FlightSurfaces::known_answer_test() noexcept {
+    // A 20 degree right roll, 5 degrees nose up at 10 degrees angle of attack, one pass: the ailerons toward -/+10
+    // at 60 deg/s, the elevators toward -4 at 50 deg/s, the slats out at 5 deg/s; flaps 10 go to the lower of
+    // the tied detents, 5. A wrong answer is a fault in this partition's own logic.
+    FlightSurfaces t;
+    (void)t.init();  // cannot fail: it only sets members
+    t.sync_from_fcc(20.0, 5.0, 10.0);
+    t.step_all(kDt);
+    t.set_flaps(10.0);
+    const auto near = [](double a, double b) { return std::fabs(a - b) < 1e-9; };
+    return near(t.surface(SurfaceId::AILERON_L).position, 1.2) &&
+           near(t.surface(SurfaceId::AILERON_R).position, -1.2) &&
+           near(t.surface(SurfaceId::ELEVATOR_L).position, -1.0) && near(t.surface(SurfaceId::SLAT_R).position, 0.1) &&
+           t.slats_extended() && near(t.flap_cmd(), 5.0);
 }
 
 void FlightSurfaces::set_flaps(double detent_deg) noexcept {
@@ -262,7 +288,7 @@ void FlightSurfaces::fill_outputs(std::uint32_t frame) noexcept {
     status_.surface_cmd_status = cmd_status_;
     status_.sensors_valid = sensors_fresh(frame);
     status_.slats_extended = slats_extended_;
-    status_.healthy = all_healthy() && !bit_.failed;
+    status_.healthy = all_healthy() && !bit_.failed();
     status_.flap_cmd = flap_cmd_;
     status_.trim_pitch = trim_[0];
     status_.trim_roll = trim_[1];

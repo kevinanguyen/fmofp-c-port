@@ -652,7 +652,7 @@ Status MissionComputer::init() noexcept {
     plan_seq_ = 0;
     self_test_started_ = 0;
     self_test_running_ = false;
-    bit_ = bus::BitWord{};
+    bit_.reset();
     mode_seq_ = bus::CommandSequence{};
     cmd_seq_ = bus::CommandSequence{};
     brief_seq_ = bus::CommandSequence{};
@@ -667,7 +667,7 @@ void MissionComputer::reset() noexcept { (void)init(); }
 
 void MissionComputer::start_self_test() noexcept {
     self_test_running_ = true;
-    bit_.in_progress = true;
+    bit_.start();
 }
 
 void MissionComputer::step(const icd::BcastFmsFlightData* flight, std::uint32_t frame) noexcept {
@@ -700,7 +700,7 @@ void MissionComputer::step(const icd::BcastFmsFlightData* flight, std::uint32_t 
         } else if (frame - self_test_started_ >= kSelfTestFrames) {
             self_test_running_ = false;
             self_test_started_ = 0;
-            bit_.in_progress = false;
+            bit_.finish(known_answer_test());
         }
     }
 
@@ -728,9 +728,26 @@ void MissionComputer::step(const icd::BcastFmsFlightData* flight, std::uint32_t 
         plan_dirty_ = false;
     }
 
-    status_.healthy = !bit_.failed;
+    // The only input is the FMS's flight data, another partition's validity: nothing to watch, only what this
+    // partition computes from it.
+    bit_.check_finite(std::isfinite(route_.distance_to_next_nm()) && std::isfinite(route_.bearing_to_next_deg()));
+    status_.healthy = !bit_.failed();
     status_.mode_transition = false;
     fill_status();
+}
+
+bool MissionComputer::known_answer_test() noexcept {
+    // One degree of longitude on the equator is 60.04046073261873 nm due east (090); from 35.4 N 97.4 W to
+    // 36.0 N 97.0 W is 40.96476381319506 nm on 028.520476590275962; "TGT-0001" packs as 0x5447 0x542D ...
+    // and back. A wrong answer is a fault in this partition's own logic.
+    const bool equator = std::fabs(haversine_nm(0.0, 0.0, 0.0, 1.0) - 60.04046073261873) < 1e-9 &&
+                         std::fabs(bearing_deg(0.0, 0.0, 0.0, 1.0) - 90.0) < 1e-9;
+    const bool north = std::fabs(haversine_nm(35.4, -97.4, 36.0, -97.0) - 40.96476381319506) < 1e-9 &&
+                       std::fabs(bearing_deg(35.4, -97.4, 36.0, -97.0) - 28.520476590275962) < 1e-9;
+    const Name name = make_name("TGT-0001");
+    const NameWords words = pack_name(name);
+    const bool names = words[0] == 0x5447U && words[1] == 0x542DU && same_name(unpack_name(words), name);
+    return equator && north && names;
 }
 
 bool MissionComputer::take_plan_update() noexcept {

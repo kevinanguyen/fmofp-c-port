@@ -195,4 +195,35 @@ TEST(EcsControl, OutputsEncode) {
     EXPECT_TRUE(back.sensors_valid && back.temperature_adjusting && back.pressure_adjusting && back.purification_active);
 }
 
+TEST(EcsControlBuiltInTest, TheKnownAnswerTestPasses) { EXPECT_TRUE(EcsControl::known_answer_test()); }
+
+TEST(EcsControlBuiltInTest, ASelfTestEndsNotFailedAndHealthy) {
+    EcsControl x;
+    ASSERT_EQ(fmofp::Status::kOk, x.init());
+    x.start_self_test();
+    EXPECT_TRUE(x.bit().in_progress);
+    for (std::uint32_t f = 1; f <= fmofp::ecs::kSelfTestFrames + 2; ++f) {
+        { const PlantCabin in = reading(static_cast<std::uint8_t>(1U + f % 200U), 22.0, 101.3, 98.0); x.step(&in, f); }
+    }
+    EXPECT_FALSE(x.bit().in_progress);
+    EXPECT_FALSE(x.bit().failed);
+    EXPECT_EQ(0U, x.bit().fault_count);
+    EXPECT_TRUE(x.status().healthy);
+}
+
+TEST(EcsControlBuiltInTest, StaleInputDegradesButStaysHealthy) {
+    EcsControl x;
+    ASSERT_EQ(fmofp::Status::kOk, x.init());
+    for (std::uint32_t f = 1; f <= 2; ++f) {
+        { const PlantCabin in = reading(static_cast<std::uint8_t>(1U + f % 200U), 22.0, 101.3, 98.0); x.step(&in, f); }
+    }
+    EXPECT_EQ(TerminalState::NORMAL, x.state());
+    for (std::uint32_t f = 3; f < 500; ++f) {
+        x.step(nullptr, f);
+    }
+    EXPECT_EQ(TerminalState::DEGRADED, x.state());
+    EXPECT_TRUE(x.status().healthy);
+    EXPECT_FALSE(x.bit().failed);
+}
+
 }  // namespace

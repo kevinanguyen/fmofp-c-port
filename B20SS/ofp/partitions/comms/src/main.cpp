@@ -89,16 +89,16 @@ Status load(fmofp::bus::RemoteTerminal& terminal, const Message& message) {
 }
 
 Status load_outputs(fmofp::bus::RemoteTerminal& terminal, const fmofp::comms::CommsComputer& cc,
-                    fmofp::bus::Word last_sync) {
+                    fmofp::bus::Word last_sync, bool link_failed) {
     Status result = load(terminal, cc.status());
     result = fmofp::worst(result, load(terminal, cc.link_status()));
     icd::TermStatus ts{};
     ts.state = cc.state();
-    ts.healthy = cc.status().healthy;
+    ts.healthy = !link_failed && cc.status().healthy;
     ts.last_cmd_seq = cc.status().last_cmd_seq;
     ts.cmd_rejected = cc.status().cmd_rejected;
     ts.bit_in_progress = cc.bit().in_progress;
-    ts.bit_failed = cc.bit().failed;
+    ts.bit_failed = cc.bit().failed || link_failed;
     ts.fault_count = cc.bit().fault_count;
     ts.icd_major = icd::kIcdMajor;
     ts.icd_minor = icd::kIcdMinor;
@@ -133,7 +133,7 @@ int main(int argc, char** argv) {
         return 1;
     }
     fmofp::bus::RemoteTerminal& terminal = process.terminal();
-    (void)load_outputs(terminal, cc, 0);
+    (void)load_outputs(terminal, cc, 0, process.link_failed());
     if (!o.quiet) {
         std::printf("comms: RT %u on 127.0.0.1:%u\n", kRt, static_cast<unsigned>(o.rt.port_base + kRt));
     }
@@ -145,8 +145,9 @@ int main(int argc, char** argv) {
         fmofp::bus::Word sync = 0;
         if (!terminal.take_sync(sync)) {
             if (terminal.take_reset_request()) {
+                process.clear_link_fault();
                 cc.reset();
-                (void)load_outputs(terminal, cc, 0);
+                (void)load_outputs(terminal, cc, 0, process.link_failed());
             }
             continue;
         }
@@ -155,7 +156,7 @@ int main(int argc, char** argv) {
         if (terminal.take_self_test_request()) {
             cc.start_self_test();
         }
-        terminal.set_bit(cc.bit());
+        terminal.set_bit(process.with_link(cc.bit()));
 
         icd::ComModeCmd mode_cmd{};
         if (take_fresh(terminal, mode_cmd)) {
@@ -169,7 +170,7 @@ int main(int argc, char** argv) {
         const bool have_rf = take_fresh(terminal, rf);
         cc.step(have_rf ? &rf : nullptr, frame);
         terminal.set_subsystem_flag(cc.state() == icd::TerminalState::DEGRADED);
-        (void)load_outputs(terminal, cc, sync);
+        (void)load_outputs(terminal, cc, sync, process.link_failed());
 
         if (!o.quiet && syncs % 50 == 1) {
             std::uint16_t major = 0;

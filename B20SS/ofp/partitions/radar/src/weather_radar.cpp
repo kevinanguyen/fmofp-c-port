@@ -73,7 +73,7 @@ Status WeatherRadar::init() noexcept {
     max_dbz_ = kClipMinDbz;
     self_test_running_ = false;
     self_test_started_ = 0;
-    bit_ = bus::BitWord{};
+    bit_.reset();
     // The big arrays are zeroed in place: a temporary of their size would not fit a stack.
     for (auto& az : volume_.dbz) {
         for (auto& el : az) {
@@ -98,7 +98,7 @@ void WeatherRadar::reset() noexcept { (void)init(); }
 
 void WeatherRadar::start_self_test() noexcept {
     self_test_running_ = true;
-    bit_.in_progress = true;
+    bit_.start();
 }
 
 void WeatherRadar::run_self_test(std::uint32_t frame) noexcept {
@@ -110,8 +110,17 @@ void WeatherRadar::run_self_test(std::uint32_t frame) noexcept {
     } else if (frame - self_test_started_ >= kSelfTestFrames) {
         self_test_running_ = false;
         self_test_started_ = 0;
-        bit_.in_progress = false;  // nothing in this partition can fail yet
+        bit_.finish(known_answer_test());
     }
+}
+
+bool WeatherRadar::known_answer_test() noexcept {
+    // The product rounding, a storm cell's vertical profile and the scan pattern of a mode, against the values
+    // the Python gave (weather_products_test, weather_model_test). The volume itself is not touched.
+    return std::fabs(round_to_sigfigs(1234.5678) - 1230.0) < 1e-9 &&
+           std::fabs(vertical_development(false, 3) - 0.7) < 1e-12 &&
+           std::fabs(vertical_development(true, 1) - 0.85) < 1e-12 && vcp_for(WeatherMode::PRECIPITATION).count == 7U &&
+           vcp_for(WeatherMode::NONE).count == 0U;
 }
 
 bool WeatherRadar::operating() const noexcept {
@@ -159,7 +168,7 @@ void WeatherRadar::step(const icd::RdrWxWeather* weather, std::uint32_t frame) n
     if (status_.state == TerminalState::INITIALIZING) {
         status_.state = TerminalState::NORMAL;
     }
-    status_.healthy = !bit_.failed;
+    status_.healthy = !bit_.failed();
     status_.mode = status_.state == TerminalState::NORMAL ? mode_ : WeatherMode::NONE;
     if (!operating()) {
         scanning_ = false;
@@ -180,6 +189,10 @@ void WeatherRadar::step(const icd::RdrWxWeather* weather, std::uint32_t frame) n
     // A commanded mode is "in transition" until a scan made in it has completed.
     status_.mode_transition = scan_.mode != mode_;
     scan_.scanning = scanning_;
+    // The weather has no SSM to watch (PLANT_WEATHER carries none); what the radar computed must be a number.
+    bit_.check_finite(std::isfinite(max_dbz_) && std::isfinite(scan_.max_reflectivity) &&
+                      std::isfinite(scan_.vil_max));
+    status_.healthy = !bit_.failed();
 }
 
 void WeatherRadar::command_mode(const icd::RdrWxModeCmd& cmd) noexcept {

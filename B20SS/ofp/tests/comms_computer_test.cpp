@@ -180,4 +180,37 @@ TEST(CommsComputerTest, TheManualControlsClampAndTheRadioTransmitsOnlyWithASigna
     EXPECT_EQ(TerminalState::STANDBY, cc.state());
 }
 
+TEST(CommsComputerTest, TheKnownAnswerTestPasses) { EXPECT_TRUE(CommsComputer::known_answer_test()); }
+
+TEST(CommsComputerTest, ASelfTestEndsPassedAndHealthy) {
+    CommsComputer cc;
+    ASSERT_EQ(Status::kOk, cc.init());
+    const ComRf r = rf(50.0, true);
+    cc.step(&r, 1);
+    cc.start_self_test();
+    cc.step(&r, 2);
+    EXPECT_TRUE(cc.bit().in_progress);
+    for (std::uint32_t f = 3; f < 20; ++f) {
+        cc.step(nullptr, f);
+    }
+    EXPECT_FALSE(cc.bit().in_progress);
+    EXPECT_FALSE(cc.bit().failed);
+    EXPECT_EQ(0U, cc.bit().fault_count);
+    EXPECT_TRUE(cc.status().healthy);
+    EXPECT_TRUE(cc.link_status().satcom_state == SatcomState::CONNECTED) << "the test left the link alone";
+}
+
+TEST(CommsComputerTest, StaleRfDegradesButStaysHealthy) {
+    CommsComputer cc;
+    ASSERT_EQ(Status::kOk, cc.init());
+    const ComRf r = rf(50.0);
+    cc.step(&r, 1);
+    for (std::uint32_t f = 2; f < 400; ++f) {
+        cc.step(nullptr, f);
+    }
+    EXPECT_EQ(TerminalState::DEGRADED, cc.state());
+    EXPECT_TRUE(cc.status().healthy);
+    EXPECT_FALSE(cc.bit().failed);
+}
+
 }  // namespace

@@ -228,7 +228,7 @@ Status EngineManagement::init() noexcept {
     cmd_status_ = icd::CmdStatus::NONE;
     self_test_started_ = 0;
     self_test_running_ = false;
-    bit_ = bus::BitWord{};
+    bit_.reset();
     mode_seq_ = bus::CommandSequence{};
     cmd_seq_ = bus::CommandSequence{};
     produce_outputs(false);
@@ -239,7 +239,7 @@ void EngineManagement::reset() noexcept { (void)init(); }
 
 void EngineManagement::start_self_test() noexcept {
     self_test_running_ = true;
-    bit_.in_progress = true;
+    bit_.start();
 }
 
 void EngineManagement::step(const icd::EngFmsControl* fms, const icd::BcastFmsFlightData* flight,
@@ -266,6 +266,10 @@ void EngineManagement::step(const icd::EngFmsControl* fms, const icd::BcastFmsFl
         last_flight_frame_ = frame;
     }
     if (engines != nullptr) {
+        // The plant marks each engine's readings NORMAL: one it marks failed for a second is a failed producer,
+        // not stale data (stale is DEGRADED and stays healthy).
+        bit_.watch_input(0, engines->payload.engine_1_ssm == Ssm::FAILURE_WARNING, frame);
+        bit_.watch_input(1, engines->payload.engine_2_ssm == Ssm::FAILURE_WARNING, frame);
         last_engines_ = engines->payload;
         have_engines_ = true;
         last_engine_frame_ = frame;
@@ -279,7 +283,7 @@ void EngineManagement::step(const icd::EngFmsControl* fms, const icd::BcastFmsFl
         } else if (frame - self_test_started_ >= kSelfTestFrames) {
             self_test_running_ = false;
             self_test_started_ = 0;
-            bit_.in_progress = false;
+            bit_.finish(known_answer_test());
         }
     }
 
@@ -308,9 +312,34 @@ void EngineManagement::step(const icd::EngFmsControl* fms, const icd::BcastFmsFl
         fuel_.step(flow, kFuelDt);
     }
 
-    status_.healthy = !bit_.failed;
     status_.mode_transition = false;
     produce_outputs(engines_fresh);
+    bit_.check_finite(std::isfinite(thrust_cmd_.thrust_1) && std::isfinite(thrust_cmd_.thrust_2) &&
+                      std::isfinite(thrust_cmd_.asymmetry) && std::isfinite(fuel_status_.total) &&
+                      std::isfinite(fuel_status_.burn_rate) && std::isfinite(status_.autothrottle_target));
+    status_.healthy = !bit_.failed();
+}
+
+bool EngineManagement::known_answer_test() noexcept {
+    // ThrustManager: 150 % is held to 100, 40 points of asymmetry are asymmetric, and the PI step on a 50 kt
+    // error from 60 % gives 86.25 % (0.5 x 50 + 0.05 x 25). FuelSystem: Main Left at 9500 takes 500 kg of a
+    // 1000 kg transfer from the Center. A wrong answer is a fault in this partition's own logic.
+    ThrustManager t{};
+    t.set_thrust(0, 150.0);
+    t.set_thrust(1, 60.0);
+    const bool clamp = std::fabs(t.thrust[0] - 100.0) < 1e-9 && std::fabs(t.asymmetry() - 40.0) < 1e-9 &&
+                       t.asymmetric();
+    t.set_all(60.0);
+    t.engage(500.0);
+    t.update_autothrottle(450.0, kAutothrottleDt);
+    const bool pi = std::fabs(t.thrust[0] - 86.25) < 1e-9 && std::fabs(t.thrust[1] - 86.25) < 1e-9;
+    FuelSystem f{};
+    f.init();
+    f.set_level(0, 9500.0);
+    (void)f.transfer(2, 0, 1000.0);
+    const bool moved = std::fabs(f.transferred_total() - 500.0) < 1e-9 && std::fabs(f.level(0) - 10000.0) < 1e-9 &&
+                       std::fabs(f.level(2) - 19500.0) < 1e-9;
+    return clamp && pi && moved;
 }
 
 void EngineManagement::produce_outputs(bool engines_fresh) noexcept {

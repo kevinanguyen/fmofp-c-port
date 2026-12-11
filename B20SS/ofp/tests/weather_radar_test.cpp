@@ -251,4 +251,20 @@ TEST_F(WeatherRadarTest, ScanNowMatchesStepping) {
     EXPECT_EQ(stepped, at_once);
 }
 
+TEST(WeatherRadarBit, TheKnownAnswerTestPasses) { EXPECT_TRUE(radar::WeatherRadar::known_answer_test()); }
+
+TEST_F(WeatherRadarTest, ARadarNeverSteppedStaysHealthyAndASelfTestPasses) {
+    // A radar that is never brought online sits INITIALIZING and is not stepped (radar-init): healthy.
+    EXPECT_EQ(TerminalState::INITIALIZING, radar->state());
+    EXPECT_TRUE(radar->status().healthy);
+    EXPECT_FALSE(radar->bit().failed);
+    radar->command_mode(command(1, TerminalState::NORMAL, WeatherMode::SURVEILLANCE));
+    radar->start_self_test();
+    run(120, false);  // no weather for two seconds: a clear sky, never a failure
+    EXPECT_FALSE(radar->bit().in_progress);
+    EXPECT_FALSE(radar->bit().failed);
+    EXPECT_EQ(0U, radar->bit().fault_count);
+    EXPECT_TRUE(radar->status().healthy);
+}
+
 }  // namespace

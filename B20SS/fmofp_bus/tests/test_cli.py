@@ -271,8 +271,8 @@ class DebugCliOnTheBusTest(unittest.TestCase):
             lines.clear()
             cli.execute("terminals")
             text = "\n".join(lines)
-            # the plant is test equipment and fills no TERM_STATUS: the controller shows its zeros
-            self.assertIn("RT 27 plant          STANDBY      healthy=0 faults=0 icd=0.0", text)
+            # the plant is test equipment: NORMAL and healthy while it answers (zeros until punch list phase 3)
+            self.assertIn(f"RT 27 plant          NORMAL       healthy=1 faults=0 icd=1.{m.ICD_MINOR}", text)
             self.assertIn("answered 0.", text)
             # A second prompt, as `py -m fmofp_cli -c frame -c terminals` starts one beside this one. It joins a
             # bus that is already running: it must have the controller's frame count, not a count of its own from
@@ -282,11 +282,11 @@ class DebugCliOnTheBusTest(unittest.TestCase):
                 self.assertEqual(0, cli_main(["--port-base", str(PORT_BASE), "-c", "frame", "-c", "terminals"]))
             one_shot = shot.getvalue()
             self.assertGreaterEqual(int(re.search(r"^frame (\d+) \(", one_shot, re.M).group(1)), 60, one_shot)
-            self.assertIn("RT 27 plant          STANDBY      healthy=0 faults=0 icd=0.0", one_shot)
+            self.assertIn(f"RT 27 plant          NORMAL       healthy=1 faults=0 icd=1.{m.ICD_MINOR}", one_shot)
             self.assertNotIn("no TERM_STATUS yet", one_shot)
             lines.clear()
             cli.execute("status plant")
-            self.assertIn("RT 27 (plant) TERM_STATUS: state=STANDBY", lines[0])
+            self.assertIn("RT 27 (plant) TERM_STATUS: state=NORMAL", lines[0])
             text = "\n".join(lines)
             self.assertIn("  PLANT_SENSORS: altitude_ssm=", text)  # the controller polls the plant's messages for the relays
             self.assertIn("  PLANT_GPS: epoch=", text)
@@ -296,8 +296,8 @@ class DebugCliOnTheBusTest(unittest.TestCase):
             self.assertTrue(any(line.startswith("  epoch = ") for line in lines))
             lines.clear()
             cli.execute("msg TERM_STATUS plant")
-            self.assertIn("  healthy = 0", lines)
-            self.assertIn("  last_sync = 0", lines)
+            self.assertIn("  healthy = 1", lines)
+            self.assertTrue(any(line.startswith("  last_sync = ") for line in lines))
             lines.clear()
             cli.execute("send PLANT_INJECT_WEATHER x_km=10 y_km=20 size=5 reflectivity=50 category=SEVERE")
             self.assertIn("PLANT_INJECT_WEATHER -> RT 27 SA 22: OK, queued at frame", lines[-1])

@@ -366,4 +366,23 @@ TEST(SensorManagementTest, AnEsmSetOfFiveTheSelfTestAndTheModeCommand) {
     EXPECT_EQ(0U, sm.status().contact_count);
 }
 
+TEST(SensorManagementTest, TheKnownAnswerTestPasses) { EXPECT_TRUE(SensorManagement::known_answer_test()); }
+
+TEST(SensorManagementTest, StaleScansDegradeButStayHealthyAndASelfTestPasses) {
+    SensorManagement sm;
+    ASSERT_EQ(Status::kOk, sm.init());
+    PlantSensorScan sweep{};
+    sweep.epoch = 1;
+    sm.step(&sweep, nullptr, 1);
+    EXPECT_EQ(TerminalState::NORMAL, sm.state());
+    sm.start_self_test();
+    for (std::uint32_t f = 2; f < 200; ++f) {
+        sm.step(nullptr, nullptr, f);
+    }
+    EXPECT_EQ(TerminalState::DEGRADED, sm.state());
+    EXPECT_FALSE(sm.bit().in_progress);
+    EXPECT_FALSE(sm.bit().failed);
+    EXPECT_TRUE(sm.status().healthy);
+}
+
 }  // namespace

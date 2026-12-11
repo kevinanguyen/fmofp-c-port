@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 
+#include <fmofp/bus/built_in_test.hpp>
 #include <fmofp/bus/remote_terminal.hpp>
 #include <fmofp/bus/status.hpp>
 #include <fmofp/icd/messages.hpp>
@@ -107,6 +108,9 @@ public:
     std::size_t clear_forced_fault(const char* key) noexcept;
     // update_bit_result(lru_id, result): false when the id is not in the table.
     bool update_bit_result(const char* lru_id, icd::BitStatus result) noexcept;
+    // Each catalogued LRU's BIT result from its terminal's TERM_STATUS.bit_failed, as the bus controller reports
+    // it. A terminal with no fresh status keeps its last result (README section 2).
+    void take_bit_results(const BusView& view) noexcept;
 
     [[nodiscard]] icd::LruHealth overall_health() const noexcept;
     [[nodiscard]] std::size_t fault_count() const noexcept;  // len(get_faults())
@@ -144,7 +148,7 @@ constexpr std::size_t kPeriodicResults = 5;   // two systems and three
 constexpr std::size_t kInitiatedResults = 15; // six, five, and two interface tests of two sides
 
 // _probe_system(system, component): PASS while the system's terminal is answering, FAIL when it is not, ABORT
-// when there is no bus view to judge by. A system with no terminal behind it passes (README section 2).
+// when there is no bus view to judge by. A system with no terminal behind it answers ABORT (README section 2).
 [[nodiscard]] icd::BitStatus probe_system(BitSystem system, const BusView& view) noexcept;
 
 struct InitiatedSummary {
@@ -271,7 +275,9 @@ public:
 
     [[nodiscard]] const icd::AvnStatus& status() const noexcept { return status_; }
     [[nodiscard]] icd::TerminalState state() const noexcept { return status_.state; }
-    [[nodiscard]] bus::BitWord bit() const noexcept { return bit_; }
+    [[nodiscard]] bus::BitWord bit() const noexcept { return bit_.word(); }
+    // The self test's known answers: this partition's own logic on fixed inputs (bus/built_in_test.hpp).
+    [[nodiscard]] static bool known_answer_test() noexcept;
     [[nodiscard]] LruMonitor& lrus() noexcept { return lrus_; }
     [[nodiscard]] const LruMonitor& lrus() const noexcept { return lrus_; }
     [[nodiscard]] BuiltInTest& tests() noexcept { return tests_; }
@@ -299,7 +305,7 @@ private:
     icd::AvnStatus status_{};
     std::uint32_t self_test_started_{0};
     bool self_test_running_{false};
-    bus::BitWord bit_{};
+    bus::BuiltInTest bit_{};
     bus::CommandSequence mode_seq_{};
     bus::CommandSequence cmd_seq_{};
 };

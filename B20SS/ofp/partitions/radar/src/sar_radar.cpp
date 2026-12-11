@@ -415,7 +415,7 @@ Status SarRadar::init() noexcept {
     detector_.init();
     self_test_running_ = false;
     self_test_started_ = 0;
-    bit_ = bus::BitWord{};
+    bit_.reset();
     return Status::kOk;
 }
 
@@ -423,7 +423,7 @@ void SarRadar::reset() noexcept { (void)init(); }
 
 void SarRadar::start_self_test() noexcept {
     self_test_running_ = true;
-    bit_.in_progress = true;
+    bit_.start();
 }
 
 void SarRadar::run_self_test(std::uint32_t frame) noexcept {
@@ -435,8 +435,17 @@ void SarRadar::run_self_test(std::uint32_t frame) noexcept {
     } else if (frame - self_test_started_ >= kSarSelfTestFrames) {
         self_test_running_ = false;
         self_test_started_ = 0;
-        bit_.in_progress = false;
+        bit_.finish(known_answer_test());
     }
+}
+
+bool SarRadar::known_answer_test() noexcept {
+    // The picture's pixel size per mode (sar_radar_test) and the flat-earth offset of a point due north.
+    const std::array<double, 2> en = sar_offset_m(0.01, 0.0, 0.0, 0.0);
+    return std::fabs(sar_pixel_m(SarMode::STRIPMAP, 1.0) - 16.0) < 1e-9 &&
+           std::fabs(sar_pixel_m(SarMode::SPOTLIGHT, 0.3) - 4.8) < 1e-9 &&
+           std::fabs(sar_pixel_m(SarMode::SCANSAR, 10.0) - 640.0) < 1e-9 && std::fabs(en[0]) < 1e-6 && en[1] > 1000.0 &&
+           en[1] < 1200.0;
 }
 
 bool SarRadar::operating() const noexcept { return status_.state == TerminalState::NORMAL && mode_ != SarMode::NONE; }
@@ -519,7 +528,12 @@ void SarRadar::step(const icd::PlantGround* scene, const icd::FmsFlightData* fli
     } else if (image_held_ || imaging_) {
         clear_image();
     }
-    status_.healthy = !bit_.failed;
+    // The ground scene carries no SSM and the position is the FMS's (another partition's, never watched); the
+    // geometry the radar computed for its picture must be a number.
+    bit_.check_finite(std::isfinite(geometry_.pixel_m) && std::isfinite(geometry_.latitude_deg) &&
+                      std::isfinite(geometry_.longitude_deg) && std::isfinite(geometry_.centre_along_m) &&
+                      std::isfinite(geometry_.centre_cross_m));
+    status_.healthy = !bit_.failed();
     fill_status();
 }
 

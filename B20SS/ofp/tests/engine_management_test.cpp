@@ -485,4 +485,66 @@ TEST(EngineManagementTest, TheEngineStatusCarriesTheAssessment) {
     EXPECT_TRUE(em.status().healthy);
 }
 
+TEST(EngineManagementTest, TheKnownAnswerTestPasses) { EXPECT_TRUE(EngineManagement::known_answer_test()); }
+
+TEST(EngineManagementTest, ASelfTestEndsPassedAndHealthy) {
+    EngineManagement em;
+    ASSERT_EQ(Status::kOk, em.init());
+    const EngEngineIn in = as_in(engines_at(60.0));
+    em.start_self_test();
+    for (std::uint32_t frame = 1; frame < 20; ++frame) {
+        em.step(nullptr, nullptr, &in, frame);
+    }
+    EXPECT_FALSE(em.bit().in_progress);
+    EXPECT_FALSE(em.bit().failed);
+    EXPECT_EQ(0U, em.bit().fault_count);
+    EXPECT_TRUE(em.status().healthy);
+}
+
+TEST(EngineManagementTest, AnEngineThePlantMarksFailedForASecondFailsTheBuiltInTest) {
+    EngineManagement em;
+    ASSERT_EQ(Status::kOk, em.init());
+    PlantEngine p = engines_at(60.0);
+    p.engine_2_ssm = Ssm::FAILURE_WARNING;
+    const EngEngineIn bad = as_in(p);
+    for (std::uint32_t f = 1; f < 50; ++f) {
+        em.step(nullptr, nullptr, &bad, f);
+    }
+    EXPECT_TRUE(em.status().healthy) << "49 frames are not yet a second";
+    em.step(nullptr, nullptr, &bad, 50);
+    EXPECT_FALSE(em.status().healthy);
+    EXPECT_TRUE(em.bit().failed);
+    EXPECT_EQ(1U, em.bit().fault_count);
+    em.step(nullptr, nullptr, &bad, 51);
+    EXPECT_FALSE(em.status().healthy) << "latched";
+
+    // A self test with the engine mended releases it; so does a reset.
+    const EngEngineIn good = as_in(engines_at(60.0));
+    em.start_self_test();
+    for (std::uint32_t f = 52; f < 70; ++f) {
+        em.step(nullptr, nullptr, &good, f);
+    }
+    EXPECT_TRUE(em.status().healthy);
+    EXPECT_FALSE(em.bit().failed);
+    for (std::uint32_t f = 70; f < 120; ++f) {
+        em.step(nullptr, nullptr, &bad, f);
+    }
+    EXPECT_FALSE(em.status().healthy) << "a cause still present latches again";
+    em.reset();
+    EXPECT_TRUE(em.status().healthy);
+    EXPECT_FALSE(em.bit().failed);
+}
+
+TEST(EngineManagementTest, StaleEngineDataDegradesButStaysHealthy) {
+    EngineManagement em;
+    ASSERT_EQ(Status::kOk, em.init());
+    const EngEngineIn in = as_in(engines_at(60.0));
+    em.step(nullptr, nullptr, &in, 1);
+    for (std::uint32_t f = 2; f < 200; ++f) {
+        em.step(nullptr, nullptr, nullptr, f);
+    }
+    EXPECT_EQ(TerminalState::DEGRADED, em.state());
+    EXPECT_TRUE(em.status().healthy);
+}
+
 }  // namespace

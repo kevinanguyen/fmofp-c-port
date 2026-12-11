@@ -510,4 +510,33 @@ TEST(MissionComputerTest, TheNavRangeIsVouchedForOnlyWhileRunning) {
     EXPECT_EQ(0U, mc.status().nav_range) << "not running again: the scale is withdrawn";
 }
 
+TEST(MissionComputerTest, TheKnownAnswerTestPasses) { EXPECT_TRUE(MissionComputer::known_answer_test()); }
+
+TEST(MissionComputerTest, ASelfTestEndsPassedAndHealthy) {
+    MissionComputer mc;
+    ASSERT_EQ(Status::kOk, mc.init());
+    const BcastFmsFlightData f = at(0.0, 0.0);
+    mc.start_self_test();
+    for (std::uint32_t frame = 1; frame < 20; ++frame) {
+        mc.step(&f, frame);
+    }
+    EXPECT_FALSE(mc.bit().in_progress);
+    EXPECT_FALSE(mc.bit().failed);
+    EXPECT_EQ(0U, mc.bit().fault_count);
+    EXPECT_TRUE(mc.status().healthy);
+}
+
+TEST(MissionComputerTest, StaleFlightDataDegradesButStaysHealthy) {
+    MissionComputer mc;
+    ASSERT_EQ(Status::kOk, mc.init());
+    const BcastFmsFlightData f = at(0.0, 0.0);
+    mc.step(&f, 1);
+    for (std::uint32_t frame = 2; frame < 200; ++frame) {
+        mc.step(nullptr, frame);
+    }
+    EXPECT_EQ(TerminalState::DEGRADED, mc.state());
+    EXPECT_TRUE(mc.status().healthy);
+    EXPECT_FALSE(mc.bit().failed);
+}
+
 }  // namespace

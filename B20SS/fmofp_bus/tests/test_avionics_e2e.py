@@ -13,10 +13,14 @@ data load, clears everything, and an empty command is rejected.
 Second run, without the plant: the flight control computer loses its sensors and reports DEGRADED in its
 TERM_STATUS; the bus controller's report carries it and the three LRUs of that terminal turn DEGRADED with it.
 
+Third run: three datagrams the flight control computer cannot use latch a fault in its built-in test; the
+fault reaches the controller's report, the LRU table and the EICAS's AVN line.
+
 Needs FMOFP_BC, FMOFP_FCS and FMOFP_AVIONICS (CI sets them).
 """
 
 import os
+import socket
 import subprocess
 import tempfile
 import threading
@@ -191,9 +195,9 @@ class AvionicsEndToEndTest(unittest.TestCase):
         for name in ("listed", "responded", "answering", "status"):
             mask = (getattr(last, f"{name}_mask_hi") << 16) | getattr(last, f"{name}_mask_lo")
             self.assertEqual(on_bus, mask, name)
-        # The plant is test equipment and leaves TERM_STATUS.healthy at 0; the aircraft's terminals set it.
+        # Every terminal on the bus is healthy, the plant too since it fills its TERM_STATUS (H3).
         healthy = (last.healthy_mask_hi << 16) | last.healthy_mask_lo
-        self.assertEqual(on_bus & ~(1 << PLANT_RT), healthy)
+        self.assertEqual(on_bus, healthy)
         normal = (last.normal_mask_hi << 16) | last.normal_mask_lo
         self.assertTrue(normal & (1 << FCS_RT), "the flight control computer has its sensors: NORMAL")
         self.assertEqual((0, 0), (last.failure_mask_hi, last.failure_mask_lo))
@@ -244,13 +248,13 @@ class AvionicsEndToEndTest(unittest.TestCase):
         self.assertEqual((0x0001, 0x0800, 0x0801),
                          (status.lru_fault_mask, status.lru_degraded_mask, status.lru_forced_mask))
         # Frames 310-350: the first fault cleared at 250 and a report since: the computer is NOMINAL again, the
-        # declared entry still DEGRADED. The initiated test of frame 300: fifteen probes, seven on what answers
-        # (the flight control computer five times, the two systems without a terminal).
+        # declared entry still DEGRADED. The initiated test of frame 300: fifteen probes, five on what answers
+        # (the flight control computer), and two ABORT: systems no terminal on this aircraft carries.
         status = self.last_in_window(framed, m.AvnStatus, 310, 350)
         self.assertEqual((LruHealth.DEGRADED, 12, 1, 1),
                          (status.overall_health, status.lru_count, status.fault_count, status.forced_count))
         self.assertEqual((0, 0x0800, 0x0800), (status.lru_fault_mask, status.lru_degraded_mask, status.lru_forced_mask))
-        self.assertEqual((1, 7, 8, 0), (status.ibit_runs, status.ibit_pass, status.ibit_fail, status.ibit_abort))
+        self.assertEqual((1, 5, 8, 2), (status.ibit_runs, status.ibit_pass, status.ibit_fail, status.ibit_abort))
         self.assertEqual((2, 5), (status.pbit_avionics_stored, status.pbit_comm_stored),
                          "neither the initiated run nor the later reports run a periodic test again")
         # Frames 360-400: data load 20190601 takes the flight control software to 5.2.
@@ -295,6 +299,27 @@ class AvionicsEndToEndTest(unittest.TestCase):
         self.assertEqual((LruHealth.DEGRADED, 3, 0), (status.overall_health, status.fault_count, status.forced_count))
         self.assertEqual(BitStatus.PASS, status.post_fcc_cpu, "the power-on self test is not run again")
         self.assertIn("overruns=0", output)
+
+    def test_3_a_failed_built_in_test_reaches_the_eicas(self):
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as junk:
+            for _ in range(3):
+                junk.sendto(b"\x01\x02\x03", ("127.0.0.1", PORT_BASE + FCS_RT))
+        self.monitor.drain()
+        records, _ = self.run_bus((PLANT_RT, FCS_RT, AVIONICS_RT, EICAS_RT), 210)
+        framed = self.by_frame(records)
+        term = self.last_in_window(framed, m.TermStatus, 100, 210, rt=FCS_RT)
+        self.assertEqual((TerminalState.NORMAL, False, True), (term.state, term.healthy, term.bit_failed),
+                         "it still has its sensors; what failed is the test")
+        _, report = m.AvnBusHealth.decode(self.writes_into(framed, AVIONICS_RT, m.AvnBusHealth.SUBADDRESS)[-1][1].sent)
+        fcs = 1 << FCS_RT
+        self.assertTrue(report.bit_failed_mask_lo & fcs)
+        self.assertFalse(report.healthy_mask_lo & fcs)
+        self.assertEqual(1 << PLANT_RT, (report.healthy_mask_hi << 16) & (1 << PLANT_RT), "the plant is untouched")
+        status = self.last_in_window(framed, m.AvnStatus, 160, 210)
+        self.assertEqual(FCS_SLOTS, status.lru_degraded_mask)
+        self.assertEqual((LruHealth.DEGRADED, 3), (status.overall_health, status.fault_count))
+        feed = SystemsFeed(self.eicas, stale_after_s=60.0)
+        self.assertIn("AVN DEGRADED 3/11 faults", feed.status_text())
 
 
 if __name__ == "__main__":

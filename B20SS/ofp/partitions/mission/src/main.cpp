@@ -93,15 +93,15 @@ Status load(bus::RemoteTerminal& terminal, const Message& message) {
     return terminal.set_transmit(Message::kSubaddress, words.data(), Message::kWords);
 }
 
-Status load_outputs(bus::RemoteTerminal& terminal, const fmofp::mission::MissionComputer& mc, bus::Word last_sync) {
+Status load_outputs(bus::RemoteTerminal& terminal, const fmofp::mission::MissionComputer& mc, bus::Word last_sync, bool link_failed) {
     Status result = load(terminal, mc.status());
     icd::TermStatus ts{};
     ts.state = mc.state();
-    ts.healthy = mc.status().healthy;
+    ts.healthy = !link_failed && mc.status().healthy;
     ts.last_cmd_seq = mc.status().last_cmd_seq;
     ts.cmd_rejected = mc.status().cmd_rejected;
     ts.bit_in_progress = mc.bit().in_progress;
-    ts.bit_failed = mc.bit().failed;
+    ts.bit_failed = mc.bit().failed || link_failed;
     ts.fault_count = mc.bit().fault_count;
     ts.icd_major = icd::kIcdMajor;
     ts.icd_minor = icd::kIcdMinor;
@@ -167,7 +167,7 @@ int main(int argc, char** argv) {
         publish_plan(terminal, plan_block);
     }
     (void)plan_block.serve(terminal, icd::MsnPlan::kDescriptorSubaddress, icd::MsnPlan::kSegmentSubaddress);
-    (void)load_outputs(terminal, g_mission, 0);
+    (void)load_outputs(terminal, g_mission, 0, process.link_failed());
     if (!o.quiet) {
         std::printf("mission: RT %u on 127.0.0.1:%u\n", kRt, static_cast<unsigned>(o.rt.port_base + kRt));
     }
@@ -180,6 +180,7 @@ int main(int argc, char** argv) {
         bus::Word sync = 0;
         if (!terminal.take_sync(sync)) {
             if (terminal.take_reset_request()) {
+                process.clear_link_fault();
                 g_mission.reset();
                 plan_block = bus::BlockPublisher{};
                 (void)init_plan_block(plan_block);
@@ -187,7 +188,7 @@ int main(int argc, char** argv) {
                     publish_plan(terminal, plan_block);
                 }
                 (void)plan_block.serve(terminal, icd::MsnPlan::kDescriptorSubaddress, icd::MsnPlan::kSegmentSubaddress);
-                (void)load_outputs(terminal, g_mission, 0);
+                (void)load_outputs(terminal, g_mission, 0, process.link_failed());
             }
             continue;
         }
@@ -196,7 +197,7 @@ int main(int argc, char** argv) {
         if (terminal.take_self_test_request()) {
             g_mission.start_self_test();
         }
-        terminal.set_bit(g_mission.bit());
+        terminal.set_bit(process.with_link(g_mission.bit()));
 
         icd::MsnModeCmd mode_cmd{};
         if (take_fresh(terminal, mode_cmd)) {
@@ -219,7 +220,7 @@ int main(int argc, char** argv) {
         }
         (void)plan_block.serve(terminal, icd::MsnPlan::kDescriptorSubaddress, icd::MsnPlan::kSegmentSubaddress);
         terminal.set_subsystem_flag(g_mission.state() == icd::TerminalState::DEGRADED);
-        (void)load_outputs(terminal, g_mission, sync);
+        (void)load_outputs(terminal, g_mission, sync, process.link_failed());
 
         if (!o.quiet && syncs % 50 == 1) {
             std::uint16_t major = 0;

@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 
+#include <fmofp/bus/built_in_test.hpp>
 #include <fmofp/bus/remote_terminal.hpp>
 #include <fmofp/bus/status.hpp>
 #include <fmofp/icd/blocks.hpp>
@@ -66,7 +67,10 @@ public:
     [[nodiscard]] const icd::RdrWxProducts& products() const noexcept { return products_; }
     [[nodiscard]] icd::TerminalState state() const noexcept { return status_.state; }
     [[nodiscard]] icd::WeatherMode mode() const noexcept { return mode_; }
-    [[nodiscard]] bus::BitWord bit() const noexcept { return bit_; }
+    [[nodiscard]] bus::BitWord bit() const noexcept { return bit_.word(); }
+    // The self test's known answers: this partition's own decision functions on fixed inputs
+    // (bus/built_in_test.hpp).
+    [[nodiscard]] static bool known_answer_test() noexcept;
     [[nodiscard]] bool scanning() const noexcept { return scanning_; }
     [[nodiscard]] std::uint32_t scans_completed() const noexcept { return scans_completed_; }
 
@@ -136,7 +140,7 @@ private:
     // Self test and health
     bool self_test_running_{false};
     std::uint32_t self_test_started_{0};
-    bus::BitWord bit_{};
+    bus::BuiltInTest bit_{};
     // The big arrays
     Volume volume_{};
     Field vil_{};

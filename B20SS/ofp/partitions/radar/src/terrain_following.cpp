@@ -197,7 +197,7 @@ Status TerrainFollowing::init() noexcept {
     mode_transition_ = false;
     self_test_running_ = false;
     self_test_started_ = 0;
-    bit_ = bus::BitWord{};
+    bit_.reset();
     return Status::kOk;
 }
 
@@ -205,7 +205,7 @@ void TerrainFollowing::reset() noexcept { (void)init(); }
 
 void TerrainFollowing::start_self_test() noexcept {
     self_test_running_ = true;
-    bit_.in_progress = true;
+    bit_.start();
 }
 
 void TerrainFollowing::run_self_test(std::uint32_t frame) noexcept {
@@ -217,8 +217,15 @@ void TerrainFollowing::run_self_test(std::uint32_t frame) noexcept {
     } else if (frame - self_test_started_ >= kSelfTestFrames) {
         self_test_running_ = false;
         self_test_started_ = 0;
-        bit_.in_progress = false;  // nothing in this partition can fail yet
+        bit_.finish(known_answer_test());
     }
+}
+
+bool TerrainFollowing::known_answer_test() noexcept {
+    // The clearance manager's levels at their edges and the terrain warnings, as tabled against the Python.
+    return clearance_level(600.0) == ClearanceLevel::CLEAR && clearance_level(599.9) == ClearanceLevel::LOW &&
+           clearance_level(149.9) == ClearanceLevel::PULL_UP && terrain_warning(1600.0) == TerrainWarning::HIGH_TERRAIN &&
+           terrain_warning(650.0) == TerrainWarning::STEEP_TERRAIN && terrain_warning(1000.0) == TerrainWarning::NONE;
 }
 
 bool TerrainFollowing::operating() const noexcept {
@@ -255,6 +262,11 @@ void TerrainFollowing::step(const icd::RdrTfrSensors* sensors, const icd::PlantT
         sensors_ = sensors->payload;
         have_sensors_ = true;
         sensor_frame_ = frame;
+        // The plant vouches for the altitude and airspeed it sends (fmofp_plant PlantModel.sensors: every SSM
+        // NORMAL): one marked failed for a second is a failed producer; stale data is not.
+        bit_.watch_input(0,
+                         sensors_.altitude_ssm == Ssm::FAILURE_WARNING || sensors_.airspeed_ssm == Ssm::FAILURE_WARNING,
+                         frame);
     }
     if (terrain != nullptr && terrain->elevation_count != 0U) {
         profile_.samples = std::min<std::size_t>(terrain->elevation_count, kMaxProfileSamples);
@@ -272,7 +284,7 @@ void TerrainFollowing::step(const icd::RdrTfrSensors* sensors, const icd::PlantT
     if (status_.state == TerminalState::INITIALIZING) {
         status_.state = TerminalState::NORMAL;
     }
-    status_.healthy = !bit_.failed;
+    status_.healthy = !bit_.failed();
     status_.mode = status_.state == TerminalState::NORMAL ? mode_ : TfrMode::NONE;
 
     if (!operating()) {
@@ -297,6 +309,9 @@ void TerrainFollowing::step(const icd::RdrTfrSensors* sensors, const icd::PlantT
                                  ? std::fmax(kMinSpeedMps, sensors_.airspeed * kMpsPerKt)
                                  : kDefaultSpeedMps;
     assess(sensors_.altitude, speed_mps);
+    bit_.check_finite(std::isfinite(guidance_.terrain_clearance) && std::isfinite(guidance_.min_clearance) &&
+                      std::isfinite(guidance_.commanded_altitude) && std::isfinite(guidance_.command_distance));
+    status_.healthy = !bit_.failed();
     mode_transition_ = false;
     status_.mode_transition = false;
     if (profile_unassessed_ && (!block_published_ || frame - last_block_frame_ >= kElevationBlockFrames)) {

@@ -307,6 +307,16 @@ void LruMonitor::poll(const BusView& view) noexcept {
     }
 }
 
+void LruMonitor::take_bit_results(const BusView& view) noexcept {
+    for (std::size_t i = 0; i < count_; ++i) {
+        const Lru& lru = lrus_[i];
+        if (view.valid && bit_of(view.status, lru.rt)) {  // false for an entry with no terminal
+            (void)update_bit_result(lru.lru_id.data(),
+                                    bit_of(view.bit_failed, lru.rt) ? BitStatus::FAIL : BitStatus::PASS);
+        }
+    }
+}
+
 std::size_t LruMonitor::resolve(const char* key) const noexcept {
     const Key needle = lowered(key);
     if (needle[0] == '\0') {
@@ -468,7 +478,7 @@ std::size_t LruMonitor::forced_count() const noexcept {
 BitStatus probe_system(BitSystem system, const BusView& view) noexcept {
     const std::uint8_t rt = terminal_of(system);
     if (rt == kNoTerminal) {
-        return BitStatus::PASS;  // the Python's simulated probe, without its one-in-a-hundred fault
+        return BitStatus::ABORT;  // nothing to probe: the test could not run, which is not a pass
     }
     if (!view.valid) {
         return BitStatus::ABORT;
@@ -640,7 +650,7 @@ Status Avionics::init() noexcept {
     status_.healthy = true;
     self_test_started_ = 0;
     self_test_running_ = false;
-    bit_ = bus::BitWord{};
+    bit_.reset();
     mode_seq_ = bus::CommandSequence{};
     cmd_seq_ = bus::CommandSequence{};
     fill_status(0);
@@ -651,7 +661,7 @@ void Avionics::reset() noexcept { (void)init(); }
 
 void Avionics::start_self_test() noexcept {
     self_test_running_ = true;
-    bit_.in_progress = true;
+    bit_.start();
 }
 
 bool Avionics::view_fresh(std::uint32_t frame) const noexcept {
@@ -681,7 +691,7 @@ void Avionics::step(const icd::AvnBusHealth* report, std::uint32_t frame) noexce
         } else if (frame - self_test_started_ >= kSelfTestFrames) {
             self_test_running_ = false;
             self_test_started_ = 0;
-            bit_.in_progress = false;
+            bit_.finish(known_answer_test());
         }
     }
 
@@ -696,10 +706,30 @@ void Avionics::step(const icd::AvnBusHealth* report, std::uint32_t frame) noexce
     fill_status(frame);
 }
 
+bool Avionics::known_answer_test() noexcept {
+    // _derive_health: no status is OFFLINE, a stopped system FAULT, an unhealthy one DEGRADED, a quiet one with a
+    // failed BIT DEGRADED and without one NOMINAL; check_thresholds' equality: 90 CRITICAL, 80 WARNING.
+    // A wrong answer is a fault in this partition's own logic.
+    SystemStatus quiet{};
+    quiet.empty = false;
+    SystemStatus stopped = quiet;
+    stopped.running = false;
+    SystemStatus unhealthy = quiet;
+    unhealthy.healthy = false;
+    const bool health = derive_health(SystemStatus{}, false, BitStatus::PENDING) == LruHealth::OFFLINE &&
+                        derive_health(stopped, false, BitStatus::PENDING) == LruHealth::FAULT &&
+                        derive_health(unhealthy, false, BitStatus::PENDING) == LruHealth::DEGRADED &&
+                        derive_health(quiet, true, BitStatus::FAIL) == LruHealth::DEGRADED &&
+                        derive_health(quiet, true, BitStatus::PASS) == LruHealth::NOMINAL;
+    return health && FmFitness::check_thresholds(90, 10) == icd::FitnessStatus::CRITICAL &&
+           FmFitness::check_thresholds(80, 10) == icd::FitnessStatus::WARNING;
+}
+
 void Avionics::update(const BusView& view, std::uint32_t frame) noexcept {
     view_ = view;
     have_report_ = true;
     report_frame_ = frame;
+    lrus_.take_bit_results(view_);
     lrus_.poll(view_);
     if (!tests_.post_complete()) {
         tests_.run_post(view_);  // power on: the first picture of the bus
@@ -775,7 +805,7 @@ void Avionics::fill_status(std::uint32_t frame) noexcept {
     status_.bus_health_valid = view_fresh(frame);
     status_.post_complete = tests_.post_complete();
     status_.backup_active = fitness_.backup_active();
-    status_.healthy = !bit_.failed;
+    status_.healthy = !bit_.failed();
     status_.lru_count = saturated(lrus_.count(), 255);
     status_.fault_count = saturated(lrus_.fault_count(), 255);
     status_.forced_count = saturated(lrus_.forced_count(), 255);

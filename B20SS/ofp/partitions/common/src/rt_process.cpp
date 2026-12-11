@@ -15,6 +15,8 @@ Status RtProcess::init(const RtProcessConfig& cfg) noexcept {
     }
     config_ = cfg;
     stats_ = RtProcessStats{};
+    link_ = bus::LinkWatch{};
+    self_test_seen_ = false;
     const Status o = osal::init();
     if (o != Status::kOk) {
         return o;
@@ -23,6 +25,13 @@ Status RtProcess::init(const RtProcessConfig& cfg) noexcept {
 }
 
 void RtProcess::shutdown() noexcept { socket_.close(); }
+
+void RtProcess::watch_link() noexcept {
+    // Unusable datagrams: commands the terminal answered with silence (message errors) and frames it could not
+    // take at all (bad_frames), timed by the syncs it has seen.
+    const bus::RtCounters& c = terminal_.counters();
+    link_.update(c.message_errors + stats_.bad_frames, c.syncs);
+}
 
 Status RtProcess::poll(osal::Nanoseconds timeout) noexcept {
     if (!socket_.is_open()) {
@@ -43,12 +52,17 @@ Status RtProcess::poll(osal::Nanoseconds timeout) noexcept {
     bus::Frame in;
     if (bus::decode_frame(bytes.data(), length, in) != Status::kOk) {
         ++stats_.bad_frames;
+        watch_link();
         return Status::kOk;
     }
     bus::Frame reply;
     bool reply_needed = false;
-    if (terminal_.handle(in, reply, reply_needed) != Status::kOk) {
+    const Status handled = terminal_.handle(in, reply, reply_needed);
+    if (handled != Status::kOk) {
         ++stats_.bad_frames;
+    }
+    watch_link();
+    if (handled != Status::kOk) {
         return Status::kOk;
     }
     if (!reply_needed) {
