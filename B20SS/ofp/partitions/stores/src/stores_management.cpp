@@ -231,13 +231,13 @@ void StoresManagement::step(const icd::FmsStatus* fms, std::uint32_t frame) noex
 bool StoresManagement::known_answer_test() noexcept {
     // sms.py's default loadout weighs 7806 kg with two stations armed; the master arm is ARMED from the FMS's
     // ARMED and TRAIN from its READY. A wrong answer is a fault in this partition's own logic.
-    const Loadout loadout = default_loadout();
+    const Loadout stock = default_loadout();
     icd::FmsStatus fms{};
     fms.weapons = icd::WeaponsState::ARMED;
     const bool armed = master_arm_from(&fms) == icd::MasterArm::ARMED;
     fms.weapons = icd::WeaponsState::READY;
     const bool train = master_arm_from(&fms) == icd::MasterArm::TRAIN;
-    return std::fabs(total_weight_kg(loadout) - 7806.0) < 1e-6 && armed_count(loadout) == 2U && armed && train;
+    return std::fabs(total_weight_kg(stock) - 7806.0) < 1e-6 && armed_count(stock) == 2U && armed && train;
 }
 
 void StoresManagement::command_mode(const icd::SmsModeCmd& cmd) noexcept {

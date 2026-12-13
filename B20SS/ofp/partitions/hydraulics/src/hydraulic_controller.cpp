@@ -111,12 +111,12 @@ bool HydraulicController::known_answer_test() noexcept {
     HydraulicController t;
     (void)t.init();  // cannot fail: it only sets members
     t.monitor(2800.0, 2950.0);
-    const bool ok = t.pressure_status() == icd::PressureStatus::OK &&
-                    t.active_system() == icd::HydraulicSystem::PRIMARY;
+    const bool primary_ok = t.pressure_status() == icd::PressureStatus::OK &&
+                            t.active_system() == icd::HydraulicSystem::PRIMARY;
     t.monitor(2400.0, 2950.0);
     const bool warning = t.pressure_status() == icd::PressureStatus::WARNING;
     t.monitor(1900.0, 2950.0);
-    return ok && warning && t.pressure_status() == icd::PressureStatus::CRITICAL &&
+    return primary_ok && warning && t.pressure_status() == icd::PressureStatus::CRITICAL &&
            t.active_system() == icd::HydraulicSystem::BACKUP;
 }
 

@@ -1360,6 +1360,10 @@ Python tests and displays
   (a scratch script did all 117 sources in a few minutes). CI's logs need a GitHub login; the Actions API's
   job list (step names, no login) says which step failed.
 
+- CI's cppcheck is 2.19 (2026-12-13), older than the local 2.21 and 2.22, and flags a local named like any function
+  (`ok`, an accessor) that they pass: its finding shows only in the job log. To read it without a login, push a
+  scratch `port/<name>` whose step publishes its output as an `::error::` annotation, then delete it.
+
 Working on this machine (Kevin's)
 - `.claude/CLAUDE.md` in Kevin's clone is a private pointer to this file; the root file is
   the shared one. Do not create a second working file.
@@ -3860,6 +3864,22 @@ done before this file existed are condensed from the private session notes.
   Python 410 OK on both builds, ctest 5/5, cppcheck clean, 111 messages for 25 terminals, 8760 us. After the change: `verify.sh` OK (icd cpp py load release), Python 415 OK on both builds (was 410: five in
   `test_weather_fast`), ctest 5/5 on both (the gtests for the watchdog included), cppcheck clean, `lint: OK (45
   flight sources, no finding)`, the same 111 messages and 8760 us. Meter unchanged, 37.5 / 37.5 = 100 %.
+
+### 2026-12-13 - CI's cppcheck step green again: two shadowed names in phase 3's self tests - by the agent of the session on `claude/fmofp-c-port-pull`
+- *What*: the `cppcheck` red recorded on 2026-12-10 (`linux-gcc`, red since `30d0164`) read and repaired. CI's
+  runner has cppcheck **2.19.0**, which reported `shadowFunction` twice where 2.21 and 2.22 report nothing: `ok` in
+  `HydraulicController::known_answer_test` (beside `bus::ok()`) and `loadout` in
+  `StoresManagement::known_answer_test` (beside its accessor). Renamed `primary_ok` and `stock`; no behaviour
+  changed.
+- *How*: the log needs a GitHub login and this machine can run neither WSL nor Docker (virtualisation off), so a
+  scratch branch `port/cppcheck-probe` published the step's output as an annotation (run 49150777933), read
+  through the public API, then deleted.
+- *Still open*: the CI step still prints nothing readable without a login when it fails; the Windows
+  `test_recorder_e2e` failure of run 48694348943 did not recur on `4171966` (taken as a flake, not proven).
+- *Files*: `ofp/partitions/hydraulics/src/hydraulic_controller.cpp`, `ofp/partitions/stores/src/stores_management.cpp`,
+  this file.
+- *Tests and numbers*: `verify.sh` OK (icd cpp py load release), Python 415 OK on both builds, ctest 5/5, cppcheck
+  clean, `lint: OK (45 flight sources, no finding)`, 111 messages, 8760 us. Meter unchanged, 37.5 / 37.5 = 100 %.
 
 ---
 
