@@ -1107,6 +1107,9 @@ Bus and C++
   re-feed the traffic each frame.
 
 Python tests and displays
+- An e2e test counts what its monitor received: a reader that decodes while a free-running bus runs loses records
+  when Python is slow (coverage, a slow runner). `read_until` collects first and decodes after (2026-12-13); a
+  frame count a few short of the run's is lost records before it is a bus fault.
 - Oracle tools print `ok` for `*_clear` commands: consume every answer in the order asked.
 - The fake terminal of the feed tests stores unquantised values; a 1/16-LSB field compares
   with the quantised value, not the float you stored.
@@ -3880,6 +3883,20 @@ done before this file existed are condensed from the private session notes.
   this file.
 - *Tests and numbers*: `verify.sh` OK (icd cpp py load release), Python 415 OK on both builds, ctest 5/5, cppcheck
   clean, `lint: OK (45 flight sources, no finding)`, 111 messages, 8760 us. Meter unchanged, 37.5 / 37.5 = 100 %.
+
+### 2026-12-13 - the coverage leg's lost monitor records - by the agent of the session on `claude/fmofp-c-port-pull`
+- *What*: with `cppcheck` green, CI's `Port suite (Python 3.12)` (the coverage leg, run again for the first time)
+  failed `test_sar_e2e` on 940 of 950 frames (run 49153009641; 745 and 763 before `rmem_max` was raised). The
+  test monitor decoded each record while the free-running bus ran; under tracing it fell behind and the socket's
+  buffer overflowed. On the fixed port `Monitor.read_until` now only collects the datagrams while the bus runs and
+  decodes them afterwards. A subscriber reads as before. No assertion was loosened.
+- *Evidence*: the SAR test run here with a shrunken receive buffer and a traced Python failed before (893 to 921
+  frames at 4 to 16 KB) and passed after (three runs); `test_monitor.py` (new, 2 tests). Scratch branch
+  `port/monitor-probe`: run 49163839919 never ran the test (`apt` failed on that runner); run 49164988201, all
+  twenty jobs green. One green run does not prove the failure can never recur.
+- *Files*: `fmofp_bus/monitor.py`, `fmofp_bus/tests/test_monitor.py` (new), this file.
+- *Tests and numbers*: `verify.sh` OK (icd cpp py load release), Python 417 OK on both builds, ctest 5/5, cppcheck
+  and clang-tidy clean, 111 messages, 8760 us. Meter unchanged, 37.5 / 37.5 = 100 %.
 
 ---
 

@@ -61,6 +61,12 @@ def parse_record(frame):
     return record
 
 
+def parse_datagram(data):
+    """A MonitorRecord from the bytes of one datagram, or None if they are not a MONITOR frame."""
+    status, frame = decode_frame(data)
+    return parse_record(frame) if status == Status.OK else None
+
+
 class Monitor:
     """A listener to the monitor stream.
 
@@ -147,10 +153,7 @@ class Monitor:
                 data, _ = self._sock.recvfrom(MAX_FRAME_BYTES * 2)
             except OSError:
                 return None
-            status, frame = decode_frame(data)
-            if status != Status.OK:
-                return None
-            return parse_record(frame)
+            return parse_datagram(data)
         # A subscriber's port also takes the controller's answers to its requests, which are no records.
         deadline = time.monotonic() + max(0.0, timeout_s)
         while True:
@@ -175,8 +178,18 @@ class Monitor:
         """Every record until done() is true and the port has then been quiet for idle_s.
 
         Reading while the bus runs is what keeps a long free-running run from
-        overflowing the socket's receive buffer.
+        overflowing the socket's receive buffer. On the fixed port the datagrams
+        are only collected while it runs and decoded afterwards: a reader that
+        decodes each one falls behind a fast bus when Python itself is slow
+        (under coverage.py's tracing), and the buffer's overflow is lost records.
         """
+        if not self.subscribe and self._sock is not None:
+            datagrams = []
+            while not done():
+                self._collect(datagrams, 0.01)
+            while self._collect(datagrams, idle_s):
+                pass
+            return [r for r in map(parse_datagram, datagrams) if r is not None]
         records = []
         while not done():
             record = self.read(0.01)
@@ -184,6 +197,18 @@ class Monitor:
                 records.append(record)
         records.extend(self.drain(idle_s))
         return records
+
+    def _collect(self, datagrams, timeout_s):
+        """Waits up to timeout_s for a datagram, then appends every one already queued; False if none came."""
+        if not select.select([self._sock], [], [], timeout_s)[0]:
+            return False
+        before = len(datagrams)
+        try:
+            while True:  # the socket does not block: an empty queue raises
+                datagrams.append(self._sock.recvfrom(MAX_FRAME_BYTES * 2)[0])
+        except OSError:
+            pass
+        return len(datagrams) > before
 
     def drain(self, idle_s=0.05):
         """Every record until the port has been quiet for idle_s."""
