@@ -450,14 +450,28 @@ class Programs:
         self.env = env
         self.children = []  # (name, Popen, log file, log path)
         self.stopped = set()  # the names this launcher terminated itself
+        self.commands = {}  # name -> argv, to start a program again
+        self.restarts = {}  # name -> how many times it has been started again
 
-    def start(self, name, argv):
+    def start(self, name, argv, mode="w"):
         path = os.path.join(self.log_dir, f"{name}.log")
-        log = open(path, "w", encoding="utf-8")
+        log = open(path, mode, encoding="utf-8")
         proc = subprocess.Popen(argv, stdout=log, stderr=subprocess.STDOUT, cwd=B20SS, env=self.env,
                                 **spawn_kwargs())
         self.children.append((name, proc, log, path))
+        self.commands[name] = argv
         return proc
+
+    def restart(self, name, limit):
+        """Starts an exited program again, its log going on where it stopped; False once it has been started
+        `limit` times already. A partition started again has lost its state: it comes up as at the first start."""
+        if self.restarts.get(name, 0) >= limit:
+            return False
+        index = next(i for i, child in enumerate(self.children) if child[0] == name)
+        self.children.pop(index)[2].close()
+        self.restarts[name] = self.restarts.get(name, 0) + 1
+        self.start(name, self.commands[name], mode="a")
+        return True
 
     def exited(self):
         """[(name, exit code)] of the children that are no longer running."""
@@ -761,8 +775,12 @@ def startup_report(programs):
     return lines
 
 
-def run(monitor, bc, programs, terminals, events):
-    """The dashboard loop until the controller exits (a timed run) or a core program dies. Returns the exit code."""
+def run(monitor, bc, programs, terminals, events, restart_limit=0):
+    """The dashboard loop until the controller exits (a timed run) or a core program dies. Returns the exit code.
+
+    A partition that exits is started again, up to `restart_limit` times; the flight goes on, and the run still
+    ends with code 1, so a crash is never read as a clean run."""
+    partitions = {name for name, _ in PARTITIONS}
     dash = Dashboard(terminals)
     start = time.monotonic()
     next_line = start + 1.0
@@ -788,10 +806,18 @@ def run(monitor, bc, programs, terminals, events):
             print(dash.line(now - start, now), flush=True)
             next_line += 1.0
         if bc.poll() is not None:
-            return 0 if bc.returncode == 0 else 1
+            return 0 if bc.returncode == 0 and not programs.restarts else 1
         for name, code in programs.exited():
             if name == "bc" or name in closed:
                 continue
+            if name in partitions:
+                last = programs.tail(name)
+                if programs.restart(name, restart_limit):
+                    print(f"\n{name} exited with code {code}: started it again "
+                          f"({programs.restarts[name]} of {restart_limit})", flush=True)
+                    for line in last:
+                        print("    " + line)
+                    continue
             closed.add(name)
             if name.startswith("display_"):
                 print(f"  (the {name[len('display_'):]} display window closed)")
@@ -827,6 +853,8 @@ def main(argv=None):
                              "along the northbound track from home, the lake abeam at 65 s; give '' to free them)")
     parser.add_argument("--seed", type=int, default=None, help="the plant's random seed")
     parser.add_argument("--log-dir", default=None, help="where the programs' logs go (default: logs/demo)")
+    parser.add_argument("--restarts", type=int, default=3,
+                        help="how many times a partition that exits is started again (default 3; 0: stop instead)")
     parser.add_argument("--settle", type=float, default=4.0, help="seconds to let the programs start before the bus")
     parser.add_argument("--record", nargs="?", const="", default=None, metavar="DIR",
                         help="also run the data recorder (py -m fmofp_recorder) into DIR (default logs/recorder); "
@@ -913,10 +941,10 @@ def main(argv=None):
             bc += ["--frames", str(int(args.seconds * SYNC_HZ))]
         if events:
             bc += ["--script", script]
-        code = run(monitor, programs.start("bc", bc), programs, terminals, events)
+        code = run(monitor, programs.start("bc", bc), programs, terminals, events, args.restarts)
     except KeyboardInterrupt:
         print("\nstopping")
-        code = 0
+        code = 1 if programs.restarts else 0
     finally:
         programs.stop_all()
         monitor.close()

@@ -15,6 +15,7 @@ from fmofp_bus.icd.enums import FmsFlightMode, GcasStatus, Ssm, TerminalState, W
 from fmofp_bus.monitor import MonitorRecord
 from fmofp_bus.status import Status
 from fmofp_bus.tests._support import binary_env, free_port_base, needs
+from fmofp_demo import demo
 from fmofp_demo.demo import (B20SS, DISPLAYS, PARTITIONS, PLANT_RT, SYNC_HZ, SYNC_MODE_CODE, Dashboard, binaries,
                              default_build_dir, default_events, event_frame, missing_binaries, script_lines)
 
@@ -153,6 +154,30 @@ class PortCheckTest(unittest.TestCase):
         self.assertEqual(2, result.returncode, result.stdout + result.stderr)
         self.assertIn("cannot be bound", result.stderr)
         self.assertNotIn("init failed", result.stdout + result.stderr, "nothing was started")
+
+
+class RestartTest(unittest.TestCase):
+    def test_a_program_that_exits_is_started_again_up_to_the_limit(self):
+        log_dir = tempfile.mkdtemp(prefix="fmofp_restart_")
+        programs = demo.Programs(log_dir, dict(os.environ))
+        self.addCleanup(programs.stop_all)
+        programs.start("comms", [sys.executable, "-c", "print('up'); raise SystemExit(7)"])
+        for attempt in (1, 2):
+            programs.children[-1][1].wait(timeout=60)
+            self.assertEqual([("comms", 7)], programs.exited())
+            self.assertTrue(programs.restart("comms", 2))
+            self.assertEqual({"comms": attempt}, programs.restarts)
+            self.assertEqual(1, len(programs.children))
+        programs.children[-1][1].wait(timeout=60)
+        self.assertFalse(programs.restart("comms", 2), "a third time is over the limit")
+        with open(os.path.join(log_dir, "comms.log"), encoding="utf-8") as f:
+            self.assertEqual(3, f.read().count("up"), "the log keeps every start")
+
+    def test_a_limit_of_none_starts_nothing_again(self):
+        programs = demo.Programs(tempfile.mkdtemp(prefix="fmofp_restart_"), dict(os.environ))
+        self.addCleanup(programs.stop_all)
+        programs.start("comms", [sys.executable, "-c", "pass"]).wait(timeout=60)
+        self.assertFalse(programs.restart("comms", 0))
 
 
 @needs("FMOFP_BC", "FMOFP_FCS", "FMOFP_NAV", "FMOFP_FMS", "FMOFP_RADAR", "FMOFP_ENGINE")

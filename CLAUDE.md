@@ -3933,6 +3933,18 @@ done before this file existed are condensed from the private session notes.
   425 OK on both builds, ctest 5/5, cppcheck and clang-tidy clean, 111 messages, 8760 us. Meter unchanged,
   37.5 / 37.5 = 100 %.
 
+### 2026-12-13 - the demo starts a dead partition again - by the agent of the session on `claude/fmofp-c-port-pull`
+- *What*: production readiness finding 5's last process half. A partition that exits during a flight is started
+  again, up to three times (`--restarts N`, 0 = stop as before); its log goes on. The run still ends with exit
+  code 1, so a crash is never read as a clean flight (CI and the soak judge the code). Partitions only: the plant
+  holds the aircraft's state, and a closed display window stays closed. A restarted partition has lost its state.
+- *Evidence*: `fmofp_comms` killed 30 s into a two-minute flight: "started it again (1 of 3)", 25/25 answering to
+  the end, exit 1. `test_demo.RestartTest` (2).
+- *Files*: `fmofp_demo/demo.py`, `fmofp_bus/tests/test_demo.py`, `ofp/README.md`, this file.
+- *Tests and numbers*: `verify.sh` OK (icd cpp py load release) with both of this day's changes in the tree, Python
+  425 OK on both builds, ctest 5/5, cppcheck and clang-tidy clean, 111 messages, 8760 us. Meter unchanged,
+  37.5 / 37.5 = 100 %.
+
 ---
 
 ## 8. Decisions (append-only: date, who, what, why)

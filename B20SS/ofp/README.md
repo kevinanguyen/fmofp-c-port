@@ -77,6 +77,10 @@ and which terminals are answering. The radar display window's buttons keep
 working: it is the radars' control panel. Each program's log is under
 `logs/demo/`. Stop with Ctrl-C.
 
+A partition that exits during a flight is started again, up to three times (`--restarts N`; 0 stops the
+flight instead). It comes back as at the first start: its modes, its counters and the last command number it
+took are gone. The run still ends with exit code 1, so a crash is not read as a clean flight.
+
 `--seconds 30` runs for a fixed time, `--headless` runs the displays without
 windows (what `test_demo.py` does on CI), `--no-events` leaves the flight to
 the display's buttons, `--hold altitude=5000,speed=450` pins the aircraft,
