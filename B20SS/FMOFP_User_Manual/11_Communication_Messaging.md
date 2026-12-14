@@ -16,7 +16,7 @@ C++ structs, encoders and decoders (`ofp/build/<preset>/icd/generated`) and the 
 
 | File | What it is |
 |---|---|
-| `icd/fmofp_icd.xml` | the source of truth (version 1.29 today) |
+| `icd/fmofp_icd.xml` | the source of truth (version 1.32 today) |
 | `icd/ICD_TABLES.md` | every message, field by field, generated |
 | `icd/README.md` | the conventions, every decision, every departure from the frozen Python (section 2), the backlog (section 12) |
 | `icd/tools/icd_tool.py` | `check`, `render`, `gen-py`, `gen-cpp` |

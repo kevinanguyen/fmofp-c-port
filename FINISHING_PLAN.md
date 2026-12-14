@@ -1,0 +1,65 @@
+# Finishing FMOFP 2.0.0
+
+**The goal** (Alee, 2026-12-13): "Production means a finished product with fully functioning code based on the user
+manual and anything else applicable to a Flight Management Operating Flight Program."
+
+The port moved the old Python to C++ faithfully, faults included. Finishing means the functions work, not that they
+match the old Python. This list is what stands between the code and that goal, in the order proposed. Sizes are in
+the units of `CLAUDE.md` section 2 (about half a day each at the port's pace); they are estimates.
+
+Sources: the user manual, the old application's manual (the statement of what it was meant to do), the ICD README
+sections 2 (faults kept) and 12 (backlog), and the code.
+
+## A. The aircraft does what the flight management system says (first: this is the heart of an FMS)
+
+| # | Today | Finished | Size |
+|---|---|---|---|
+| A1 | Autopilot targets (altitude, speed, heading, vertical speed) are stored and reported; nothing steers | The autopilot flies them through the flight control computer | 2 |
+| A2 | Attitude commands and maneuvers change the FMS's own numbers; the aircraft does not move | They reach the flight control computer and the aircraft | 1 |
+| A3 | The route is only measured (distance, time to go) | The autopilot can follow the flight plan, waypoint to waypoint | 1.5 |
+| A4 | The flight surfaces terminal's control laws push the wrong way and nothing flies its positions | Signs corrected, loop closed, trim moves a surface | 1.5 |
+| A5 | The gear is commanded but never moves; the flight model is opt-in (`--dynamics`) | Gear transits and is sensed; the flight model is the normal aircraft | 1 |
+
+## B. Results that are wrong today (faults kept from the Python)
+
+| # | Fault | Size |
+|---|---|---|
+| B1 | SAR change detector masks what it should report (no guard cells) | 0.5 |
+| B2 | AEWC radar range equation mixes dBW and dBm: nothing beyond about 40 km is detected | 0.5 |
+| B3 | Fitness check is an equality: 99 % load reads OK | 0.25 |
+| B4 | Infrared and LIDAR points: LIDAR has no bearing and never merges with a track | 0.25 |
+| B5 | A software data load records one of its three components; the periodic test stores results twice | 0.25 |
+| B6 | Display faults: MFD ENGINE page unreachable, terrain page shows "CLEAR" as health in red, TSD panel floods red, Mach overlaps the speed tape (repaired from the port's side; the frozen files stay) | 1 |
+
+## C. Functions that are missing
+
+| # | Missing | Size |
+|---|---|---|
+| C1 | IFF: every track is UNKNOWN, so nothing is ever friendly | 1 |
+| C2 | Environmental control regulates nothing; the airframe judges no limit | 1 |
+| C3 | Wind; an electrical load that depends on what is switched on; engine spool-up; afterburner fuel | 1.5 |
+| C4 | Displays for data that has none: holographic weather page, autopilot bugs on the PFD, mission briefing texts, LRU table, recorder dump | 2 |
+| C5 | Third hydraulic system and oxygen pressure, whose EICAS rows read unknown | 0.5 |
+
+## D. Release
+
+| # | Item | Size |
+|---|---|---|
+| D1 | A minimum machine specification, and an hour-long soak on it | 0.5 |
+| D2 | The manual rewritten for what A to C change | 1 |
+| D3 | Kevin's and Derek's agreement to the GPL (both have code in the repository) | theirs |
+| D4 | Tag and publish 2.0.0 | 0.25 |
+
+Total: about 18 units.
+
+## How each fix is done
+
+One at a time, as the port was: code, tests, ICD, manual and `CLAUDE.md` together, the gate green, one commit.
+Where a fix departs from the old Python, the oracle test keeps comparing everything else and asserts the new
+behaviour, and the ICD README's section 2 records it. A change to the ICD claims its version in `sstr/LEDGER.md`
+first. The three training tickets' places are left mergeable (`py sstr/together_check.py merge`).
+
+## What this changes for the intern program
+
+The faults in section B and much of C were going to be intern tickets (`ofp/docs/TICKETS.md`). Fixed, they are not
+available for that. The planted-fault tickets in `sstr/` are unaffected. Kevin should know before B starts.

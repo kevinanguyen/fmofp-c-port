@@ -29,7 +29,7 @@ class PackageTest(unittest.TestCase):
                     os.chmod(os.path.join(folder, info.filename), (info.external_attr >> 16) or 0o644)
             root = os.path.join(folder, archive[:-len(".zip")])
             inside = {n.split("/", 1)[1] for n in names}
-            for wanted in ("LICENSE", "RUNNING.md", "B20SS/requirements.txt", "B20SS/fmofp_demo/demo.py",
+            for wanted in ("LICENSE", "NOTICE", "RUNNING.md", "B20SS/requirements.txt", "B20SS/fmofp_demo/demo.py",
                            "B20SS/fmofp_bus/icd/messages.py", "B20SS/FMOFP/Main.py"):
                 self.assertIn(wanted, inside)
             unwanted = [n for n in inside if "/tests/" in n or "/Tests/" in n or "PyQt6" in n or n.startswith("sstr/")]

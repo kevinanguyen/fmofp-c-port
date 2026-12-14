@@ -9,8 +9,8 @@ The analysis below is as written on 2026-12-05. Where each finding stands now:
 
 | Finding | Now |
 |---|---|
-| 1 What "production" means | **Open, Kevin and Alee** |
-| 2 Licence beside PyQt6 | **Open, needs someone with authority.** The release archive bundles no PyQt6 |
+| 1 What "production" means | Answered by Alee (2026-12-13): a finished product. The work list is `FINISHING_PLAN.md`. Kevin has not been asked |
+| 2 Licence beside PyQt6 | GPL-3.0-or-later (Alee, 2026-12-13). **Kevin and Derek have not yet agreed** |
 | 3 Empty FMS commands | Fixed |
 | 4 BIT can never fail | Fixed (2026-12-10). The fitness check's equality is left as the example intern ticket |
 | 5 Nothing recovers | Fixed: a dead partition is started again, a partition leaves a lost controller, and takes a new one's commands |
@@ -20,7 +20,7 @@ The analysis below is as written on 2026-12-05. Where each finding stands now:
 | 9, 10, 11 CI | Fixed: a Windows job, the port's tests on five Pythons, ruff over all of `B20SS` |
 | 12 Checkout looks dirty | Fixed |
 | 13 Flaky tests | Much reduced; timing tests can still fail on a busy machine |
-| 14 Releases | `B20SS/package.py` builds an archive. No release is published, and the release number is undecided |
+| 14 Releases | `B20SS/package.py` builds an archive; the number is 2.0.0. Nothing is published |
 | 15 89 MB of bundled packages | **Open** (ties to 2) |
 | 16 README | Fixed |
 | 17 Frozen Python cannot be fixed | **Open, Kevin and Alee**; display faults are repaired from the port's side |

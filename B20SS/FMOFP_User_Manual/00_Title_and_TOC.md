@@ -1,7 +1,7 @@
 # Flight Management Operating Flight Program (FMOFP)
 ## User Manual
 
-**Edition:** C++ port, 2026-11-22 (ICD v1.29)
+**Edition:** FMOFP 2.0.0, 2026-12-13 (ICD v1.32)
 **Applies to:** branch `port/cpp` of the FMOFP repository
 
 ---

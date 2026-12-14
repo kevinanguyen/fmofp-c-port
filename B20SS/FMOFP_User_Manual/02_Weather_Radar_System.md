@@ -37,9 +37,8 @@ section 2).
 - **Precipitation**: the reflectivity per azimuth and range classified by intensity, rounded to three significant
   figures as the Python did.
 - **VIL**: the liquid water integrated through the elevations, kg/m2; the scan summary carries the maximum.
-- **Storm cells**: connected regions above the cell threshold, labelled in raster order. (The frozen tracker deleted
-  each new cell in the call that made it; the port keeps that quirk, so the cells the displays draw are the scan's
-  detections, not tracked cells.)
+- **Storm cells**: connected regions above the cell threshold, labelled in raster order and tracked from scan to
+  scan. (The Python's tracker deleted every new cell as it made it, so none reached a display; the port keeps them.)
 - **Wind shear** events with their severity and whether they are microbursts, and **turbulence** cells by
   category, from the frozen processors.
 

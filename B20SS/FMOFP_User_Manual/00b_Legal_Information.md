@@ -6,14 +6,13 @@
 
 ## Copyright Notice
 
-**© 2024-2026 FMOFP Development Team**
+**© 2024-2026 TubAleeLo and the FMOFP contributors**
 Flight Management Operating Flight Program (FMOFP)
-All rights reserved.
 
-This software and documentation are proprietary and confidential. No part of this software or documentation may be
-reproduced, distributed, or transmitted in any form or by any means, including photocopying, recording, or other
-electronic or mechanical methods, without the prior written permission of the development team, except in the case
-of brief quotations embodied in critical reviews and certain other noncommercial uses permitted by copyright law.
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
+License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any
+later version. It comes without any warranty. The whole text is in `LICENSE` at the top of the repository, and
+`NOTICE` beside it names the third-party parts.
 
 ---
 
@@ -69,8 +68,8 @@ use.
 
 ## Version History
 
-### C++ port, ICD v1.29 (current)
-**Date:** 2026-11-22. **Status:** complete; maintained.
+### FMOFP 2.0.0 (in preparation)
+**Date:** 2026-12-13. **Status:** the C++ port, ICD v1.32; being finished against this manual before its release.
 
 - The flight software is C++: 18 partitions and the bus controller on a simulated MIL-STD-1553B bus.
 - The old Python messaging stack and boot path are retired; `py FMOFP/Main.py` starts the demo.

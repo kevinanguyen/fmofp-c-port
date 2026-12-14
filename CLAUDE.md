@@ -98,6 +98,7 @@ person may continue it in their next session; when it is green it is rebased ont
 
 ## 1. Current state (rewrite this block; keep it short and exact)
 
+- **2026-12-13: the goal is now a finished product** (Alee, section 8): the next work is `FINISHING_PLAN.md`, one item at a time, A before B. Licence GPL-3.0-or-later, release 2.0.0.
 - **Branch** `port/cpp` on `origin` = github.com/kevinanguyen/fmofp-c-port (renamed from
   `fmofp` on 2026-11-04; the old URL redirects, new clones use the new name). HEAD: see
   `git log -1`. Last milestone: `c78d4af` unit 28 scenario engine + debug CLI, ICD v1.23 (2026-11-10, section 7; CI run
@@ -3977,6 +3978,11 @@ done before this file existed are condensed from the private session notes.
 - *What*: the frozen radar data coordinator keeps a time stamp for every reading a scan replaced before it expired (about 750 a minute in the radar window). `weather_fast.prune_coordinator_timestamps` drops them from the port's five-second cleanup. `PRODUCTION_READINESS.md` opens with where each of its findings stands.
 - *Tests and numbers*: `verify.sh` OK (icd cpp py load release), Python 429 OK on both builds, cppcheck and clang-tidy clean. Meter unchanged, 37.5 / 37.5 = 100 %.
 
+### 2026-12-13 - GPL-3.0-or-later, release 2.0.0, and the plan to finish - by Alee's agent
+- *What*: Alee asked for a licence that fits, a release number, and defined production (section 8). `LICENSE` is the GPL v3 text (copied from MSYS2's GCC), `NOTICE` carries the copyright and third-party parts; the README, the manual's legal chapter and `pyproject.toml` say so. The number is 2.0.0 (`FMOFP.__version__`, CMake, the manual's title; `test_release_number.py` holds them together). `FINISHING_PLAN.md` lists what stands between the code and the definition: chiefly that the autopilot, attitude commands and maneuvers move nothing.
+- *Corrected*: manual chapter 2 said the port keeps the storm tracker's fault; it does not (ICD README section 2).
+- *Nothing tagged or published.* Meter unchanged, 37.5 / 37.5 = 100 % (the finishing work is not in it).
+
 ---
 
 ## 8. Decisions (append-only: date, who, what, why)
@@ -4347,6 +4353,8 @@ done before this file existed are condensed from the private session notes.
   table under ICD v1.32, claimed in `sstr/LEDGER.md` before building so that the next SSTR takes v1.33. (4) Each
   is a departure from the frozen Python (its BIT never failed: a health signal that cannot fail is unusable), with
   its row in the ICD README section 2.
+- 2026-12-13, Alee: "Production means a finished product with fully functioning code based on the user manual and anything else applicable to a Flight Management Operating Flight Program." So section 4.5 (keep the Python's quirks, they are future tickets) no longer holds for faults that stop a function working: they are fixed, as departures recorded in the ICD README section 2. The work list is `FINISHING_PLAN.md`. Kevin has not been asked; the intern tickets drawn from kept faults are affected, the planted-fault SSTRs are not. The frozen Python stays unedited unless the humans say otherwise.
+- 2026-12-13, Alee ("change the license to something appropriate", "update the release number"), choices by Alee's agent: GPL-3.0-or-later, because the displays are built on PyQt6 (GPL v3); release 2.0.0, after the application's 1.2.0. Kevin and Derek have code here and have not yet agreed to the licence.
 
 ---
 

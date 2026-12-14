@@ -6,7 +6,7 @@ Run from B20SS after the optimised build (`bash verify.sh` makes it). The archiv
 with Python and `pip install -r B20SS/requirements.txt` alone: no compiler, no git. What goes in is what git
 tracks, without the tests, plus the programs and, on Windows, the three MinGW libraries they load. PyQt6 and the
 other Python packages are not bundled. Nothing is published: whoever hands the archive on answers for the
-project's LICENSE (proprietary) beside the licences of what the user installs (PyQt6 is GPL).
+project's licence (GPL-3.0-or-later, LICENSE and NOTICE), which asks that the source go with it.
 """
 import argparse
 import hashlib
@@ -26,7 +26,7 @@ from fmofp_demo.demo import binaries, default_build_dir  # noqa: E402  (after th
 TREES = ("B20SS/FMOFP", "B20SS/FMOFP_User_Manual", "B20SS/icd", "B20SS/fmofp_bus", "B20SS/fmofp_cli",
          "B20SS/fmofp_demo", "B20SS/fmofp_display", "B20SS/fmofp_plant", "B20SS/fmofp_recorder",
          "B20SS/fmofp_scenario")
-FILES = ("LICENSE", "README.md", "B20SS/requirements.txt", "B20SS/ofp/README.md")
+FILES = ("LICENSE", "NOTICE", "README.md", "B20SS/requirements.txt", "B20SS/ofp/README.md")
 TEST_FOLDERS = "tests"  # a folder of this name, in any case, stays out
 MINGW_LIBRARIES = ("libgcc_s_seh-1.dll", "libstdc++-6.dll", "libwinpthread-1.dll")
 OLD = (2020, 1, 1, 0, 0, 0)  # the sources' date in the archive: the demo refuses programs older than a source

@@ -22,4 +22,4 @@
 # Bump this when behavior changes meaningfully; keep the user manual's
 # front matter (FMOFP_User_Manual/00_Title_and_TOC.md) in step.
 
-__version__ = "1.2.0"
+__version__ = "2.0.0"
