@@ -266,6 +266,40 @@ class WeatherParticlesTest(unittest.TestCase):
                     logging.disable(logging.ERROR)
         self.assertEqual(1, len(logs.records), "said once")
 
+    def grid_entries(self):
+        return len(self.display._spatial_grid.objects)
+
+    def live_particles(self):
+        return sum(len(p) for by_id in self.display._particles.values() for p in by_id.values())
+
+    def assert_grid_holds_only_the_live_particles(self):
+        live = {id(p) for by_id in self.display._particles.values() for plist in by_id.values() for p in plist}
+        grid = self.display._spatial_grid
+        self.assertEqual(live, {id(p) for p in grid.objects.values()})
+        listed = set().union(*grid.grid.values())
+        self.assertTrue(listed <= set(grid.objects), "a cell lists an entry the grid no longer holds")
+
+    def test_the_grid_stays_bounded_when_scans_replace_the_readings_particles(self):
+        self.keep_readings_alive()
+        for scan in range(20):
+            for n in range(4):
+                self.display._generate_particles(300.0, 250.0, 0.5, QColor(*COLORS[n]), "precipitation", f"p{n}", 40.0)
+            self.display._periodic_cleanup()
+        self.assert_grid_holds_only_the_live_particles()
+
+    def test_another_displays_particles_stay_in_the_shared_grid(self):
+        grid = self.display._spatial_grid
+        particle = {"x": 20.0, "y": 20.0, "size": 4.0, "lifetime": 1.0}
+        grid.insert("vil_other_1", particle)
+
+        class Other:
+            _particles = {"vil": {"other": [particle]}}
+
+        weather_fast.prune_spatial_grid([self.display, Other()], grid)
+        self.assertIn("vil_other_1", grid.objects)
+        weather_fast.prune_spatial_grid([self.display], grid)
+        self.assertNotIn("vil_other_1", grid.objects)
+
     def test_uninstall_puts_the_frozen_sweep_back(self):
         weather_fast.uninstall()
         self.assertIs(self.frozen_cleanup, self.display_class._periodic_cleanup)

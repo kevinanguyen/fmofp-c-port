@@ -1107,6 +1107,8 @@ Bus and C++
   re-feed the traffic each frame.
 
 Python tests and displays
+- A memory leak is not fixed until a soak says so. The frozen weather display's spatial grid keeps every particle
+  ever inserted; unit tests of the tables one guessed at pass while the window still grows (2026-12-13).
 - An e2e test counts what its monitor received: a reader that decodes while a free-running bus runs loses records
   when Python is slow (coverage, a slow runner). `read_until` collects first and decodes after (2026-12-13); a
   frame count a few short of the run's is lost records before it is a bus fault.
@@ -3897,6 +3899,25 @@ done before this file existed are condensed from the private session notes.
 - *Files*: `fmofp_bus/monitor.py`, `fmofp_bus/tests/test_monitor.py` (new), this file.
 - *Tests and numbers*: `verify.sh` OK (icd cpp py load release), Python 417 OK on both builds, ctest 5/5, cppcheck
   and clang-tidy clean, 111 messages, 8760 us. Meter unchanged, 37.5 / 37.5 = 100 %.
+
+### 2026-12-13 - the radar window's leak, found and proven fixed - by the agent of the session on `claude/fmofp-c-port-pull`
+- *What*: the hour-long soak owed since 2026-12-10 showed that entry's fix had not worked: 456 to 1,481 MB (peak
+  1,576), as before. The cause was the frozen display's spatial grid (`rendering/spatial_partitioning.py`): every
+  particle goes in and none comes out, so expired particles and those a new scan replaced stayed for good (about
+  190,000 entries against 2,000 live after nine minutes). `weather_fast.periodic_cleanup` now prunes the grid to
+  the particles some weather display still holds (`prune_spatial_grid`); the colour pruning stays.
+- *How it was found*: a `sitecustomize.py` in the scratchpad, loaded through `PYTHONPATH`, writing from inside the
+  radar window's process once a minute the size of every container the display holds. Do this before naming a
+  cause: the 2026-12-10 entry named one from reading the code, with tests that agreed with the reading.
+- *Evidence*: nine minutes, before 266 to 492 MB and climbing, after flat at 89. **The second hour-long soak: 88 to
+  89 MB, no program growing, 101 late frames of 180,000 (498 in the first).**
+- *Found by that soak, repaired next*: the faster window logs so much that the frozen logger's shared file fills
+  its 50 MB and cannot be rotated on Windows while the other displays hold it; every warning then prints a
+  traceback (2.5 GB in `display_radar.log` in the hour).
+- *Files*: `fmofp_display/weather_fast.py`, `fmofp_bus/tests/test_weather_fast.py`, this file.
+- *Tests and numbers*: `verify.sh` OK (icd cpp py load release), Python 419 OK on both builds, cppcheck and
+  clang-tidy clean. `BusControllerGate.RealTimeFramesHoldTwentyMillisecondsWithoutOverruns` failed once and passed
+  on the gate's second try (section 6). Meter unchanged, 37.5 / 37.5 = 100 %.
 
 ---
 

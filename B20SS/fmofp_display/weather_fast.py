@@ -33,6 +33,7 @@ environment leaves the frozen drawing in place, for comparing the two.
 import logging
 import os
 import time
+import weakref
 
 from PyQt6.QtCore import QPointF, QRectF, Qt
 from PyQt6.QtGui import QBrush, QColor, QGradient, QImage, QPainter, QRadialGradient, QTransform
@@ -48,6 +49,7 @@ MAX_LAYER_PIXELS = 16_000_000     # a layer larger than any screen is a mistake:
 BLIT_BIAS = 0.25                  # device pixels: keeps a rounding error from moving the image a whole pixel
 
 _frozen = {}                      # the class's own methods, kept for uninstall() and for the fallback
+_displays = weakref.WeakSet()      # the weather displays of this process: they share one spatial grid
 _reported = set()                 # failures already logged, by kind
 
 
@@ -235,6 +237,7 @@ def draw_particles(display, painter, data_type):
 
 def draw_radar_elements(display, *args, **kwargs):
     """In place of WeatherRadarDisplay.draw_radar_elements: counts the repaint, then the frozen method."""
+    _displays.add(display)
     state_of(display)["serial"] += 1
     return _frozen["elements"](display, *args, **kwargs)
 
@@ -260,16 +263,47 @@ def prune_particle_colors(display):
     return dropped
 
 
+def prune_spatial_grid(displays, grid):
+    """Drops every spatial grid entry whose particle no display holds any more; returns how many were dropped.
+
+    The frozen display puts each particle into its grid and takes none out: an expired particle leaves
+    display._particles only, and a new scan's particles replace a reading's list. The grid kept them all (the
+    second hour-long soak, 2026-12-13: the radar window 456 MB to 1,481 MB with the colour tables already
+    pruned). The grid is one for the process, so what is alive is asked of every display known here.
+    """
+    live = {id(particle)
+            for display in displays
+            for by_id in getattr(display, "_particles", {}).values()
+            for particle_list in by_id.values()
+            for particle in particle_list}
+    dead = {object_id for object_id, particle in grid.objects.items() if id(particle) not in live}
+    if not dead:
+        return 0
+    for object_id in dead:
+        del grid.objects[object_id]
+    for cell, ids in list(grid.grid.items()):
+        ids -= dead
+        if not ids:
+            del grid.grid[cell]
+    grid.stats["object_count"] = len(grid.objects)
+    grid.stats["cell_count"] = len(grid.grid)
+    return len(dead)
+
+
 def periodic_cleanup(display, *args, **kwargs):
     """In place of WeatherRadarDisplay._periodic_cleanup (its five-second timer): the frozen sweep, then the
-    colours it leaves behind."""
+    colours and the spatial grid entries it leaves behind."""
     result = _frozen["cleanup"](display, *args, **kwargs)
     try:
         prune_particle_colors(display)
+        _displays.add(display)
+        grid = getattr(display, "_spatial_grid", None)
+        if grid is not None:
+            prune_spatial_grid(_displays, grid)
     except Exception as error:  # a display must never stop repainting for the sake of a table
         if "prune" not in _reported:
             _reported.add("prune")
-            logger.warning("pruning the particle colours failed (%s): they will not be released", error)
+            logger.warning("pruning the particle tables failed (%s): they will not be released", error)
     return result
 
 
