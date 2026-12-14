@@ -27,10 +27,57 @@ std::uint8_t number_after(std::uint8_t last, std::uint32_t frame) noexcept {
 Status CommandPort::open(std::uint16_t port) noexcept {
     stats_ = CommandPortStats{};
     last_number_ = {};
+    holders_ = {};
     return socket_.open(port);
 }
 
 void CommandPort::close() noexcept { socket_.close(); }
+
+Status CommandPort::set_key(std::string_view key) noexcept {
+    if (key.size() > kMaxKeyBytes) {
+        return Status::kInvalidArgument;
+    }
+    key_ = {};
+    for (std::size_t i = 0; i < key.size(); ++i) {
+        const unsigned byte = static_cast<unsigned char>(key[i]);
+        const unsigned shifted = (i % 2U) == 0U ? byte << 8U : byte;
+        key_[i / 2U] = static_cast<bus::Word>(key_[i / 2U] | shifted);
+    }
+    key_words_ = static_cast<std::uint8_t>((key.size() + 1U) / 2U);
+    holders_ = {};
+    return Status::kOk;
+}
+
+void CommandPort::authenticate(const bus::Frame& frame, std::uint16_t from_port,
+                               osal::Nanoseconds time_now) noexcept {
+    if (key_words_ == 0 || from_port == 0 || frame.word_count != key_words_) {
+        return;
+    }
+    unsigned difference = 0;  // every word is compared, whichever differs
+    for (std::size_t i = 0; i < key_words_; ++i) {
+        difference |= static_cast<unsigned>(frame.words[i]) ^ static_cast<unsigned>(key_[i]);
+    }
+    if (difference != 0U) {
+        return;
+    }
+    // The sender's own place, or else the one that runs out first.
+    auto* place = std::find_if(holders_.begin(), holders_.end(),
+                               [from_port](const Holder& h) { return h.port == from_port; });
+    if (place == holders_.end()) {
+        place = std::min_element(holders_.begin(), holders_.end(),
+                                 [](const Holder& a, const Holder& b) { return a.until < b.until; });
+    }
+    *place = Holder{from_port, time_now + kMonitorLease};
+}
+
+bool CommandPort::may_ask(std::uint16_t from_port, osal::Nanoseconds time_now) const noexcept {
+    if (key_words_ == 0) {
+        return true;
+    }
+    return std::any_of(holders_.begin(), holders_.end(), [from_port, time_now](const Holder& h) {
+        return h.port == from_port && h.until > time_now;
+    });
+}
 
 Status CommandPort::handle(BusController& controller, const bus::Frame& frame, Answer& answer) noexcept {
     const bool numbered = frame.type == bus::FrameType::kCommandNumbered;
@@ -146,12 +193,17 @@ unsigned CommandPort::poll(BusController& controller) noexcept {
         bus::Frame frame{};
         Answer answer{};
         Status outcome = bus::decode_frame(bytes.data(), length, frame);
+        if (outcome == Status::kOk && frame.type == bus::FrameType::kAuthenticate) {
+            authenticate(frame, from_port, time_now);
+            continue;
+        }
+        const bool let_in = may_ask(from_port, time_now);
         if (outcome == Status::kOk && frame.type == bus::FrameType::kMonitorRequest) {
             ++stats_.monitor_requests;
-            outcome = handle_monitor(controller, frame, from_port, time_now);
+            outcome = let_in ? handle_monitor(controller, frame, from_port, time_now) : Status::kInvalidArgument;
         } else {
             if (outcome == Status::kOk) {
-                outcome = handle(controller, frame, answer);
+                outcome = let_in ? handle(controller, frame, answer) : Status::kInvalidArgument;
             }
             count(outcome);
             if (outcome == Status::kOk) {

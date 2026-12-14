@@ -65,7 +65,8 @@ Status RtProcess::poll(osal::Nanoseconds timeout) noexcept {
     }
     std::array<std::uint8_t, osal::kMaxDatagramBytes> bytes{};
     std::size_t length = 0;
-    const Status r = socket_.receive(bytes.data(), bytes.size(), length, timeout, nullptr);
+    std::uint16_t from_port = 0;
+    const Status r = socket_.receive(bytes.data(), bytes.size(), length, timeout, &from_port);
     if (r == Status::kTimeout) {
         silence_ += timeout;
         return Status::kTimeout;
@@ -81,6 +82,11 @@ Status RtProcess::poll(osal::Nanoseconds timeout) noexcept {
     if (bus::decode_frame(bytes.data(), length, in) != Status::kOk) {
         ++stats_.bad_frames;
         watch_link();
+        return Status::kOk;
+    }
+    // Only the controller commands a terminal. Anything else on the machine could write the same bytes.
+    if (from_port != static_cast<std::uint16_t>(config_.port_base + config_.bc_port_offset)) {
+        ++stats_.strangers;
         return Status::kOk;
     }
     bus::Frame reply;

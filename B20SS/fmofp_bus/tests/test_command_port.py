@@ -18,6 +18,7 @@ import subprocess
 import threading
 import time
 import unittest
+from unittest import mock
 
 from fmofp_bus.bus_view import BusView
 from fmofp_bus.command_port import FIRST_CLIENT_NUMBER, LAST_CLIENT_NUMBER, CommandClient, sequence_place
@@ -137,6 +138,22 @@ class CommandPortTest(unittest.TestCase):
         while self.stub.syncs < count and time.monotonic() < deadline:
             time.sleep(0.01)
         self.assertGreaterEqual(self.stub.syncs, count, "the bus did not start")
+
+    def test_with_a_key_only_a_client_that_has_it_is_let_in(self):
+        with mock.patch.dict(os.environ, {"FMOFP_BUS_KEY": "open sesame"}):
+            bc = self.start_bus()
+        try:
+            self.wait_for_syncs(5)
+            with mock.patch.dict(os.environ, {"FMOFP_BUS_KEY": ""}):
+                self.assertEqual(Status.INVALID_ARGUMENT, self.client.send_words(RT, 20, [1]).status, "no key")
+            with mock.patch.dict(os.environ, {"FMOFP_BUS_KEY": "open sesam"}):
+                self.assertEqual(Status.INVALID_ARGUMENT, self.client.send_words(RT, 20, [1]).status, "a wrong one")
+            with mock.patch.dict(os.environ, {"FMOFP_BUS_KEY": "open sesame"}):
+                self.assertEqual(Status.OK, self.client.send_words(RT, 20, [7]).status)
+        finally:
+            code, output = self.finish(bc)
+        self.assertEqual(0, code, output)
+        self.assertIn("bc: the command port asks for a key", output)
 
     def test_a_client_queues_commands_and_is_answered(self):
         bc = self.start_bus()

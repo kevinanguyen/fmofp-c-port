@@ -110,7 +110,7 @@ TEST(Frame, DecodeRejectsDamagedBytesAndLeavesTheOutputAlone) {
     EXPECT_EQ(Status::kBadMagic, decode_frame(bad.data(), len, untouched));
 
     bad = bytes;
-    bad[2] = 0x08;  // frame type 8 does not exist
+    bad[2] = 0x09;  // frame type 9 does not exist
     EXPECT_EQ(Status::kMalformed, decode_frame(bad.data(), len, untouched));
 
     bad = bytes;

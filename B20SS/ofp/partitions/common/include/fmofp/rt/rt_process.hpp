@@ -35,6 +35,7 @@ struct RtProcessStats {
     std::uint32_t replies{0};
     std::uint32_t bad_frames{0};  // not a decodable BC-to-RT frame
     std::uint32_t send_failures{0};
+    std::uint32_t strangers{0};   // good frames from a port that is not the controller's: not obeyed
 };
 
 class RtProcess {

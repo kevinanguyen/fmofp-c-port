@@ -22,7 +22,8 @@ from dataclasses import dataclass
 from fmofp_bus.command_word import CommandWord, encode_command_word
 from fmofp_bus.rt_process import COMMAND_PORT_OFFSET, DEFAULT_PORT_BASE, LOOPBACK
 from fmofp_bus.status import Status
-from fmofp_bus.transport import MAX_FRAME_BYTES, Frame, FrameType, decode_frame, encode_frame
+from fmofp_bus.transport import (MAX_FRAME_BYTES, Frame, FrameType, authentication_datagram, decode_frame,
+                                 encode_frame)
 
 ACK_WORDS = 4            # the least an acknowledgement carries; the number given is a fifth word since v1.24
 FIRST_CLIENT_NUMBER = 101
@@ -144,6 +145,9 @@ class CommandClient:
         if status != Status.OK:
             return Acknowledgement(status)
         try:
+            key = authentication_datagram()
+            if key is not None:
+                self._sock.sendto(key, (LOOPBACK, self.port))
             self._sock.sendto(data, (LOOPBACK, self.port))
         except OSError:
             return Acknowledgement(Status.IO_ERROR)

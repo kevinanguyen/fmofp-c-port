@@ -27,6 +27,7 @@ class RtProcessStats:
     replies: int = 0
     bad_frames: int = 0
     send_failures: int = 0
+    strangers: int = 0      # good frames from a port that is not the controller's: not obeyed
 
 
 class RtProcess:
@@ -73,13 +74,16 @@ class RtProcess:
         if not ready:
             return Status.TIMEOUT
         try:
-            data, _ = self._sock.recvfrom(MAX_FRAME_BYTES * 2)
+            data, sender = self._sock.recvfrom(MAX_FRAME_BYTES * 2)
         except OSError:
             return Status.OK
         self.stats.datagrams += 1
         status, frame = decode_frame(data)
         if status != Status.OK:
             self.stats.bad_frames += 1
+            return Status.OK
+        if sender[1] != self.port_base + BC_PORT_OFFSET:
+            self.stats.strangers += 1
             return Status.OK
         status, reply = self.terminal.handle(frame)
         if status != Status.OK:

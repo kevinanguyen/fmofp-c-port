@@ -321,6 +321,16 @@ int main(int argc, char** argv) {
             return 1;
         }
         std::printf("bc: command port on %u\n", static_cast<unsigned>(port));
+        const char* const key = std::getenv("FMOFP_BUS_KEY");
+        if (key != nullptr && command_port.set_key(key) != Status::kOk) {
+            std::fprintf(stderr, "bc: FMOFP_BUS_KEY is longer than %u bytes\n",
+                         static_cast<unsigned>(fmofp::bc::kMaxKeyBytes));
+            bc.shutdown();
+            return 1;
+        }
+        if (command_port.requires_key()) {
+            std::printf("bc: the command port asks for a key\n");
+        }
     }
 
     unsigned long scripted_sent = 0;

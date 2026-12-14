@@ -21,7 +21,8 @@ from typing import List, Optional
 from fmofp_bus.command_word import CommandWord, StatusWord, decode_command_word, decode_status_word
 from fmofp_bus.rt_process import COMMAND_PORT_OFFSET, LOOPBACK, MONITOR_PORT_OFFSET
 from fmofp_bus.status import Status
-from fmofp_bus.transport import MAX_FRAME_BYTES, Frame, FrameType, decode_frame, encode_frame
+from fmofp_bus.transport import (MAX_FRAME_BYTES, Frame, FrameType, authentication_datagram, decode_frame,
+                                 encode_frame)
 
 MONITOR_STOP = 0   # the one word of a MONITOR_REQUEST frame
 MONITOR_START = 1
@@ -125,6 +126,9 @@ class Monitor:
         if status != Status.OK:
             return
         try:
+            key = authentication_datagram()
+            if key is not None:
+                self._sock.sendto(key, (LOOPBACK, self.command_port))
             self._sock.sendto(data, (LOOPBACK, self.command_port))
         except OSError:
             pass

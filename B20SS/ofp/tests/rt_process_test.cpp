@@ -227,3 +227,32 @@ TEST_F(RtProcessTest, TheEnvironmentOverridesTheLimitWhenItIsAPlainNumber) {
 }
 
 }  // namespace
+
+// Anything on the machine can write a well-formed command to a terminal's port; only the controller's counts.
+TEST_F(RtProcessTest, ACommandFromAnyoneButTheControllerIsNotObeyed) {
+    RtProcess process;
+    ASSERT_EQ(Status::kOk, process.init(config()));
+    fmofp::osal::UdpSocket stranger;
+    ASSERT_EQ(Status::kOk, stranger.open(0));
+    fmofp::bus::Frame frame{};
+    frame.type = fmofp::bus::FrameType::kBcToRt;
+    frame.word_count = 2;
+    fmofp::bus::CommandWord cw{};
+    cw.rt = kRt;
+    cw.subaddress = 5;
+    cw.count_or_mode = 1;
+    ASSERT_EQ(Status::kOk, fmofp::bus::encode_command_word(cw, frame.words[0]));
+    frame.words[1] = 0xBEEF;
+    std::array<std::uint8_t, fmofp::bus::kMaxFrameBytes> bytes{};
+    std::size_t length = 0;
+    ASSERT_EQ(Status::kOk, fmofp::bus::encode_frame(frame, bytes.data(), bytes.size(), length));
+    ASSERT_EQ(Status::kOk, stranger.send_to(static_cast<std::uint16_t>(kPortBase + kRt), bytes.data(), length));
+    EXPECT_EQ(Status::kOk, process.poll(200 * kNsPerMs));
+    EXPECT_EQ(1U, process.stats().strangers);
+    EXPECT_EQ(0U, process.terminal().counters().receives);
+    EXPECT_FALSE(answered());
+
+    send(bytes.data(), length);  // the same bytes from the controller's port
+    EXPECT_EQ(Status::kOk, process.poll(200 * kNsPerMs));
+    EXPECT_EQ(1U, process.terminal().counters().receives);
+}

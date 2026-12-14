@@ -33,6 +33,7 @@ enum class FrameType : std::uint8_t {
     kCommandAck = 5,  // the controller's answer: the outcome and its frame count
     kCommandNumbered = 6,  // kCommand, and the controller writes the command's sequence number (v1.24)
     kMonitorRequest = 7,   // a client asks for, or gives up, its own copy of the monitor stream (v1.24)
+    kAuthenticate = 8,     // a client shows the command port its key; never answered
 };
 
 constexpr std::uint8_t kFlagParityError = 0x01U;

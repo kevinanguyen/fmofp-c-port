@@ -3963,6 +3963,11 @@ done before this file existed are condensed from the private session notes.
 - *Lessons*: the ICD README said 30 was a free broadcast subaddress: messages stop at 29. A broadcast number must be free of every listener's own receive messages; `icd_tool.py check` says which clashes.
 - *Tests and numbers*: `verify.sh` OK (icd cpp py load release), Python 426 OK on both builds, ctest 5/5, cppcheck and clang-tidy clean; `together_check.py merge` OK. Meter unchanged, 37.5 / 37.5 = 100 %.
 
+### 2026-12-13 - who the bus listens to: terminals obey only the controller; an optional command port key - by Alee's agent
+- *What*: production readiness finding 8. A terminal (C++ and Python) obeys a well-formed frame only from the controller's port; before, any local program could command any terminal directly, so a key on the command port alone would have guarded little. The command port asks for `FMOFP_BUS_KEY` when the controller is started with it (frame type 8); unset, nothing changes. Junk still counts against the link self test (two tests rely on it).
+- *Decided by the agent, either human may change it*: off by default, so no script, test or SSTR changes.
+- *Tests and numbers*: `verify.sh` OK (icd cpp py load release), Python 427 OK on both builds, ctest 5/5, cppcheck and clang-tidy clean. Meter unchanged, 37.5 / 37.5 = 100 %.
+
 ---
 
 ## 8. Decisions (append-only: date, who, what, why)

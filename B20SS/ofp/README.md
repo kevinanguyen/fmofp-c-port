@@ -149,6 +149,8 @@ ofp/build/<preset>/partitions/fmofp_stores --port-base 53000
 ofp/build/<preset>/bc/fmofp_bc --rt 27 --rt 5 --rt 7 --rt 12 --rt 9 --rt 3 --rt 6 --rt 2 --rt 22 --rt 10 --rt 8 --rt 21 --rt 4 --rt 19 --rt 20 --rt 23 --rt 1 --rt 26 --rt 28 --port-base 53000 --report
 ```
 
+Set `FMOFP_BUS_KEY` to a word of your own, in the shell that starts the aircraft and in any shell that runs a client, and the command port refuses clients without it (ICD README section 7).
+
 The controller polls the plant's `PLANT_SENSORS` 50 times a second and relays it
 once, as a broadcast (`BCAST_PLANT_SENSORS`), to the flight computer, navigation,
 the FMS, the radar computer and the flight surfaces; it polls the plant's GPS pseudoranges and its

@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 
 #include <fmofp/bc/bus_controller.hpp>
 #include <fmofp/bus/command_word.hpp>
@@ -39,6 +40,11 @@
 // every monitor record on the port the request came from, for kMonitorLease
 // from now; a client repeats it about once a second while it listens. The fixed
 // monitor port has room for one listener, and the demo's dashboard is it.
+//
+// The port can ask for a key (set_key; fmofp_bc takes it from FMOFP_BUS_KEY, and without that nothing here
+// changes). A client then sends a kAuthenticate frame, the key two characters a word, before each request;
+// the sender's port is good for kMonitorLease, and a command or monitor request from any other port is
+// refused with kInvalidArgument. A kAuthenticate frame is never answered.
 
 namespace fmofp::bc {
 
@@ -58,6 +64,9 @@ constexpr bus::Word kMonitorStop = 0;
 constexpr bus::Word kMonitorStart = 1;
 constexpr osal::Nanoseconds kMonitorLease = 3 * osal::kNsPerS;
 
+constexpr std::size_t kMaxKeyBytes = std::size_t{2} * bus::kMaxDataWords;
+constexpr std::size_t kMaxKeyHolders = 8;  // clients let in at once
+
 struct CommandPortStats {
     std::uint32_t received{0};      // command datagrams taken off the port (monitor requests are counted apart)
     std::uint32_t queued{0};        // commands handed to the controller
@@ -72,6 +81,10 @@ class CommandPort {
 public:
     [[nodiscard]] Status open(std::uint16_t port) noexcept;
     void close() noexcept;
+    // Asks every client for this key from now on; an empty one takes the lock off. kInvalidArgument for a key
+    // longer than kMaxKeyBytes.
+    [[nodiscard]] Status set_key(std::string_view key) noexcept;
+    [[nodiscard]] bool requires_key() const noexcept { return key_words_ != 0; }
     [[nodiscard]] bool is_open() const noexcept { return socket_.is_open(); }
 
     // Drains the port (at most kMaxCommandsPerFrame datagrams), queues what is valid on the controller, grants
@@ -94,11 +107,21 @@ private:
     [[nodiscard]] static Status handle_monitor(BusController& controller, const bus::Frame& frame,
                                                std::uint16_t from_port, osal::Nanoseconds time_now) noexcept;
     void count(Status outcome) noexcept;
+    void authenticate(const bus::Frame& frame, std::uint16_t from_port, osal::Nanoseconds time_now) noexcept;
+    [[nodiscard]] bool may_ask(std::uint16_t from_port, osal::Nanoseconds time_now) const noexcept;
     void acknowledge(std::uint16_t port, bus::Word transaction, const Answer& answer, Status outcome,
                      std::uint32_t frame) noexcept;
 
+    struct Holder {
+        std::uint16_t port{0};
+        osal::Nanoseconds until{0};
+    };
+
     osal::UdpSocket socket_{};
     CommandPortStats stats_{};
+    std::array<bus::Word, bus::kMaxDataWords> key_{};
+    std::uint8_t key_words_{0};
+    std::array<Holder, kMaxKeyHolders> holders_{};
     // The last number given per destination, [rt][subaddress]; 0 until the first.
     std::array<std::array<std::uint8_t, bus::kMaxSubaddress + 1>, bus::kBroadcastRt> last_number_{};
 };
