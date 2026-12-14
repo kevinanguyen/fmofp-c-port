@@ -79,6 +79,58 @@ def quiet_fmofp_logging():
     logging.disable(logging.INFO)
 
 
+class RepeatLimit(logging.Filter):
+    """Lets the first few records of each line of code through in each period and drops the rest; errors always
+    pass. The next one let through from a line says how many were dropped."""
+
+    def __init__(self, limit=5, period_s=60.0, clock=time.monotonic):
+        super().__init__()
+        self.limit, self.period_s, self.clock = limit, period_s, clock
+        self.seen = {}  # (file, line) -> [when its period began, records in it]
+
+    def filter(self, record):
+        if record.levelno >= logging.ERROR:
+            return True
+        decided = getattr(record, "_fmofp_repeat", None)
+        if decided is not None:
+            return decided  # the same record at the next handler
+        now = self.clock()
+        entry = self.seen.get((record.pathname, record.lineno))
+        if entry is None or now - entry[0] >= self.period_s:
+            dropped = 0 if entry is None else max(0, entry[1] - self.limit)
+            entry = self.seen[(record.pathname, record.lineno)] = [now, 0]
+            if dropped:
+                record.msg = f"{record.getMessage()} [{dropped} more from this line were not logged]"
+                record.args = ()
+        entry[1] += 1
+        record._fmofp_repeat = entry[1] <= self.limit
+        return record._fmofp_repeat
+
+
+def limit_fmofp_logging(display, root=None):
+    """Keeps FMOFP's log small and this program's own, once its logger has set itself up.
+
+    The frozen display code logs at WARNING for every precipitation reading at every repaint, and the frozen
+    SysLogger names one file for all the display programs started in the same second. Once that file reached its
+    50 MB none of them could rotate it (Windows holds it open), and every record after printed a traceback: 2.5 GB
+    in an hour (the soak of 2026-12-13). Each program now writes its own file, and a line of code at most five
+    records a minute.
+    """
+    repeat = RepeatLimit()
+    for handler in (root or logging.getLogger()).handlers:
+        if isinstance(handler, logging.FileHandler):
+            stem, ext = os.path.splitext(handler.baseFilename)
+            old = handler.baseFilename
+            handler.close()
+            handler.baseFilename = f"{stem}_{display}{ext}"
+            if os.path.isfile(old) and os.path.getsize(old) == 0:
+                try:
+                    os.remove(old)
+                except OSError:
+                    pass  # another display still holds it
+        handler.addFilter(repeat)
+
+
 THEMES = ("classic", "modern", "night")
 
 
@@ -969,6 +1021,8 @@ def main(argv=None):
                "mfd": HolographicMfdWindow if holographic("mfd") else MfdWindow, "eicas": EicasWindow,
                "tsd": TsdWindow, "sms": SmsWindow}
     window = windows[args.display](terminal)
+    if not args.verbose:
+        limit_fmofp_logging(args.display)  # the window is built, so FMOFP's logger has made its handlers
     window.show()
     if args.seconds > 0.0:
         QTimer.singleShot(int(args.seconds * 1000.0), app.quit)

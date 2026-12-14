@@ -3919,6 +3919,20 @@ done before this file existed are condensed from the private session notes.
   clang-tidy clean. `BusControllerGate.RealTimeFramesHoldTwentyMillisecondsWithoutOverruns` failed once and passed
   on the gate's second try (section 6). Meter unchanged, 37.5 / 37.5 = 100 %.
 
+### 2026-12-13 - the display programs' log flood stopped - by the agent of the session on `claude/fmofp-c-port-pull`
+- *What*: the frozen display code logs at WARNING for every precipitation reading at every repaint, and its logger
+  names one file for all the display programs started in the same second. With the leak fixed the radar window
+  repaints fast enough to fill the file's 50 MB; Windows then lets none of them rotate it and every record prints
+  a traceback: 2.5 GB in `display_radar.log` in the second soak's hour. `fmofp_display.app.limit_fmofp_logging`
+  (after the window is built; `--verbose` leaves it out) gives each program its own file and lets a line of code
+  write five records a minute, errors always. The frozen logger is not edited.
+- *Evidence*: a two-minute flight: every display log about 1 KB; one line alone had 20,335 records held back in a
+  minute. `test_display_logging.py` (4). Not flown for an hour.
+- *Files*: `fmofp_display/app.py`, `fmofp_bus/tests/test_display_logging.py` (new), this file.
+- *Tests and numbers*: `verify.sh` OK (icd cpp py load release) with both of this day's changes in the tree, Python
+  425 OK on both builds, ctest 5/5, cppcheck and clang-tidy clean, 111 messages, 8760 us. Meter unchanged,
+  37.5 / 37.5 = 100 %.
+
 ---
 
 ## 8. Decisions (append-only: date, who, what, why)
