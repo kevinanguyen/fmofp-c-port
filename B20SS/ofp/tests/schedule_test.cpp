@@ -215,8 +215,8 @@ TEST(IcdSchedule, RelayTargetsArePresentOnlyWhenTheirConsumerIs) {
             EXPECT_FALSE(f.slots[i].rt == 5 && f.slots[i].subaddress == 13) << "FCS_SENSORS must not be polled";
             if (f.slots[i].rt == 27 && f.slots[i].subaddress == 1) {
                 ASSERT_EQ(1U, f.slots[i].relay_count);
-                EXPECT_EQ(5, f.slots[i].relays[0].rt);
-                EXPECT_EQ(13, f.slots[i].relays[0].subaddress);
+                EXPECT_EQ(fmofp::bus::kBroadcastRt, f.slots[i].relays[0].rt);
+                EXPECT_EQ(fmofp::icd::BcastPlantSensors::kSubaddress, f.slots[i].relays[0].subaddress);
                 ++relayed;
             }
         }
@@ -230,8 +230,8 @@ TEST(IcdSchedule, RelayTargetsArePresentOnlyWhenTheirConsumerIs) {
     ASSERT_EQ(Status::kOk, p.build());
     EXPECT_FALSE(p.frame(0).slots[0].has_relay() || p.frame(0).slots[1].has_relay());
 
-    // Plant, FCS, FMS and navigation: PLANT_SENSORS goes to all three consumers
-    // (ICD relays order), and no consumer's copy is polled on its own.
+    // Plant, FCS, FMS and navigation: PLANT_SENSORS goes to all three as one
+    // broadcast (v1.32), and nobody's copy is polled on its own.
     const std::array<std::uint8_t, 4> all{27, 5, 12, 7};
     Schedule a;
     ASSERT_EQ(Status::kOk, fmofp::bc::add_icd_messages(a, all.data(), all.size()));
@@ -244,13 +244,8 @@ TEST(IcdSchedule, RelayTargetsArePresentOnlyWhenTheirConsumerIs) {
             EXPECT_FALSE(!slot.transmit && slot.subaddress == 13 && (slot.rt == 5 || slot.rt == 12 || slot.rt == 7))
                 << "a relayed sensor copy must not be polled";
             if (slot.rt == 27 && slot.subaddress == 1) {
-                ASSERT_EQ(3U, slot.relay_count);
-                EXPECT_EQ(5, slot.relays[0].rt);
-                EXPECT_EQ(12, slot.relays[1].rt);
-                EXPECT_EQ(7, slot.relays[2].rt);
-                EXPECT_EQ(13, slot.relays[0].subaddress);
-                EXPECT_EQ(13, slot.relays[1].subaddress);
-                EXPECT_EQ(13, slot.relays[2].subaddress);
+                ASSERT_EQ(1U, slot.relay_count);
+                EXPECT_EQ(fmofp::bus::kBroadcastRt, slot.relays[0].rt);
                 seen = true;
             }
         }

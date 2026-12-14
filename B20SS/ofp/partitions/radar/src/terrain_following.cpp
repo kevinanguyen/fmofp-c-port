@@ -256,7 +256,7 @@ void TerrainFollowing::apply_mode(const icd::RdrTfrModeCmd& cmd) noexcept {
     profile_unassessed_ = have_profile_;  // the next assessment republishes the block for the new settings
 }
 
-void TerrainFollowing::step(const icd::RdrTfrSensors* sensors, const icd::PlantTerrain* terrain,
+void TerrainFollowing::step(const icd::BcastPlantSensors* sensors, const icd::PlantTerrain* terrain,
                             std::uint32_t frame) noexcept {
     if (sensors != nullptr) {
         sensors_ = sensors->payload;

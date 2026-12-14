@@ -246,7 +246,7 @@ class DisplaysEndToEndTest(unittest.TestCase):
         # copy written into any display.
         broadcast = {r.command.subaddress for _, r in framed
                      if not r.command.transmit and not r.command.is_mode_code and r.command.rt == BROADCAST_RT}
-        self.assertEqual({1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19, 22, 23, 24, 25, 26, 27, 28},
+        self.assertEqual({1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28},
                          broadcast)
         # A stream with one consumer is that consumer's own relay (v1.15): the MFD's targeting, AEWC and SAR
         # pictures, the TSD's energy metrics and the EICAS's defensive (v1.17), sensor (v1.18), power (v1.19),

@@ -115,7 +115,7 @@ public:
 
     // The partition's frame. `sensors` is the RDR_TFR_SENSORS received this
     // frame, or null; `terrain` a profile that completed this frame, or null.
-    void step(const icd::RdrTfrSensors* sensors, const icd::PlantTerrain* terrain, std::uint32_t frame) noexcept;
+    void step(const icd::BcastPlantSensors* sensors, const icd::PlantTerrain* terrain, std::uint32_t frame) noexcept;
 
     // Applied only when its cmd_seq is new (ICD README section 5).
     void command_mode(const icd::RdrTfrModeCmd& cmd) noexcept;

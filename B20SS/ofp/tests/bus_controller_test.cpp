@@ -715,7 +715,9 @@ TEST(BusController, APlantMessageIsRelayedToTheFlightControlComputer) {
     StubTerminal plant;
     StubTerminal fcs;
     ASSERT_EQ(Status::kOk, plant.start(27, load_plant_sensors));
-    ASSERT_EQ(Status::kOk, fcs.start(5));
+    ASSERT_EQ(Status::kOk, fcs.start(5, [](fmofp::bus::RemoteTerminal& terminal) {
+        ASSERT_EQ(Status::kOk, terminal.accept_broadcast(fmofp::icd::BcastPlantSensors::kSubaddress));
+    }));
     const BcConfig cfg = config({27, 5}, BcMode::kFreeRun);
     auto bc = make_bc();
     ASSERT_EQ(Status::kOk, bc->init(cfg, schedule_for(cfg)));
@@ -728,16 +730,16 @@ TEST(BusController, APlantMessageIsRelayedToTheFlightControlComputer) {
     EXPECT_EQ(0U, bc->terminal(27).no_response);
     EXPECT_EQ(0U, bc->terminal(5).no_response);
 
-    // The FCS terminal holds the plant's words at FCS_SENSORS, decodable as such.
-    using fmofp::icd::FcsSensors;
-    FcsSensors::Words got{};
+    // The FCS terminal holds the plant's words from the broadcast, decodable as such.
+    using fmofp::icd::BcastPlantSensors;
+    BcastPlantSensors::Words got{};
     std::uint8_t count = 0;
     bool fresh = false;
-    ASSERT_EQ(Status::kOk, fcs.process().terminal().get_received(FcsSensors::kSubaddress, got.data(),
-                                                                   FcsSensors::kWords, count, fresh));
-    ASSERT_EQ(FcsSensors::kWords, count);
-    FcsSensors decoded{};
-    ASSERT_EQ(Status::kOk, FcsSensors::decode(got, decoded));
+    ASSERT_EQ(Status::kOk, fcs.process().terminal().get_received(BcastPlantSensors::kSubaddress, got.data(),
+                                                                   BcastPlantSensors::kWords, count, fresh));
+    ASSERT_EQ(BcastPlantSensors::kWords, count);
+    BcastPlantSensors decoded{};
+    ASSERT_EQ(Status::kOk, BcastPlantSensors::decode(got, decoded));
     EXPECT_EQ(fmofp::icd::Ssm::NORMAL, decoded.payload.altitude_ssm);
     EXPECT_DOUBLE_EQ(1500.0, decoded.payload.altitude);
     EXPECT_DOUBLE_EQ(-4500.0, decoded.payload.vertical_speed);

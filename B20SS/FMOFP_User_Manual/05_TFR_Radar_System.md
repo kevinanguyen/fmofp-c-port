@@ -14,7 +14,7 @@ set clearance. It lives in the radar computer (RT 9, `ofp/partitions/radar/src/t
 | Modes | TFR_SEARCH, TFR_TRACK, TFR_ACTIVE, TERRAIN_FOLLOWING, OBSTACLE_AVOIDANCE, GROUND_MAPPING (NONE when standing by) |
 | Set clearance | 30 to 5000 ft, 1000 ft until commanded |
 | Clearance levels | CLEAR (600 m or more), LOW (300), CAUTION, PULL_UP (under 150 m) |
-| Inputs | `PLANT_TERRAIN` relayed as `RDR_TFR_TERRAIN` (100 elevation samples over 10 km ahead, a new profile every 0.2 s); `PLANT_SENSORS` relayed as `RDR_TFR_SENSORS` |
+| Inputs | `PLANT_TERRAIN` relayed as `RDR_TFR_TERRAIN` (100 elevation samples over 10 km ahead, a new profile every 0.2 s); `PLANT_SENSORS` heard as `BCAST_PLANT_SENSORS` |
 | Outputs | `RDR_TFR_STATUS`, `RDR_TFR_GUIDANCE` (broadcast; also relayed to the FCS as `FCS_TERRAIN` for the ground collision avoidance system), the `RDR_TFR_ELEVATION` block |
 | Command | `RDR_TFR_MODE_CMD`: state, mode, set clearance |
 

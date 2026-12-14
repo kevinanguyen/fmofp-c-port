@@ -38,8 +38,8 @@ PlantSensors sensors(double altitude, double vs) {
     return s;
 }
 
-FcsSensors as_fcs(const PlantSensors& p) {
-    FcsSensors f{};
+BcastPlantSensors as_fcs(const PlantSensors& p) {
+    BcastPlantSensors f{};
     f.payload = p;
     return f;
 }
@@ -141,7 +141,7 @@ TEST(Gcas, InvalidSensorsBehaveLikeThePythonsDefaults) {
 TEST(Gcas, TerrainComesFromTheRadarAndGoesStale) {
     FlightControl fc;
     ASSERT_EQ(Status::kOk, fc.init());
-    const FcsSensors in = as_fcs(sensors(3000, 0));
+    const BcastPlantSensors in = as_fcs(sensors(3000, 0));
     const FcsTerrain terrain = as_terrain(400);
     fc.step(&in, nullptr, nullptr, 1);
     EXPECT_FALSE(fc.gcas().terrain) << "no FCS_TERRAIN yet";
@@ -211,7 +211,7 @@ TEST(FlightControlTest, FuelEfficiencyComesFromTheEngineComputer) {
     // Through the partition: the broadcast status feeds it, and it goes stale after three periods.
     FlightControl fc;
     ASSERT_EQ(Status::kOk, fc.init());
-    const FcsSensors in = as_fcs(sensors(30000.0, 0.0));
+    const BcastPlantSensors in = as_fcs(sensors(30000.0, 0.0));
     const BcastEngEngineStatus engine = as_engine(3360.0, 3360.0);
     fc.step(&in, nullptr, &engine, 1);
     EXPECT_EQ(Ssm::NORMAL, fc.perf().fuel_ssm);
@@ -244,7 +244,7 @@ TEST(FlightControl, StateFollowsTheSensors) {
     EXPECT_EQ(Ssm::NO_COMPUTED_DATA, fc.attitude().roll_ssm);
     EXPECT_EQ(GcasStatus::OFF, fc.gcas().status);
 
-    const FcsSensors in = as_fcs(sensors(30000, 0));
+    const BcastPlantSensors in = as_fcs(sensors(30000, 0));
     fc.step(&in, nullptr, nullptr, 2);
     EXPECT_EQ(TerminalState::NORMAL, fc.state());
     EXPECT_EQ(Ssm::NORMAL, fc.attitude().roll_ssm);
@@ -270,7 +270,7 @@ TEST(FlightControl, YawWrapsHeadingIntoPlusMinus180) {
     ASSERT_EQ(Status::kOk, fc.init());
     PlantSensors p = sensors(30000, 0);
     p.heading = 270.0;
-    FcsSensors in = as_fcs(p);
+    BcastPlantSensors in = as_fcs(p);
     fc.step(&in, nullptr, nullptr, 1);
     EXPECT_DOUBLE_EQ(-90.0, fc.attitude().yaw);
     p.heading = 180.0;
@@ -282,7 +282,7 @@ TEST(FlightControl, YawWrapsHeadingIntoPlusMinus180) {
 TEST(FlightControl, ModeCommandsFollowTheSequenceRule) {
     FlightControl fc;
     ASSERT_EQ(Status::kOk, fc.init());
-    const FcsSensors in = as_fcs(sensors(30000, 0));
+    const BcastPlantSensors in = as_fcs(sensors(30000, 0));
     fc.step(&in, nullptr, nullptr, 1);
     ASSERT_EQ(TerminalState::NORMAL, fc.state());
 
@@ -358,7 +358,7 @@ TEST(FlightControl, SurfaceCommandsAreClampedLikeFmsControl) {
 TEST(FlightControl, SelfTestRunsForAFewFramesAndResetReinitialises) {
     FlightControl fc;
     ASSERT_EQ(Status::kOk, fc.init());
-    const FcsSensors in = as_fcs(sensors(30000, 0));
+    const BcastPlantSensors in = as_fcs(sensors(30000, 0));
     fc.step(&in, nullptr, nullptr, 1);
     fc.start_self_test();
     fc.step(&in, nullptr, nullptr, 2);
@@ -384,7 +384,7 @@ TEST(FlightControl, AnInputThePlantMarksFailedForASecondFailsTheBuiltInTest) {
     ASSERT_EQ(Status::kOk, fc.init());
     PlantSensors bad = sensors(30000, 0);
     bad.roll_ssm = Ssm::FAILURE_WARNING;
-    const FcsSensors in = as_fcs(bad);
+    const BcastPlantSensors in = as_fcs(bad);
     for (std::uint32_t f = 1; f < 50; ++f) {
         fc.step(&in, nullptr, nullptr, f);
     }
@@ -395,7 +395,7 @@ TEST(FlightControl, AnInputThePlantMarksFailedForASecondFailsTheBuiltInTest) {
     EXPECT_EQ(1U, fc.bit().fault_count);
 
     // A self test with the producer mended releases it; a reset does too.
-    const FcsSensors good = as_fcs(sensors(30000, 0));
+    const BcastPlantSensors good = as_fcs(sensors(30000, 0));
     fc.start_self_test();
     for (std::uint32_t f = 51; f < 70; ++f) {
         fc.step(&good, nullptr, nullptr, f);
@@ -407,7 +407,7 @@ TEST(FlightControl, AnInputThePlantMarksFailedForASecondFailsTheBuiltInTest) {
 TEST(FlightControl, StaleSensorsDegradeButStayHealthy) {
     FlightControl fc;
     ASSERT_EQ(Status::kOk, fc.init());
-    const FcsSensors in = as_fcs(sensors(30000, 0));
+    const BcastPlantSensors in = as_fcs(sensors(30000, 0));
     fc.step(&in, nullptr, nullptr, 1);
     for (std::uint32_t f = 2; f < 200; ++f) {
         fc.step(nullptr, nullptr, nullptr, f);
@@ -419,7 +419,7 @@ TEST(FlightControl, StaleSensorsDegradeButStayHealthy) {
 TEST(FlightControl, OutputsEncodeCleanly) {
     FlightControl fc;
     ASSERT_EQ(Status::kOk, fc.init());
-    const FcsSensors in = as_fcs(sensors(1500, -4500));
+    const BcastPlantSensors in = as_fcs(sensors(1500, -4500));
     const FcsTerrain terrain = as_terrain(300);
     fc.step(&in, &terrain, nullptr, 1);
     FcsGcasAlerts::Words gw{};

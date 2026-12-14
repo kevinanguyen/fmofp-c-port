@@ -152,7 +152,7 @@ class SurfacesEndToEndTest(unittest.TestCase):
         self.assertIn("script: 6 commands sent of 6", output)
 
         # The plant's flight state reaches the terminal by relay every frame.
-        self.assertGreaterEqual(len(self.writes_into(framed, SURFACES_RT, m.FsfSensors.SUBADDRESS)), FRAMES - 40)
+        self.assertGreaterEqual(len(self.writes_into(framed, m.BcastPlantSensors.RT, m.BcastPlantSensors.SUBADDRESS)), FRAMES - 40)
 
         # Frames 20-60: the flight state is in and the terminal is NORMAL; no command yet. The ailerons oppose the
         # 20 degree roll (+-10, reached within nine frames at 60 deg/s), the elevators the 5 degree pitch (-4), the

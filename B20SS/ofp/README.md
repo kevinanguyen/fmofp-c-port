@@ -150,8 +150,8 @@ ofp/build/<preset>/bc/fmofp_bc --rt 27 --rt 5 --rt 7 --rt 12 --rt 9 --rt 3 --rt 
 ```
 
 The controller polls the plant's `PLANT_SENSORS` 50 times a second and relays it
-to every consumer that is present (`FCS_SENSORS`, `FMS_SENSORS`,
-`NAV_SENSORS`, `RDR_TFR_SENSORS`, `FSF_SENSORS`), polls the plant's GPS pseudoranges and its
+once, as a broadcast (`BCAST_PLANT_SENSORS`), to the flight computer, navigation,
+the FMS, the radar computer and the flight surfaces; it polls the plant's GPS pseudoranges and its
 weather once a second and relays them (`NAV_GPS`, `RDR_WX_WEATHER`), polls the
 plant's terrain block every frame and relays its descriptor and segments to the
 radar (`RDR_TFR_TERRAIN`, the first block relay), relays `FCS_ATTITUDE` and
@@ -236,7 +236,7 @@ while the emergency mode is on, the coolant loop and the cabin move on; it takes
 (RT 8, SA 13) for the generator hold (which reaches the plant as `PLANT_GEN_CMD`) and the
 component controls, and sends `PWR_STATUS` to the EICAS by relay, where it fills the
 electrical rows. The flight surfaces terminal (RT 21) receives the plant's sensed flight
-state every frame (`PLANT_SENSORS`, relayed as `FSF_SENSORS`) and moves its ten surfaces
+state every frame (`PLANT_SENSORS`, heard as `BCAST_PLANT_SENSORS`) and moves its ten surfaces
 toward their commands at their slew rates: the ailerons from the roll, the elevators from
 the pitch, the slats from the angle of attack, and the flaps, speedbrake, rudder and trim
 from `FSF_CMD` (RT 21, SA 12); `FSF_POSITIONS` says where they are, `FSF_STATUS` the flap
@@ -271,7 +271,7 @@ safe, release, jettison) and sends `SMS_STATUS` to the SMS display by relay.
 To command a partition, give the controller a script: one command per line,
 `frame rt sa word word ...` with the data words in hex, sent in that minor
 frame. For example, a `FMS_MANEUVER_CMD` (RT 12, SA 18) for BREAK_RIGHT with
-`cmd_seq` 1 in frame 10, and a `FMS_FLIGHT_MODE_CMD` (SA 20) for COMBAT in
+`cmd_seq` 1 in frame 10, and a `FMS_FLIGHT_MODE_CMD` (SA 13) for COMBAT in
 frame 40:
 
 ```text

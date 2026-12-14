@@ -140,6 +140,11 @@ int main(int argc, char** argv) {
         return 1;
     }
     fmofp::bus::RemoteTerminal& terminal = process.terminal();
+    // The sensed flight state comes by broadcast (ICD v1.32).
+    if (terminal.accept_broadcast(icd::BcastPlantSensors::kSubaddress) != Status::kOk) {
+        std::fprintf(stderr, "fcs: cannot accept the sensor broadcast\n");
+        return 1;
+    }
     // The engine computer's status comes by broadcast (ICD README section 8).
     if (terminal.accept_broadcast(icd::BcastEngEngineStatus::kSubaddress) != Status::kOk) {
         std::fprintf(stderr, "fcs: cannot accept the engine status broadcast\n");
@@ -183,7 +188,7 @@ int main(int argc, char** argv) {
         if (take_fresh(terminal, surface_cmd)) {
             fc.command_surface(surface_cmd);
         }
-        icd::FcsSensors sensors{};
+        icd::BcastPlantSensors sensors{};
         const bool have_sensors = take_fresh(terminal, sensors);
         icd::FcsTerrain terrain{};
         const bool have_terrain = take_fresh(terminal, terrain);

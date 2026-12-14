@@ -475,6 +475,11 @@ int main(int argc, char** argv) {
         return 1;
     }
     bus::RemoteTerminal& terminal = process.terminal();
+    // The sensed flight state comes by broadcast (ICD v1.32).
+    if (terminal.accept_broadcast(icd::BcastPlantSensors::kSubaddress) != Status::kOk) {
+        std::fprintf(stderr, "radar: cannot accept the sensor broadcast\n");
+        return 1;
+    }
     // The SAR places its pictures by the FMS flight data broadcast (ICD README section 8).
     if (terminal.accept_broadcast(icd::BcastFmsFlightData::kSubaddress) != Status::kOk) {
         std::fprintf(stderr, "radar: cannot accept the flight data broadcast\n");
@@ -570,7 +575,7 @@ int main(int argc, char** argv) {
             g_weather.step(have_weather ? &weather : nullptr, frame);
         }
 
-        icd::RdrTfrSensors sensors{};
+        icd::BcastPlantSensors sensors{};
         const bool have_sensors = take_fresh(terminal, sensors);
         icd::PlantTerrain profile{};
         bool have_profile = false;

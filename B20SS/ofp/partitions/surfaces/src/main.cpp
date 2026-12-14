@@ -137,6 +137,11 @@ int main(int argc, char** argv) {
         return 1;
     }
     bus::RemoteTerminal& terminal = process.terminal();
+    // The sensed flight state comes by broadcast (ICD v1.32).
+    if (terminal.accept_broadcast(icd::BcastPlantSensors::kSubaddress) != Status::kOk) {
+        std::fprintf(stderr, "surfaces: cannot accept the sensor broadcast\n");
+        return 1;
+    }
     (void)load_outputs(terminal, g_surfaces, 0, process.link_failed());
     if (!o.quiet) {
         std::printf("surfaces: RT %u on 127.0.0.1:%u\n", kRt, static_cast<unsigned>(o.rt.port_base + kRt));
@@ -176,7 +181,7 @@ int main(int argc, char** argv) {
         if (take_fresh(terminal, cmd)) {
             g_surfaces.command(cmd, frame);
         }
-        icd::FsfSensors sensors{};
+        icd::BcastPlantSensors sensors{};
         const bool have_sensors = take_fresh(terminal, sensors);
         if (have_sensors) {
             ++sensor_frames;

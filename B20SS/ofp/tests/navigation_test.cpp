@@ -11,7 +11,7 @@ namespace {
 
 using fmofp::Status;
 using fmofp::icd::NavGps;
-using fmofp::icd::NavSensors;
+using fmofp::icd::BcastPlantSensors;
 using fmofp::icd::PlantGps;
 using fmofp::icd::Ssm;
 using fmofp::icd::TermCmd;
@@ -39,8 +39,8 @@ constexpr double kSiteLat = 35.4147;
 constexpr double kSiteLon = -97.3866;
 constexpr double kSiteAlt = 30000.0;
 
-NavSensors sensors(double airspeed, double heading, double vertical_speed) {
-    NavSensors s{};
+BcastPlantSensors sensors(double airspeed, double heading, double vertical_speed) {
+    BcastPlantSensors s{};
     s.payload.airspeed_ssm = Ssm::NORMAL;
     s.payload.heading_ssm = Ssm::NORMAL;
     s.payload.vertical_speed_ssm = Ssm::NORMAL;
@@ -131,7 +131,7 @@ TEST(Navigation, FollowsTheSensorsIntoNormalAndDegraded) {
     EXPECT_EQ(TerminalState::INITIALIZING, nav.state());
     EXPECT_EQ(Ssm::NO_COMPUTED_DATA, nav.solution().position_ssm);
     EXPECT_EQ(255, nav.solution().fix_age);
-    const NavSensors s = sensors(450.0, 90.0, 0.0);
+    const BcastPlantSensors s = sensors(450.0, 90.0, 0.0);
     nav.step(&s, nullptr, 1);
     EXPECT_EQ(TerminalState::NORMAL, nav.state());
     nav.step(nullptr, nullptr, 2);
@@ -147,7 +147,7 @@ TEST(Navigation, SolvesEachNewEpochOnceAndKeepsThePositionThroughALostOne) {
     const Constellation sats = build_constellation();
     Navigation nav;
     ASSERT_EQ(Status::kOk, nav.init());
-    const NavSensors still = sensors(0.0, 0.0, 0.0);
+    const BcastPlantSensors still = sensors(0.0, 0.0, 0.0);
     std::uint32_t frame = 1;
     NavGps first = epoch(sats, 1, 1e-6);
     nav.step(&still, &first, frame++);
@@ -194,7 +194,7 @@ TEST(Navigation, DeadReckonsBetweenFixesFromAirspeedAndHeading) {
     Navigation nav;
     ASSERT_EQ(Status::kOk, nav.init());
     NavGps first = epoch(sats, 1, 0.0);
-    const NavSensors east = sensors(450.0, 90.0, 600.0);
+    const BcastPlantSensors east = sensors(450.0, 90.0, 600.0);
     nav.step(&east, &first, 1);
     const double lon0 = nav.solution().longitude;
     const double alt0 = nav.solution().altitude;
@@ -207,7 +207,7 @@ TEST(Navigation, DeadReckonsBetweenFixesFromAirspeedAndHeading) {
     EXPECT_NEAR(kSiteLat, nav.solution().latitude, 1e-6);
 
     // Invalid sensors hold the position instead of integrating garbage.
-    NavSensors bad = east;
+    BcastPlantSensors bad = east;
     bad.payload.heading_ssm = Ssm::NO_COMPUTED_DATA;
     const double lon1 = nav.solution().longitude;
     nav.step(&bad, nullptr, 52);
@@ -217,7 +217,7 @@ TEST(Navigation, DeadReckonsBetweenFixesFromAirspeedAndHeading) {
 TEST(Navigation, TerminalCommandsFollowTheSequenceRule) {
     Navigation nav;
     ASSERT_EQ(Status::kOk, nav.init());
-    const NavSensors s = sensors(0.0, 0.0, 0.0);
+    const BcastPlantSensors s = sensors(0.0, 0.0, 0.0);
     nav.step(&s, nullptr, 1);
     TermCmd cmd{};
     cmd.requested_state = TerminalState::STANDBY;
@@ -241,7 +241,7 @@ TEST(Navigation, TheKnownAnswerTestPasses) { EXPECT_TRUE(Navigation::known_answe
 TEST(Navigation, ASelfTestEndsPassedAndHealthy) {
     Navigation nav;
     ASSERT_EQ(Status::kOk, nav.init());
-    const NavSensors s = sensors(450.0, 90.0, 0.0);
+    const BcastPlantSensors s = sensors(450.0, 90.0, 0.0);
     nav.start_self_test();
     for (std::uint32_t f = 1; f < 20; ++f) {
         nav.step(&s, nullptr, f);
@@ -255,7 +255,7 @@ TEST(Navigation, ASelfTestEndsPassedAndHealthy) {
 TEST(Navigation, ASensorThePlantMarksFailedForASecondFailsTheBuiltInTest) {
     Navigation nav;
     ASSERT_EQ(Status::kOk, nav.init());
-    NavSensors bad = sensors(450.0, 90.0, 0.0);
+    BcastPlantSensors bad = sensors(450.0, 90.0, 0.0);
     bad.payload.heading_ssm = Ssm::FAILURE_WARNING;
     for (std::uint32_t f = 1; f < 50; ++f) {
         nav.step(&bad, nullptr, f);
@@ -267,7 +267,7 @@ TEST(Navigation, ASensorThePlantMarksFailedForASecondFailsTheBuiltInTest) {
     EXPECT_EQ(1U, nav.bit().fault_count);
 
     // A self test with the producer mended releases it; so does a reset.
-    const NavSensors good = sensors(450.0, 90.0, 0.0);
+    const BcastPlantSensors good = sensors(450.0, 90.0, 0.0);
     nav.start_self_test();
     for (std::uint32_t f = 51; f < 70; ++f) {
         nav.step(&good, nullptr, f);
@@ -285,7 +285,7 @@ TEST(Navigation, ASensorThePlantMarksFailedForASecondFailsTheBuiltInTest) {
 TEST(Navigation, StaleSensorsDegradeButStayHealthy) {
     Navigation nav;
     ASSERT_EQ(Status::kOk, nav.init());
-    const NavSensors s = sensors(450.0, 90.0, 0.0);
+    const BcastPlantSensors s = sensors(450.0, 90.0, 0.0);
     nav.step(&s, nullptr, 1);
     for (std::uint32_t f = 2; f < 200; ++f) {
         nav.step(nullptr, nullptr, f);

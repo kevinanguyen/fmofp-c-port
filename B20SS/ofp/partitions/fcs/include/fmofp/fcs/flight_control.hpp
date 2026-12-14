@@ -70,7 +70,7 @@ public:
     // The partition's frame. `sensors` is the FCS_SENSORS received this frame,
     // `terrain` the FCS_TERRAIN and `engine` the BCAST_ENG_ENGINE_STATUS, each
     // null if none arrived; `frame` is the partition's own frame count.
-    void step(const icd::FcsSensors* sensors, const icd::FcsTerrain* terrain, const icd::BcastEngEngineStatus* engine,
+    void step(const icd::BcastPlantSensors* sensors, const icd::FcsTerrain* terrain, const icd::BcastEngEngineStatus* engine,
               std::uint32_t frame) noexcept;
 
     // Commands, each applied only when its cmd_seq is new (ICD README section 5).

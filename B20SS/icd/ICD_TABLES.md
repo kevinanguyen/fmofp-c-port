@@ -1,6 +1,6 @@
 # FMOFP 1553B ICD — tables
 
-> Generated from `fmofp_icd.xml` by `tools/icd_tool.py render`. **Do not edit by hand.** ICD version 1.31 (DRAFT, 2026-12-05). Conventions, timing and transport are in [README.md](README.md).
+> Generated from `fmofp_icd.xml` by `tools/icd_tool.py render`. **Do not edit by hand.** ICD version 1.32 (DRAFT, 2026-12-13). Conventions, timing and transport are in [README.md](README.md).
 
 ## Terminals
 
@@ -67,7 +67,6 @@ RT 31 is broadcast. Unused: 24, 25, 29, 30.
 | [`FCS_SURFACE_CMD`](#fcs_surface_cmd) | 5 | 11 | R | 2 | aperiodic | Control surface command | DRAFT |
 | [`FCS_SURFACE_STATUS`](#fcs_surface_status) | 5 | 11 | T | 7 | 10 | Control surface positions | DRAFT |
 | [`FCS_ATTITUDE`](#fcs_attitude) | 5 | 12 | T | 4 | 50 | Aircraft attitude | DRAFT |
-| [`FCS_SENSORS`](#fcs_sensors) | 5 | 13 | R | 11 | 50 | Sensed flight state as received by the flight control computer | DRAFT |
 | [`FCS_GCAS_ALERTS`](#fcs_gcas_alerts) | 5 | 14 | T | 4 | 5 | Ground collision avoidance alerts | DRAFT |
 | [`FCS_PERF_STATUS`](#fcs_perf_status) | 5 | 15 | T | 4 | 1 | Flight envelope monitoring | DRAFT |
 | [`FCS_TERRAIN`](#fcs_terrain) | 5 | 16 | R | 8 | 10 | Terrain clearance as received by the flight control computer | DRAFT |
@@ -75,7 +74,6 @@ RT 31 is broadcast. Unused: 24, 25, 29, 30.
 | [`MSN_STATUS`](#msn_status) | 6 | 10 | T | 8 | 5 | Mission computer status | DRAFT |
 | [`MSN_CMD`](#msn_cmd) | 6 | 11 | R | 13 | aperiodic | Mission command | DRAFT |
 | [`MSN_BRIEF_CMD`](#msn_brief_cmd) | 6 | 14 | R | 17 | aperiodic | Mission briefing command | DRAFT |
-| [`NAV_SENSORS`](#nav_sensors) | 7 | 13 | R | 11 | 50 | Sensed flight state, for navigation | DRAFT |
 | [`NAV_GPS`](#nav_gps) | 7 | 14 | R | 25 | 1 | GPS pseudoranges, for navigation | DRAFT |
 | [`NAV_SOLUTION`](#nav_solution) | 7 | 15 | T | 8 | 10 | Navigation solution | DRAFT |
 | [`PWR_MODE_CMD`](#pwr_mode_cmd) | 8 | 10 | R | 1 | aperiodic | Power management mode command | DRAFT |
@@ -96,7 +94,6 @@ RT 31 is broadcast. Unused: 24, 25, 29, 30.
 | [`RDR_WX_SCAN`](#rdr_wx_scan) | 9 | 18 | T | 10 | 5 | Weather radar scan summary | DRAFT |
 | [`RDR_WX_WEATHER`](#rdr_wx_weather) | 9 | 19 | R | 32 | 1 | Weather truth, for the radar's sensor model | DRAFT |
 | [`RDR_TFR_GUIDANCE`](#rdr_tfr_guidance) | 9 | 20 | T | 8 | 10 | Terrain-following guidance | DRAFT |
-| [`RDR_TFR_SENSORS`](#rdr_tfr_sensors) | 9 | 23 | R | 11 | 50 | Sensed flight state as received by the radar | DRAFT |
 | [`SNS_MODE_CMD`](#sns_mode_cmd) | 10 | 10 | R | 1 | aperiodic | Sensor management mode command | DRAFT |
 | [`SNS_STATUS`](#sns_status) | 10 | 10 | T | 5 | 5 | Sensor management status | DRAFT |
 | [`SNS_ESM`](#sns_esm) | 10 | 11 | R | 26 | 5 | ESM signal intercepts, from the plant | DRAFT |
@@ -104,7 +101,7 @@ RT 31 is broadcast. Unused: 24, 25, 29, 30.
 | [`DSP_PFD_MODE_CMD`](#dsp_pfd_mode_cmd) | 11 | 11 | R | 1 | aperiodic | Primary flight display mode command | DRAFT |
 | [`DSP_PFD_STATUS`](#dsp_pfd_status) | 11 | 11 | T | 2 | 1 | Primary flight display status | DRAFT |
 | [`FMS_ATTITUDE_IN`](#fms_attitude_in) | 12 | 12 | R | 4 | 50 | Measured attitude, from the FCS | DRAFT |
-| [`FMS_SENSORS`](#fms_sensors) | 12 | 13 | R | 11 | 50 | Sensed flight state, for the FMS | DRAFT |
+| [`FMS_FLIGHT_MODE_CMD`](#fms_flight_mode_cmd) | 12 | 13 | R | 1 | aperiodic | Flight mode command | DRAFT |
 | [`FMS_NAV_SOLUTION`](#fms_nav_solution) | 12 | 14 | R | 8 | 10 | Navigation solution, for the FMS | DRAFT |
 | [`FMS_MODE_CMD`](#fms_mode_cmd) | 12 | 15 | R | 1 | aperiodic | Flight management mode command | DRAFT |
 | [`FMS_STATUS`](#fms_status) | 12 | 15 | T | 3 | 5 | Flight management status | DRAFT |
@@ -115,7 +112,6 @@ RT 31 is broadcast. Unused: 24, 25, 29, 30.
 | [`FMS_MANEUVER_CMD`](#fms_maneuver_cmd) | 12 | 18 | R | 3 | aperiodic | Maneuver command | DRAFT |
 | [`FMS_MANEUVER_STATUS`](#fms_maneuver_status) | 12 | 18 | T | 2 | 5 | Maneuver status | DRAFT |
 | [`FMS_FLIGHT_DATA`](#fms_flight_data) | 12 | 19 | T | 25 | 10 | FMS flight data | DRAFT |
-| [`FMS_FLIGHT_MODE_CMD`](#fms_flight_mode_cmd) | 12 | 20 | R | 1 | aperiodic | Flight mode command | DRAFT |
 | [`FMS_CONTROL_CMD`](#fms_control_cmd) | 12 | 21 | R | 2 | aperiodic | Thrust and landing gear command | DRAFT |
 | [`FMS_CONTROL_STATUS`](#fms_control_status) | 12 | 21 | T | 3 | 5 | Thrust and landing gear status | DRAFT |
 | [`FMS_ENERGY`](#fms_energy) | 12 | 22 | T | 6 | 1 | Energy maneuverability | DRAFT |
@@ -158,7 +154,6 @@ RT 31 is broadcast. Unused: 24, 25, 29, 30.
 | [`AFR_CMD`](#afr_cmd) | 20 | 13 | R | 1 | aperiodic | Airframe command | DRAFT |
 | [`FSF_MODE_CMD`](#fsf_mode_cmd) | 21 | 10 | R | 1 | aperiodic | Flight surfaces mode command | DRAFT |
 | [`FSF_STATUS`](#fsf_status) | 21 | 10 | T | 6 | 5 | Flight surfaces status | DRAFT |
-| [`FSF_SENSORS`](#fsf_sensors) | 21 | 11 | R | 11 | 50 | Sensed flight state, for the flight surfaces | DRAFT |
 | [`FSF_CMD`](#fsf_cmd) | 21 | 12 | R | 2 | aperiodic | Flight surfaces command | DRAFT |
 | [`FSF_POSITIONS`](#fsf_positions) | 21 | 13 | T | 12 | 10 | Control surface positions, measured | DRAFT |
 | [`DEF_MODE_CMD`](#def_mode_cmd) | 22 | 10 | R | 1 | aperiodic | Defensive systems mode command | DRAFT |
@@ -202,6 +197,7 @@ RT 31 is broadcast. Unused: 24, 25, 29, 30.
 | [`BCAST_RDR_SAR_STATUS`](#bcast_rdr_sar_status) | 31 | 15 | R | 2 | 5 | Synthetic aperture radar status, broadcast to the displays | DRAFT |
 | [`BCAST_ENG_ENGINE_STATUS`](#bcast_eng_engine_status) | 31 | 18 | R | 20 | 5 | Engine status, broadcast | DRAFT |
 | [`BCAST_ENG_FUEL_STATUS`](#bcast_eng_fuel_status) | 31 | 19 | R | 7 | 1 | Fuel status, broadcast | DRAFT |
+| [`BCAST_PLANT_SENSORS`](#bcast_plant_sensors) | 31 | 20 | R | 11 | 50 | Sensed flight state, broadcast to the computers that fly on it | DRAFT |
 | [`BCAST_RDR_TGT_STATUS`](#bcast_rdr_tgt_status) | 31 | 24 | R | 4 | 5 | Targeting radar status, broadcast to the displays | DRAFT |
 | [`BCAST_FMS_FLIGHT_DATA`](#bcast_fms_flight_data) | 31 | 25 | R | 25 | 10 | FMS flight data, broadcast | DRAFT |
 | [`BCAST_FMS_STATUS`](#bcast_fms_status) | 31 | 26 | R | 3 | 5 | FMS status, broadcast to the displays | DRAFT |
@@ -249,9 +245,7 @@ A relay between two block streams forwards the descriptor and each segment the s
 
 | From | To | Words | Rate (Hz) |
 |---|---|---|---|
-| [`PLANT_SENSORS`](#plant_sensors) | [`FCS_SENSORS`](#fcs_sensors) | 11 | 50 |
-| [`PLANT_SENSORS`](#plant_sensors) | [`FMS_SENSORS`](#fms_sensors) | 11 | 50 |
-| [`PLANT_SENSORS`](#plant_sensors) | [`NAV_SENSORS`](#nav_sensors) | 11 | 50 |
+| [`PLANT_SENSORS`](#plant_sensors) | [`BCAST_PLANT_SENSORS`](#bcast_plant_sensors) (broadcast, heard by RT 5, 7, 9, 12, 21) | 11 | 50 |
 | [`PLANT_GPS`](#plant_gps) | [`NAV_GPS`](#nav_gps) | 25 | 1 |
 | [`PLANT_WEATHER`](#plant_weather) | [`RDR_WX_WEATHER`](#rdr_wx_weather) | 32 | 1 |
 | [`FCS_ATTITUDE`](#fcs_attitude) | [`FMS_ATTITUDE_IN`](#fms_attitude_in) | 4 | 50 |
@@ -261,7 +255,6 @@ A relay between two block streams forwards the descriptor and each segment the s
 | [`DSP_RDR_SAR_CMD`](#dsp_rdr_sar_cmd) | [`RDR_SAR_MODE_CMD`](#rdr_sar_mode_cmd) | 2 | 10 |
 | [`DSP_RDR_TGT_CMD`](#dsp_rdr_tgt_cmd) | [`RDR_TGT_MODE_CMD`](#rdr_tgt_mode_cmd) | 3 | 10 |
 | [`DSP_RDR_AEWC_CMD`](#dsp_rdr_aewc_cmd) | [`RDR_AEWC_MODE_CMD`](#rdr_aewc_mode_cmd) | 4 | 10 |
-| [`PLANT_SENSORS`](#plant_sensors) | [`RDR_TFR_SENSORS`](#rdr_tfr_sensors) | 11 | 50 |
 | [`RDR_TFR_GUIDANCE`](#rdr_tfr_guidance) | [`FCS_TERRAIN`](#fcs_terrain) | 8 | 10 |
 | [`PLANT_TERRAIN`](#plant_terrain) | `RDR_TFR_TERRAIN` | block: 4 + 32 per frame | 25 |
 | [`RDR_WX_STATUS`](#rdr_wx_status) | [`BCAST_RDR_WX_STATUS`](#bcast_rdr_wx_status) (broadcast, heard by RT 13, 15) | 2 | 5 |
@@ -304,7 +297,6 @@ A relay between two block streams forwards the descriptor and each segment the s
 | [`PLANT_ELECTRICAL`](#plant_electrical) | [`PWR_ELECTRICAL`](#pwr_electrical) | 7 | 1 |
 | [`PWR_GEN_CMD`](#pwr_gen_cmd) | [`PLANT_GEN_CMD`](#plant_gen_cmd) | 2 | 5 |
 | [`PWR_STATUS`](#pwr_status) | [`EICAS_PWR_STATUS`](#eicas_pwr_status) | 16 | 5 |
-| [`PLANT_SENSORS`](#plant_sensors) | [`FSF_SENSORS`](#fsf_sensors) | 11 | 50 |
 | [`PLANT_CABIN`](#plant_cabin) | [`ECS_CABIN`](#ecs_cabin) | 4 | 5 |
 | [`PLANT_HYDRAULICS`](#plant_hydraulics) | [`HYD_PRESSURES`](#hyd_pressures) | 3 | 1 |
 | [`PLANT_AIRFRAME`](#plant_airframe) | [`AFR_SENSORS`](#afr_sensors) | 4 | 1 |
@@ -1485,14 +1477,6 @@ What the terrain-following radar makes of the terrain ahead, from tfr_processor.
 | 6 | 15-0 | `command_distance` | uint | LSB 1 m, range 0 to 65535 | Ground distance of that command |
 | 7 | 15-0 | `set_clearance` | uint | LSB 1 ft, range 0 to 65535 | The set clearance in force (RDR_TFR_MODE_CMD; 1000 ft until commanded) |
 
-### RDR_TFR_SENSORS
-
-**Sensed flight state as received by the radar** — RT 9 · SA 23 · receive (bus to terminal) · 11 words · 50 Hz
-
-The terrain-following radar needs the aircraft's altitude for the clearance assessment and its airspeed for the path optimiser's rate limiting; tfr_radar.py used a fixed 1000 m and 250 m/s ("FMS would supply real value").
-
-Same layout as [`PLANT_SENSORS`](#plant_sensors).
-
 ### RDR_SAR_STATUS
 
 **Synthetic aperture radar status** — RT 9 · SA 3 · transmit (terminal to bus) · 2 words · 5 Hz
@@ -1694,14 +1678,6 @@ Replaces: `flight_control_systemOrientationDataRequest`, `flight_control_systemO
 | 2 | 15-0 | `pitch` | sint | LSB 180/32768 deg, range -90 to 90 | Nose up positive |
 | 3 | 15-0 | `yaw` | sint | LSB 180/32768 deg, range -180 to 179.9945 | True heading as -180..+180, nose right positive |
 
-### NAV_SENSORS
-
-**Sensed flight state, for navigation** — RT 7 · SA 13 · receive (bus to terminal) · 11 words · 50 Hz
-
-PLANT_SENSORS relayed to navigation. Airspeed (as ground speed), heading and vertical speed drive the dead-reckoning prediction between GPS fixes, with the rates flightManagementSystem.update_flight_data derived.
-
-Same layout as [`PLANT_SENSORS`](#plant_sensors).
-
 ### NAV_GPS
 
 **GPS pseudoranges, for navigation** — RT 7 · SA 14 · receive (bus to terminal) · 25 words · 1 Hz
@@ -1738,14 +1714,6 @@ The fused position (fuseData.NavDataFusion: one scalar Kalman filter per axis, p
 FCS_ATTITUDE relayed to the FMS: the attitude FMS_FLIGHT_DATA reports, and the "current" values an attitude command leaves alone. flightManagementSystem.update_flight_data copied the FCS attitude the same way.
 
 Same layout as [`FCS_ATTITUDE`](#fcs_attitude).
-
-### FMS_SENSORS
-
-**Sensed flight state, for the FMS** — RT 12 · SA 13 · receive (bus to terminal) · 11 words · 50 Hz
-
-PLANT_SENSORS relayed to the FMS: airspeed, pressure altitude, vertical speed, heading, g and angle of attack for FMS_FLIGHT_DATA and the energy calculations.
-
-Same layout as [`PLANT_SENSORS`](#plant_sensors).
 
 ### FMS_NAV_SOLUTION
 
@@ -1796,7 +1764,7 @@ Replaces: `fmsCommand`, `flightManagementSystemCommand`, `fms_modeChangeRequest`
 
 ### FMS_FLIGHT_MODE_CMD
 
-**Flight mode command** — RT 12 · SA 20 · receive (bus to terminal) · 1 words · aperiodic
+**Flight mode command** — RT 12 · SA 13 · receive (bus to terminal) · 1 words · aperiodic
 
 fmsControl.set_mode: NORMAL, COMBAT, STEALTH, TRAINING or EMERGENCY. Selects the flight profile limits that attitude commands and maneuvers are held to, and the tactical systems states in FMS_STATUS.
 
@@ -2256,6 +2224,14 @@ Relayed into RT 9 SA 5, when that radar is ported.
 
 Same layout as [`RDR_AEWC_MODE_CMD`](#rdr_aewc_mode_cmd).
 
+### BCAST_PLANT_SENSORS
+
+**Sensed flight state, broadcast to the computers that fly on it** — RT 31 · SA 20 · receive (bus to terminal) · 11 words · 50 Hz
+
+One transfer a frame heard by the flight control computer (5), navigation (7), the terrain-following radar (9), the FMS (12) and the flight surfaces (21). Until v1.32 each had a relayed copy of its own (FCS_SENSORS, NAV_SENSORS, RDR_TFR_SENSORS, FMS_SENSORS, FSF_SENSORS), five transfers in every minor frame.
+
+Same layout as [`PLANT_SENSORS`](#plant_sensors).
+
 ### BCAST_RDR_WX_STATUS
 
 **Weather radar status, broadcast to the displays** — RT 31 · SA 1 · receive (bus to terminal) · 2 words · 5 Hz
@@ -2477,14 +2453,6 @@ The simulated weather the radar's sensor model renders: the storm cells and the 
 | 29 | 15-0 | `area_intensity` | uint | LSB 1/128 dBZ, range 0 to 511.99 | Area reflectivity at its centre |
 | 30 | 15-0 | `spare_30` | spare |  |  |
 | 31 | 15-0 | `spare_31` | spare |  |  |
-
-### FCS_SENSORS
-
-**Sensed flight state as received by the flight control computer** — RT 5 · SA 13 · receive (bus to terminal) · 11 words · 50 Hz
-
-Relayed by the bus controller from PLANT_SENSORS in the same minor frame (relays section). The FCS computes FCS_ATTITUDE, GCAS and the performance envelope from it.
-
-Same layout as [`PLANT_SENSORS`](#plant_sensors).
 
 ### FCS_GCAS_ALERTS
 
@@ -3289,14 +3257,6 @@ The terminal's state and command handling as the other subsystems report them, p
 | 0 | 15-12 | `requested_state` | enum | enum `terminal_state` |  |
 | 0 | 11-8 | `spare_0` | spare |  |  |
 | 0 | 7-0 | `cmd_seq` | uint | raw counts | Incremented by the sender for each new command |
-
-### FSF_SENSORS
-
-**Sensed flight state, for the flight surfaces** — RT 21 · SA 11 · receive (bus to terminal) · 11 words · 50 Hz
-
-PLANT_SENSORS relayed to the flight surfaces terminal: the roll, pitch and angle of attack FlightSurfaceService._sync_from_fcc read from the flight control computer's data dictionary (the sensed flight state, which the plant publishes since v1.1). Each frame with a fresh copy whose roll, pitch and angle of attack are NORMAL: aileron command = clamp(-0.5 x roll, +-25), the left aileron commanded to its negative and the right to it; elevator command = clamp(-0.8 x pitch, +-30) for both; the slats to 20 degrees while the angle of attack is above 8, else to 0. The rudder, flaps and speedbrake take their commands from FSF_CMD alone.
-
-Same layout as [`PLANT_SENSORS`](#plant_sensors).
 
 ### FSF_CMD
 

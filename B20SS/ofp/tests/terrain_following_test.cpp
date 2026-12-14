@@ -53,8 +53,8 @@ PlantTerrain as_block(const TerrainProfile& p) {
     return t;
 }
 
-RdrTfrSensors sensors(double altitude_ft, double airspeed_kt = 486.0) {
-    RdrTfrSensors s{};
+BcastPlantSensors sensors(double altitude_ft, double airspeed_kt = 486.0) {
+    BcastPlantSensors s{};
     s.payload.altitude_ssm = Ssm::NORMAL;
     s.payload.airspeed_ssm = Ssm::NORMAL;
     s.payload.altitude = altitude_ft;
@@ -241,7 +241,7 @@ TEST(TerrainFollowing, AssessesEachProfileAndPublishesTheBlockAtItsCadence) {
     EXPECT_EQ(TfrMode::TERRAIN_FOLLOWING, tfr->mode());
     EXPECT_FALSE(tfr->status().cmd_rejected);
     EXPECT_DOUBLE_EQ(984.0, tfr->set_clearance_ft());
-    const RdrTfrSensors s = sensors(3280.84);  // 1000 m, give or take the conversion
+    const BcastPlantSensors s = sensors(3280.84);  // 1000 m, give or take the conversion
     const double alt_m = 3280.84 * kMPerFt;
     tfr->step(&s, nullptr, 2);
     EXPECT_EQ(Ssm::NO_COMPUTED_DATA, tfr->guidance().clearance_ssm) << "no profile yet";
@@ -313,7 +313,7 @@ TEST(TerrainFollowing, StaleInputsWithdrawTheGuidance) {
     ASSERT_EQ(Status::kOk, tfr->init());
     tfr->step(nullptr, nullptr, 1);
     tfr->command_mode(command(1, TerminalState::NORMAL, TfrMode::TFR_SEARCH));
-    const RdrTfrSensors s = sensors(5000.0);
+    const BcastPlantSensors s = sensors(5000.0);
     const PlantTerrain block = as_block(three_samples());
     tfr->step(&s, &block, 2);
     EXPECT_EQ(Ssm::NORMAL, tfr->guidance().clearance_ssm);
@@ -329,7 +329,7 @@ TEST(TerrainFollowing, StaleInputsWithdrawTheGuidance) {
         tfr->step(&s, nullptr, f);
     }
     EXPECT_EQ(Ssm::NO_COMPUTED_DATA, tfr->guidance().clearance_ssm) << "until the profile ages out";
-    RdrTfrSensors bad = s;
+    BcastPlantSensors bad = s;
     bad.payload.altitude_ssm = Ssm::NO_COMPUTED_DATA;
     tfr->step(&bad, &block, 30);
     EXPECT_EQ(Ssm::NO_COMPUTED_DATA, tfr->guidance().clearance_ssm) << "no altitude, no assessment";
@@ -350,7 +350,7 @@ TEST(TerrainFollowing, StandbyClearsAndCommandsAreChecked) {
     EXPECT_TRUE(tfr->status().cmd_rejected) << "DEGRADED cannot be commanded";
     EXPECT_EQ(3U, tfr->status().last_cmd_seq);
     EXPECT_EQ(TerminalState::NORMAL, tfr->state());
-    const RdrTfrSensors s = sensors(5000.0);
+    const BcastPlantSensors s = sensors(5000.0);
     const PlantTerrain block = as_block(three_samples());
     tfr->step(&s, &block, 2);
     ASSERT_TRUE(tfr->take_products_update());
@@ -391,7 +391,7 @@ TEST(TerrainFollowing, AnAltitudeThePlantMarksFailedForASecondFailsTheBuiltInTes
     ASSERT_EQ(Status::kOk, tfr->init());
     EXPECT_TRUE(tfr->status().healthy) << "never stepped (radar-init): healthy";
     tfr->command_mode(command(1, TerminalState::NORMAL, TfrMode::TERRAIN_FOLLOWING));
-    RdrTfrSensors bad = sensors(3000.0);
+    BcastPlantSensors bad = sensors(3000.0);
     bad.payload.altitude_ssm = Ssm::FAILURE_WARNING;
     for (std::uint32_t f = 1; f < 50; ++f) {
         tfr->step(&bad, nullptr, f);
@@ -403,7 +403,7 @@ TEST(TerrainFollowing, AnAltitudeThePlantMarksFailedForASecondFailsTheBuiltInTes
     EXPECT_EQ(1U, tfr->bit().fault_count);
 
     // A self test with the producer mended releases it.
-    const RdrTfrSensors good = sensors(3000.0);
+    const BcastPlantSensors good = sensors(3000.0);
     tfr->start_self_test();
     for (std::uint32_t f = 51; f < 70; ++f) {
         tfr->step(&good, nullptr, f);
@@ -412,7 +412,7 @@ TEST(TerrainFollowing, AnAltitudeThePlantMarksFailedForASecondFailsTheBuiltInTes
     EXPECT_TRUE(tfr->status().healthy);
 
     // So does a reset, after a second failed airspeed.
-    RdrTfrSensors slow = sensors(3000.0);
+    BcastPlantSensors slow = sensors(3000.0);
     slow.payload.airspeed_ssm = Ssm::FAILURE_WARNING;
     for (std::uint32_t f = 70; f < 120; ++f) {
         tfr->step(&slow, nullptr, f);
@@ -427,7 +427,7 @@ TEST(TerrainFollowing, StaleOrMissingInputsStayHealthy) {
     auto tfr = std::make_unique<TerrainFollowing>();
     ASSERT_EQ(Status::kOk, tfr->init());
     tfr->command_mode(command(1, TerminalState::NORMAL, TfrMode::TERRAIN_FOLLOWING));
-    const RdrTfrSensors s = sensors(3000.0);
+    const BcastPlantSensors s = sensors(3000.0);
     const PlantTerrain block = as_block(python_hills());
     tfr->step(&s, &block, 1);
     EXPECT_EQ(Ssm::NORMAL, tfr->guidance().clearance_ssm);

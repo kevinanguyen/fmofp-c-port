@@ -8,7 +8,7 @@
   bits="11-8" means (word >> 8) & 0xF. A field may span two consecutive words
   (word="3-4" bits="31-0", most significant word first) for one 32-bit value.
 -->
-<icd name="FMOFP MIL-STD-1553B Bus ICD" version_major="1" version_minor="31" status="DRAFT" date="2026-12-05">
+<icd name="FMOFP MIL-STD-1553B Bus ICD" version_major="1" version_minor="32" status="DRAFT" date="2026-12-13">
   <revision version="1.0-draft" date="2026-10-04" owner="Alee (TubAleeLo)" author="Claude, for Kevin Nguyen">First draft, derived from FMOFP/rtAddressConfig.xml and FMOFP/MIL_STD_1553B/message_schemas.py.</revision>
   <revision version="1.0-draft.2" date="2026-10-10" owner="Alee (TubAleeLo)" author="Claude, for Kevin Nguyen">Alee's answers 1-3: display addresses accepted; BIT merged into avionics (RT 1), FM fitness and SW configuration folded in as well; bus controller confirmed as its own process. RT 24-26 freed.</revision>
   <revision version="1.0-draft.3" date="2026-10-10" owner="Alee (TubAleeLo)" author="Claude, for Kevin Nguyen">Alee's answers 4-10: UDP transport accepted; legacy WEATHER mode dropped as unnecessary; every TBD value defined from the code that uses it; heading and yaw are true. Command parameters nothing consumed were removed.</revision>
@@ -21,6 +21,7 @@
   <revision version="1.6-draft" date="2026-10-25" owner="Kevin Nguyen" author="Claude, for Kevin Nguyen">The MFD (RT 13) on the bus. Its radar page mirrors the radar display's pictures: the weather and terrain-following radars' status, scan summary and guidance by relay (MFD_RDR_WX_STATUS, MFD_RDR_WX_SCAN, MFD_RDR_TFR_STATUS, MFD_RDR_TFR_GUIDANCE) and their products as receive blocks (MFD_RDR_WX_PRODUCTS, MFD_RDR_TFR_ELEVATION). Its systems page reads the flight computer's GCAS alerts and envelope exceedances (MFD_GCAS_ALERTS, MFD_PERF_STATUS) and its mission page the FMS flight data (MFD_FLIGHT_DATA). It commands nothing.</revision>
   <revision version="1.7-draft" date="2026-10-25" owner="Kevin Nguyen" author="Claude, for Kevin Nguyen">Display data by broadcast. The radars' status, scan summary, guidance and product blocks, the flight computer's GCAS alerts and exceedances and the FMS's flight data, status and attitude status are relayed once each to address 31 (BCAST_*), and each display accepts the broadcast subaddresses it draws; a terminal stores a broadcast only on an accepted subaddress. The per-display copies of v1.5 and v1.6 (DSP_RDR_*, PFD_*, MFD_*) are removed. The broadcast map: subaddresses 1-10 the radar and flight-control band, 25-27 the flight-management band.</revision>
   <revision version="1.8-draft" date="2026-10-25" owner="Kevin Nguyen" author="Claude, for Kevin Nguyen">Engine management partition (RT 3). The plant runs the two engines of engineControlUnit.py and publishes their measurements (PLANT_ENGINE), following the engine computer's thrust command (ENG_THRUST_CMD, relayed to it as PLANT_THRUST_CMD). The engine computer receives the FMS thrust lever (ENG_FMS_CONTROL), the engine measurements (ENG_ENGINE_IN) and the FMS flight data by broadcast, runs thrustManagement.py's per-engine thrust, autothrottle and asymmetry logic and fuelControl.py's tanks, fuel lines, transfer policy and fuel monitor, takes ENG_CMD (thrust per engine, autothrottle, fuel transfer) and publishes ENG_STATUS, ENG_ENGINE_STATUS (broadcast to the MFD and to the flight control computer, whose FCS_PERF_STATUS fuel efficiency now comes from it) and ENG_FUEL_STATUS (broadcast to the MFD). The first subsystems to listen to broadcasts: RT 3 hears 31/25, RT 5 hears 31/18. The broadcast map gains the engine band, subaddresses 18-19. Enums engine_command, engine_select, fuel_tank.</revision>
+  <revision version="1.32-draft" date="2026-12-13" owner="Kevin Nguyen" author="Claude, for Alee">The sensed flight state is one broadcast, BCAST_PLANT_SENSORS; FMS_FLIGHT_MODE_CMD moves to RT 12 SA 13.</revision>
   <bus word_bits="16" byte_order="big-endian" bit_numbering="15=MSB" bit_rate_mbps="1"
        minor_frame_ms="20" minor_frames_per_major="50" rates_hz="50 10 5 1"
        broadcast_rt="31" status_sa="29" wraparound_sa="30" max_bus_load_percent="50"
@@ -746,9 +747,6 @@
       <field name="command_distance" word="6" bits="15-0" type="uint" lsb="1" units="m" min="0" max="65535" doc="Ground distance of that command"/>
       <field name="set_clearance" word="7" bits="15-0" type="uint" lsb="1" units="ft" min="0" max="65535" doc="The set clearance in force (RDR_TFR_MODE_CMD; 1000 ft until commanded)"/>
     </message>
-    <message id="RDR_TFR_SENSORS" rt="9" sa="23" dir="R" words="11" rate="50" title="Sensed flight state as received by the radar" layout_of="PLANT_SENSORS">
-      <doc>The terrain-following radar needs the aircraft's altitude for the clearance assessment and its airspeed for the path optimiser's rate limiting; tfr_radar.py used a fixed 1000 m and 250 m/s ("FMS would supply real value").</doc>
-    </message>
     <message id="RDR_SAR_STATUS" rt="9" sa="3" dir="T" words="2" rate="5" title="Synthetic aperture radar status" replaces="sar_radarStatusRequest sar_radarStatusResponse sar_radarModeChangeResponse radarStatusRequest radarStatusResponse">
       <doc>sar_radar.get_status(): the state and mode, and from v1.13 whether the radar has what it images with (the plant's ground scene, RDR_SAR_SCENE) and where it is (the position and heading of the FMS flight data broadcast), and the number of the last image it published (RDR_SAR_IMAGE). A mode change is in transition until the first image in the new mode is published, 150 frames after the command at the earliest.</doc>
       <field name="state" word="0" bits="15-12" type="enum" enum="terminal_state"/>
@@ -870,9 +868,6 @@
 
     <!-- ===== RT 12 flight management ===== -->
     <!-- ===== Navigation (RT 7): the GPS position solver and the GPS / dead-reckoning fusion (v1.2) ===== -->
-    <message id="NAV_SENSORS" rt="7" sa="13" dir="R" layout_of="PLANT_SENSORS" rate="50" title="Sensed flight state, for navigation">
-      <doc>PLANT_SENSORS relayed to navigation. Airspeed (as ground speed), heading and vertical speed drive the dead-reckoning prediction between GPS fixes, with the rates flightManagementSystem.update_flight_data derived.</doc>
-    </message>
     <message id="NAV_GPS" rt="7" sa="14" dir="R" layout_of="PLANT_GPS" rate="1" title="GPS pseudoranges, for navigation">
       <doc>PLANT_GPS relayed to navigation, which solves the position fix from it (globalPositionSystem.GPSReceiver._wls_solve, then _ecef_to_wgs84).</doc>
     </message>
@@ -895,9 +890,6 @@
     <!-- Inputs the bus controller relays to the FMS (v1.2). -->
     <message id="FMS_ATTITUDE_IN" rt="12" sa="12" dir="R" layout_of="FCS_ATTITUDE" rate="50" title="Measured attitude, from the FCS">
       <doc>FCS_ATTITUDE relayed to the FMS: the attitude FMS_FLIGHT_DATA reports, and the "current" values an attitude command leaves alone. flightManagementSystem.update_flight_data copied the FCS attitude the same way.</doc>
-    </message>
-    <message id="FMS_SENSORS" rt="12" sa="13" dir="R" layout_of="PLANT_SENSORS" rate="50" title="Sensed flight state, for the FMS">
-      <doc>PLANT_SENSORS relayed to the FMS: airspeed, pressure altitude, vertical speed, heading, g and angle of attack for FMS_FLIGHT_DATA and the energy calculations.</doc>
     </message>
     <message id="FMS_NAV_SOLUTION" rt="12" sa="14" dir="R" layout_of="NAV_SOLUTION" rate="10" title="Navigation solution, for the FMS">
       <doc>NAV_SOLUTION relayed to the FMS: the position and fused altitude FMS_FLIGHT_DATA reports (navService wrote the fused position into the FMS navigation dict).</doc>
@@ -925,7 +917,7 @@
       <field name="spare_0" word="0" bits="11-8" type="spare"/>
       <field name="cmd_seq" word="0" bits="7-0" type="uint" doc="Incremented by the sender for each new command"/>
     </message>
-    <message id="FMS_FLIGHT_MODE_CMD" rt="12" sa="20" dir="R" words="1" rate="aperiodic" title="Flight mode command">
+    <message id="FMS_FLIGHT_MODE_CMD" rt="12" sa="13" dir="R" words="1" rate="aperiodic" title="Flight mode command">
       <doc>fmsControl.set_mode: NORMAL, COMBAT, STEALTH, TRAINING or EMERGENCY. Selects the flight profile limits that attitude commands and maneuvers are held to, and the tactical systems states in FMS_STATUS.</doc>
       <field name="flight_mode" word="0" bits="15-12" type="enum" enum="fms_flight_mode"/>
       <field name="spare_0" word="0" bits="11-8" type="spare"/>
@@ -1193,6 +1185,9 @@
     </message>
 
     <!-- ===== v1.7: display data by broadcast. One transfer to address 31; each listener accepts the subaddress; nobody else stores it. ===== -->
+    <message id="BCAST_PLANT_SENSORS" rt="31" sa="20" dir="R" words="11" rate="50" title="Sensed flight state, broadcast to the computers that fly on it" layout_of="PLANT_SENSORS" listeners="5 7 9 12 21">
+      <doc>One transfer a frame heard by the flight control computer (5), navigation (7), the terrain-following radar (9), the FMS (12) and the flight surfaces (21). Until v1.32 each had a relayed copy of its own (FCS_SENSORS, NAV_SENSORS, RDR_TFR_SENSORS, FMS_SENSORS, FSF_SENSORS), five transfers in every minor frame.</doc>
+    </message>
     <message id="BCAST_RDR_WX_STATUS" rt="31" sa="1" dir="R" words="2" rate="5" title="Weather radar status, broadcast to the displays" layout_of="RDR_WX_STATUS" listeners="13 15">
       <doc>One RT-to-RT transfer heard by every listener (README section 8): the radar display (RT 15) and the MFD (RT 13) draw the mode the radar reports. Until v1.7 each display had a copy of its own (DSP_RDR_*, MFD_RDR_*), which cost the bus a transfer per display. The broadcast map is program-wide: subaddresses 1-10 are the radar and flight-control band, 25-27 the flight-management band, clear of every display's own subaddress (11-17).</doc>
     </message>
@@ -1324,9 +1319,6 @@
       <field name="area_intensity" word="29" bits="15-0" type="uint" lsb="1/128" units="dBZ" min="0" max="511.99" doc="Area reflectivity at its centre"/>
       <field name="spare_30" word="30" bits="15-0" type="spare"/>
       <field name="spare_31" word="31" bits="15-0" type="spare"/>
-    </message>
-    <message id="FCS_SENSORS" rt="5" sa="13" dir="R" words="12" rate="50" title="Sensed flight state as received by the flight control computer" layout_of="PLANT_SENSORS">
-      <doc>Relayed by the bus controller from PLANT_SENSORS in the same minor frame (relays section). The FCS computes FCS_ATTITUDE, GCAS and the performance envelope from it.</doc>
     </message>
     <message id="FCS_GCAS_ALERTS" rt="5" sa="14" dir="T" words="4" rate="5" title="Ground collision avoidance alerts">
       <doc>groundCollisionAvoidanceSys.py, evaluated every frame: PULLUP when vertical speed is at or below -4000 ft/min and altitude is below 2000 ft; otherwise SINK_RATE when vertical speed is at or below -2000 ft/min; TERRAIN when the terrain clearance is below 500 ft; ALT_LOW when altitude is below 200 ft and TERRAIN is not set. PULLUP, SINK_RATE and TERRAIN are severity 1 (WARNING); ALT_LOW is severity 2 (CAUTION). The terrain clearance is the terrain-following radar's minimum clearance over the profile ahead (FCS_TERRAIN, from v1.4); while the radar provides none (not operating, no profile, or the message stale) there is no TERRAIN alert and the clearance SSM is NO_COMPUTED_DATA, as the Python's GCAS treated a missing TFR value. The values that drove the decision ride along so a display can show them without another message.</doc>
@@ -1882,9 +1874,6 @@
       <field name="spare_0" word="0" bits="11-8" type="spare"/>
       <field name="cmd_seq" word="0" bits="7-0" type="uint" doc="Incremented by the sender for each new command"/>
     </message>
-    <message id="FSF_SENSORS" rt="21" sa="11" dir="R" layout_of="PLANT_SENSORS" rate="50" title="Sensed flight state, for the flight surfaces">
-      <doc>PLANT_SENSORS relayed to the flight surfaces terminal: the roll, pitch and angle of attack FlightSurfaceService._sync_from_fcc read from the flight control computer's data dictionary (the sensed flight state, which the plant publishes since v1.1). Each frame with a fresh copy whose roll, pitch and angle of attack are NORMAL: aileron command = clamp(-0.5 x roll, +-25), the left aileron commanded to its negative and the right to it; elevator command = clamp(-0.8 x pitch, +-30) for both; the slats to 20 degrees while the angle of attack is above 8, else to 0. The rudder, flaps and speedbrake take their commands from FSF_CMD alone.</doc>
-    </message>
     <message id="FSF_CMD" rt="21" sa="12" dir="R" words="2" rate="aperiodic" title="Flight surfaces command">
       <doc>FlightSurfaceService's manual controls, which nothing in the Python called (README section 2). SET_FLAPS: set_flaps(value degrees), the nearest detent of 0, 5, 15 and 30 (a tie goes to the lower, as min() over the tuple had it); SET_SPEEDBRAKE: set_speedbrake(value percent), the speedbrake commanded to clamp(0.6 x value, 0, 60) degrees; SET_RUDDER: set_rudder(value degrees), clamped to +-30; SET_TRIM: set_trim(axis, value degrees), clamped to +-10. The outcome is FSF_STATUS.surface_cmd_status (REJECTED_INVALID for NONE); the surfaces then move at their slew rates (ailerons 60, elevators 50, rudder 40, speedbrake 30, flaps and slats 5 degrees a second).</doc>
       <field name="command" word="0" bits="15-12" type="enum" enum="surface_command"/>
@@ -2438,9 +2427,7 @@
        (section 8): the BC forwards the descriptor and every segment, and the receiving block is
        layout_of the transmitted one. -->
   <relays>
-    <relay from="PLANT_SENSORS" to="FCS_SENSORS"/>
-    <relay from="PLANT_SENSORS" to="FMS_SENSORS"/>
-    <relay from="PLANT_SENSORS" to="NAV_SENSORS"/>
+    <relay from="PLANT_SENSORS" to="BCAST_PLANT_SENSORS"/>
     <relay from="PLANT_GPS" to="NAV_GPS"/>
     <relay from="PLANT_WEATHER" to="RDR_WX_WEATHER"/>
     <relay from="FCS_ATTITUDE" to="FMS_ATTITUDE_IN"/>
@@ -2450,7 +2437,6 @@
     <relay from="DSP_RDR_SAR_CMD" to="RDR_SAR_MODE_CMD"/>
     <relay from="DSP_RDR_TGT_CMD" to="RDR_TGT_MODE_CMD"/>
     <relay from="DSP_RDR_AEWC_CMD" to="RDR_AEWC_MODE_CMD"/>
-    <relay from="PLANT_SENSORS" to="RDR_TFR_SENSORS"/>
     <relay from="RDR_TFR_GUIDANCE" to="FCS_TERRAIN"/>
     <relay from="PLANT_TERRAIN" to="RDR_TFR_TERRAIN"/>
     <relay from="RDR_WX_STATUS" to="BCAST_RDR_WX_STATUS"/>
@@ -2493,7 +2479,6 @@
     <relay from="PLANT_ELECTRICAL" to="PWR_ELECTRICAL"/>
     <relay from="PWR_GEN_CMD" to="PLANT_GEN_CMD"/>
     <relay from="PWR_STATUS" to="EICAS_PWR_STATUS"/>
-    <relay from="PLANT_SENSORS" to="FSF_SENSORS"/>
     <relay from="PLANT_CABIN" to="ECS_CABIN"/>
     <relay from="PLANT_HYDRAULICS" to="HYD_PRESSURES"/>
     <relay from="PLANT_AIRFRAME" to="AFR_SENSORS"/>

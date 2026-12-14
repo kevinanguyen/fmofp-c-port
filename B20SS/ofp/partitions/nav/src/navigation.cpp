@@ -153,7 +153,7 @@ void Navigation::command(const icd::TermCmd& cmd) noexcept {
     state_ = cmd.requested_state;
 }
 
-void Navigation::step(const icd::NavSensors* sensors, const icd::NavGps* gps, std::uint32_t frame) noexcept {
+void Navigation::step(const icd::BcastPlantSensors* sensors, const icd::NavGps* gps, std::uint32_t frame) noexcept {
     if (sensors != nullptr) {
         // The plant vouches for every quantity it sends: one dead reckoning needs, marked failed frame after frame,
         // is a failed producer, not stale data (stale is DEGRADED and stays healthy).

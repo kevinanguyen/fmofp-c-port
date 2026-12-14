@@ -36,7 +36,7 @@ using fmofp::icd::FmsManeuverCmd;
 using fmofp::icd::FmsModeCmd;
 using fmofp::icd::FmsNavSolution;
 using fmofp::icd::FmsNavUpdateCmd;
-using fmofp::icd::FmsSensors;
+using fmofp::icd::BcastPlantSensors;
 using fmofp::icd::GearPosition;
 using fmofp::icd::Maneuver;
 using fmofp::icd::Ssm;
@@ -199,8 +199,8 @@ TEST(Derived, MachEnergyStateAndEnergyManeuverability) {
     EXPECT_DOUBLE_EQ(0.0, energy_maneuverability(30000.0, 450.0, 2.0, profile(FmsFlightMode::NORMAL)).max_sustained_turn_rate);
 }
 
-FmsSensors sensors() {
-    FmsSensors s{};
+BcastPlantSensors sensors() {
+    BcastPlantSensors s{};
     for (Ssm* ssm : {&s.payload.altitude_ssm, &s.payload.airspeed_ssm, &s.payload.pitch_ssm, &s.payload.roll_ssm,
                      &s.payload.heading_ssm, &s.payload.vertical_speed_ssm, &s.payload.aoa_ssm, &s.payload.g_ssm}) {
         *ssm = Ssm::NORMAL;
@@ -245,7 +245,7 @@ TEST(FlightManagement, FlightDataFollowsItsInputsAndTheirValidity) {
     EXPECT_DOUBLE_EQ(0.5, fm.control_status().thrust);
     EXPECT_EQ(GearPosition::UP, fm.control_status().gear);
 
-    const FmsSensors s = sensors();
+    const BcastPlantSensors s = sensors();
     const FmsAttitudeIn a = attitude(-10.0, 2.5, -90.0);
     const FmsNavSolution n = nav(0.01, 0.02, 29950.0);
     fm.step(&s, &a, &n, 1);
@@ -315,7 +315,7 @@ TEST(CompassRose, FollowsTheHeadingInTheFlightData) {
     ASSERT_EQ(Status::kOk, fm.init());
     EXPECT_EQ(Ssm::NO_COMPUTED_DATA, fm.flight_data().rose_ssm);  // no heading yet
 
-    FmsSensors s = sensors();
+    BcastPlantSensors s = sensors();
     std::uint32_t frame = 1;
     const auto fly = [&](double heading) {
         s.payload.heading = heading;
@@ -362,7 +362,7 @@ TEST(CompassRose, FollowsTheHeadingInTheFlightData) {
 TEST(FlightManagement, CommandsFollowTheSequenceRuleAndTheModeInForce) {
     FlightManagement fm;
     ASSERT_EQ(Status::kOk, fm.init());
-    const FmsSensors s = sensors();
+    const BcastPlantSensors s = sensors();
     const FmsAttitudeIn a = attitude(5.0, 1.0, 0.0);
     fm.step(&s, &a, nullptr, 1);
 
@@ -482,7 +482,7 @@ TEST(FlightManagement, AnUndefinedManeuverIsRefusedAndNotEchoed) {
 TEST(FlightManagement, CommandsWithNoFieldPresentAreRejected) {
     FlightManagement fm;
     ASSERT_EQ(Status::kOk, fm.init());
-    const FmsSensors s = sensors();
+    const BcastPlantSensors s = sensors();
     const FmsAttitudeIn a = attitude(5.0, 1.0, 0.0);
     fm.step(&s, &a, nullptr, 1);
 
@@ -539,7 +539,7 @@ TEST(FlightManagement, TheKnownAnswerTestPasses) { EXPECT_TRUE(FlightManagement:
 TEST(FlightManagement, ASelfTestEndsPassedAndHealthy) {
     FlightManagement fm;
     ASSERT_EQ(Status::kOk, fm.init());
-    const FmsSensors s = sensors();
+    const BcastPlantSensors s = sensors();
     fm.start_self_test();
     for (std::uint32_t f = 1; f < 20; ++f) {
         fm.step(&s, nullptr, nullptr, f);
@@ -554,7 +554,7 @@ TEST(FlightManagement, ASelfTestEndsPassedAndHealthy) {
 TEST(FlightManagement, ASensorThePlantMarksFailedForASecondFailsTheBuiltInTest) {
     FlightManagement fm;
     ASSERT_EQ(Status::kOk, fm.init());
-    FmsSensors bad = sensors();
+    BcastPlantSensors bad = sensors();
     bad.payload.airspeed_ssm = Ssm::FAILURE_WARNING;
     for (std::uint32_t f = 1; f < 50; ++f) {
         fm.step(&bad, nullptr, nullptr, f);
@@ -566,7 +566,7 @@ TEST(FlightManagement, ASensorThePlantMarksFailedForASecondFailsTheBuiltInTest) 
     EXPECT_EQ(1U, fm.bit().fault_count);
 
     // A self test with the producer mended releases it; so does a reset.
-    const FmsSensors good = sensors();
+    const BcastPlantSensors good = sensors();
     fm.start_self_test();
     for (std::uint32_t f = 51; f < 70; ++f) {
         fm.step(&good, nullptr, nullptr, f);
@@ -585,7 +585,7 @@ TEST(FlightManagement, AHeadingWithoutValidityLeavesTheBuiltInTestAlone) {
     // The heading feeds the compass rose, which says itself whether it holds; it is not watched.
     FlightManagement fm;
     ASSERT_EQ(Status::kOk, fm.init());
-    FmsSensors s = sensors();
+    BcastPlantSensors s = sensors();
     s.payload.heading_ssm = Ssm::FAILURE_WARNING;
     for (std::uint32_t f = 1; f < 120; ++f) {
         fm.step(&s, nullptr, nullptr, f);
@@ -597,7 +597,7 @@ TEST(FlightManagement, AHeadingWithoutValidityLeavesTheBuiltInTestAlone) {
 TEST(FlightManagement, StaleSensorsDegradeButStayHealthy) {
     FlightManagement fm;
     ASSERT_EQ(Status::kOk, fm.init());
-    const FmsSensors s = sensors();
+    const BcastPlantSensors s = sensors();
     fm.step(&s, nullptr, nullptr, 1);
     for (std::uint32_t f = 2; f < 200; ++f) {
         fm.step(nullptr, nullptr, nullptr, f);

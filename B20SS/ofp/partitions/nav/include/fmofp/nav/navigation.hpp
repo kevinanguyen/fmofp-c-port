@@ -92,7 +92,7 @@ public:
     // The partition's frame. `sensors` is the NAV_SENSORS received this frame
     // and `gps` the NAV_GPS received this frame, or null; `frame` is the
     // partition's own frame count.
-    void step(const icd::NavSensors* sensors, const icd::NavGps* gps, std::uint32_t frame) noexcept;
+    void step(const icd::BcastPlantSensors* sensors, const icd::NavGps* gps, std::uint32_t frame) noexcept;
 
     void command(const icd::TermCmd& cmd) noexcept;
     void reset() noexcept;

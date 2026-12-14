@@ -132,7 +132,7 @@ public:
     [[nodiscard]] Status init() noexcept;
 
     // The partition's frame; each input is the message received this frame or null.
-    void step(const icd::FmsSensors* sensors, const icd::FmsAttitudeIn* attitude,
+    void step(const icd::BcastPlantSensors* sensors, const icd::FmsAttitudeIn* attitude,
               const icd::FmsNavSolution* nav, std::uint32_t frame) noexcept;
 
     // Commands, each applied only when its cmd_seq is new (ICD README section 5).

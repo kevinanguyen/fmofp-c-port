@@ -98,7 +98,7 @@ void FlightControl::start_self_test() noexcept {
     bit_.start();
 }
 
-void FlightControl::step(const icd::FcsSensors* sensors, const icd::FcsTerrain* terrain,
+void FlightControl::step(const icd::BcastPlantSensors* sensors, const icd::FcsTerrain* terrain,
                          const icd::BcastEngEngineStatus* engine, std::uint32_t frame) noexcept {
     if (sensors != nullptr) {
         last_sensors_ = sensors->payload;

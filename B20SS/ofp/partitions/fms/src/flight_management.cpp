@@ -287,7 +287,7 @@ void FlightManagement::start_self_test() noexcept {
     bit_.start();
 }
 
-void FlightManagement::step(const icd::FmsSensors* sensors, const icd::FmsAttitudeIn* attitude,
+void FlightManagement::step(const icd::BcastPlantSensors* sensors, const icd::FmsAttitudeIn* attitude,
                             const icd::FmsNavSolution* nav, std::uint32_t frame) noexcept {
     if (sensors != nullptr) {
         // The plant vouches for every quantity it sends: one marked failed frame after frame is a failed producer,

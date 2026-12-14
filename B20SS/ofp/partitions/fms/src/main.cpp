@@ -142,6 +142,11 @@ int main(int argc, char** argv) {
         return 1;
     }
     fmofp::bus::RemoteTerminal& terminal = process.terminal();
+    // The sensed flight state comes by broadcast (ICD v1.32).
+    if (terminal.accept_broadcast(icd::BcastPlantSensors::kSubaddress) != Status::kOk) {
+        std::fprintf(stderr, "fms: cannot accept the sensor broadcast\n");
+        return 1;
+    }
     (void)load_outputs(terminal, fm, 0, process.link_failed());
     if (!o.quiet) {
         std::printf("fms: RT %u on 127.0.0.1:%u\n", kRt, static_cast<unsigned>(o.rt.port_base + kRt));
@@ -196,7 +201,7 @@ int main(int argc, char** argv) {
         if (take_fresh(terminal, control_cmd)) {
             fm.command_control(control_cmd);
         }
-        icd::FmsSensors sensors{};
+        icd::BcastPlantSensors sensors{};
         const bool have_sensors = take_fresh(terminal, sensors);
         icd::FmsAttitudeIn attitude{};
         const bool have_attitude = take_fresh(terminal, attitude);

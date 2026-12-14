@@ -97,6 +97,8 @@ v2 adds it, based on an inventory of what each display reads and what the subsys
 
 **v1.31** gives the MFD's Navigation page **a range ring scaled by the mission computer**. `MSN_STATUS` (and its broadcast copy `BCAST_MSN_STATUS`, 31/28, which the MFD already hears) carries `nav_range` in word 7 bits 7-0, the old `spare_7`: the navigation display's range scale in nautical miles, one of 10, 20, 40, 80, 160, the smallest that holds the distance to the next waypoint (160 beyond it), 40 when no waypoint lies ahead (`mission::nav_display_range`), and 0 while the mission computer is not running (NORMAL or DEGRADED), when no scale is vouched for. The MFD's standard Navigation page draws the frozen circle as that range ring, with an `<N> NM` label at its lower right, only while the message is fresh and `nav_range` is above 0 (`fmofp_display/nav_rose.py`; section 2). No word is added: 168 messages, 58 relays, 24 block streams; 25 terminals; the schedule's worst minor frame 8760 us.
 
+**v1.32** carries **the sensed flight state once a frame, as one broadcast**. `PLANT_SENSORS` is relayed to `BCAST_PLANT_SENSORS` (31/20), which the flight control computer (RT 5), navigation (7), the terrain-following radar (9), the FMS (12) and the flight surfaces (21) accept; their five relayed copies (`FCS_SENSORS`, `NAV_SENSORS`, `RDR_TFR_SENSORS`, `FMS_SENSORS`, `FSF_SENSORS`), five transfers of 11 words in every minor frame, are gone. The worst minor frame goes from 8760 to 7512 us of 10000. So that subaddress 20 is free for the broadcast at RT 12, `FMS_FLIGHT_MODE_CMD` moves from 12/20 to 12/13, the FMS's old sensor subaddress. No message's layout changed.
+
 ## 2. Decisions this draft is built on
 
 | Decision | From | Effect in the ICD |
@@ -393,6 +395,13 @@ v2 adds it, based on an inventory of what each display reads and what the subsys
 | Broadcasts | `BCAST_RDR_SAR_STATUS` 31/15 (listeners 13, 15), `BCAST_RDR_SAR_IMAGE` 31/13-14 (13; the MFD's own relay `MFD_RDR_SAR_IMAGE` at 13: 26-27 since v1.15); RT 9 joins `BCAST_FMS_FLIGHT_DATA`'s listeners | section 8 |
 | SAR commands | `DSP_RDR_SAR_CMD` (RT 15 SA 22, the layout of `RDR_SAR_MODE_CMD`, relayed since v1.5) no longer proposed: the radar display window's SAR buttons and resolution spinbox | `sar_radar.set_mode`, `rmConfig.xml` |
 | Enums | `ground_feature` (NONE, BUILDING, VEHICLE, SHIP, ROAD, RIVER, LAKE, FOREST, URBAN), `change_type` (NONE, ADDITION, REMOVAL, CHANGE) | the plant's scene; `ChangeDetector.process`'s strings |
+**Added in v1.32:**
+
+| Field | Now | Taken from |
+|---|---|---|
+| Sensed flight state | `BCAST_PLANT_SENSORS` (31/20), a relay of `PLANT_SENSORS`, listeners 5, 7, 9, 12, 21 | the five relayed copies it replaces |
+| Flight mode command | `FMS_FLIGHT_MODE_CMD` at RT 12 SA 13 (was SA 20) | freed by the broadcast |
+
 **Added in v1.31:**
 
 | Field | Now | Taken from |
@@ -799,7 +808,6 @@ Done since v1: the C++ and Python code generators (`gen-cpp`, `gen-py`), the rel
 - The mission briefing's texts for a display (v1.29 counts them in MSN_STATUS; a briefing block the MFD's mission page could draw), and a mission phase the radars could be told not to follow.
 - The flight surfaces terminal in the loop (v1.28 flies the plant from the FCS's commands, section 2): its law's signs reversed so that it damps, the FCS's commanded deflections added to it, and the plant flying its measured positions. An airspeed that answers the drag of the surfaces and the flaps, and the dynamics as the plant's default once the tests that lean on the walk's motion are moved to holds.
 - Closing the control surface loop: the flight computer's `FCS_SURFACE_CMD` deflections (percent of travel) reaching the surfaces terminal, and the measured `FSF_POSITIONS` reported back beside the commands in `FCS_SURFACE_STATUS` (today the surfaces follow the sensed attitude as the Python's did, and the computer's commands move nothing, section 2). The precedence between the attitude-derived commands and the computer's is the design question.
-- `PLANT_SENSORS` as a broadcast: it has five consumers (the flight computer, the FMS, navigation, the terrain-following radar, the flight surfaces), each its own 50 Hz relay of 11 words, about 1.4 ms of every minor frame; one broadcast at address 31 (30 is free) would cost a third of that. It touches the four older partitions' receive subaddresses and tests, so it waits for a quiet moment (unit 30's timing work).
 - A landing gear that moves: the FMS's gear command now reaches the airframe terminal, but the plant's gear in `PLANT_SENSORS` never leaves UP, so nothing senses a position; the airframe terminal reports the commanded state, as the Python's class did.
 - An environmental control system that regulates: the ECS's three checks report what they would adjust; the cabin walks on its own in the plant. A regulation loop (the cabin following the ECS's targets, with the HVAC of the power terminal, whose cabin model is a second, unconnected cabin) would make the flags mean something.
 - The flight data recorder's dump (the ring of 512 records as a block the debug CLI could show; v1.23's CLI shows `FDM_STATUS` only) and more parameters than the three fdmsConfig.xml lists; a third hydraulic system if the EICAS's SYS C row is to mean anything.
@@ -848,3 +856,4 @@ Done since v1: the C++ and Python code generators (`gen-cpp`, `gen-py`), the rel
 | 1.29-draft | 2026-11-21 | The radars follow the mission phase and the mission computer holds a briefing (unit 37): `MSN_BRIEF_CMD` (6/14), `MSN_STATUS` to 8 words, RT 9 a listener of `BCAST_MSN_STATUS`. One enum. 168 messages, 58 relays, 24 block streams. |
 | 1.30-draft | 2026-12-05 | The FMS computes the MFD Navigation page's compass rose: `FMS_FLIGHT_DATA` (and `BCAST_FMS_FLIGHT_DATA`) 21 to 25 words, `rose_north`/`east`/`south`/`west` and `rose_ssm`; the MFD's letters drawn from them. In the flight data because RT 13 has no free receive subaddress. 168 messages, 58 relays, 24 block streams. |
 | 1.31-draft | 2026-12-05 | The mission computer scales the MFD Navigation page's range ring: `MSN_STATUS` (and `BCAST_MSN_STATUS`) `nav_range` in word 7 bits 7-0, the old spare; the MFD draws the ring and its range only while a scale is vouched for. No word added. 168 messages, 58 relays, 24 block streams. |
+| 1.32-draft | 2026-12-13 | The sensed flight state is one broadcast: `BCAST_PLANT_SENSORS` (31/20) replaces the five relayed copies; `FMS_FLIGHT_MODE_CMD` moves to 12/13. |

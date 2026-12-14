@@ -110,7 +110,7 @@ person may continue it in their next session; when it is green it is rebased ont
   one unanswered poll in the display e2e on the slow runner, the same code green on the next run, the Linux 3.13
   Python leg red on the flaky `test_weather_radar_live`), `782078f` (the rename and Alee), `8d67afd` (this file and
   `B20SS/verify.sh`), `d82173f` (merge of upstream/main `4c25f52`), `051e57d` (mission computer + comms, ICD v1.16).
-- **ICD** v1.31 since `nav-ring`'s clean-code addition of 2026-12-05 (below). v1.30 is `nav-cardinals`' clean-code addition of the same day (the FMS's compass rose: `rose_ssm` and
+- **ICD** v1.32 since 2026-12-13 (the sensed flight state is one broadcast, `BCAST_PLANT_SENSORS`; `FMS_FLIGHT_MODE_CMD` at 12/13; 164 message definitions, 54 relays, worst frame 7512 us; **the next change takes v1.33**). v1.31 since `nav-ring`'s clean-code addition of 2026-12-05 (below). v1.30 is `nav-cardinals`' clean-code addition of the same day (the FMS's compass rose: `rose_ssm` and
   `rose_north`, `rose_east`, `rose_south`, `rose_west` in `FMS_FLIGHT_DATA`, 21 words to 25; no message, relay or
   listener added; **RT 13, the MFD, has no free receive subaddress left**, so anything new for the MFD rides in a
   message it already hears). v1.30 was reviewed and pushed on 2026-12-05. **v1.31 is `nav-ring`'s**
@@ -3957,6 +3957,11 @@ done before this file existed are condensed from the private session notes.
   `icd/README.md`, this file.
 - *Tests and numbers*: `verify.sh` OK (icd cpp py load release), Python 426 OK on both builds, ctest 5/5, cppcheck
   and clang-tidy clean. Meter unchanged, 37.5 / 37.5 = 100 %.
+
+### 2026-12-13 - timing headroom: the sensed flight state as one broadcast - ICD v1.32 - by Alee's agent
+- *What*: production readiness finding 7. `PLANT_SENSORS`' five relayed copies are one broadcast (31/20); worst minor frame 8760 to 7512 us. `FMS_FLIGHT_MODE_CMD` moved to 12/13 to free subaddress 20. The partitions accept the broadcast and use `BcastPlantSensors` where they used their own copy; no flight logic changed.
+- *Lessons*: the ICD README said 30 was a free broadcast subaddress: messages stop at 29. A broadcast number must be free of every listener's own receive messages; `icd_tool.py check` says which clashes.
+- *Tests and numbers*: `verify.sh` OK (icd cpp py load release), Python 426 OK on both builds, ctest 5/5, cppcheck and clang-tidy clean; `together_check.py merge` OK. Meter unchanged, 37.5 / 37.5 = 100 %.
 
 ---
 
