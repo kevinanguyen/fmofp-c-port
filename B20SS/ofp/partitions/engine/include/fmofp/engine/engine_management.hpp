@@ -29,8 +29,7 @@ constexpr std::size_t kTanks = 3;    // fuel_tank MAIN_LEFT, MAIN_RIGHT, CENTER:
 // thrustManagement.py
 constexpr double kMaxSafeThrustAsymmetryPct = 25.0;  // MAX_SAFE_THRUST_ASYMMETRY_PCT
 constexpr double kAutothrottleKp = 0.5;
-constexpr double kAutothrottleKi = 0.05;
-constexpr double kAutothrottleIntegralLimit = 50.0;
+constexpr double kAutothrottleKi = 0.03;
 constexpr std::uint32_t kAutothrottleFrames = 25;  // its update loop ran at 2 Hz
 constexpr double kAutothrottleDt = 0.5;
 
@@ -63,14 +62,13 @@ struct ThrustManager {
     std::array<double, kEngines> thrust{};  // percent; register_engine started both at 0.0
     bool autothrottle{false};
     double target_kt{0.0};
-    double integral{0.0};
     double last_error{0.0};
 
     void set_thrust(std::size_t engine, double pct) noexcept;  // set_thrust: clamped to 0..100
     void set_all(double pct) noexcept;                          // set_all_thrust
     void engage(double target) noexcept;                        // engage_autothrottle
     void disengage() noexcept;                                  // disengage_autothrottle
-    // update_autothrottle: a PI step on the airspeed error, applied to both
+    // A PI controller on the airspeed error, applied as a change of thrust (ICD README section 2), to both
     // engines around their average. Nothing happens unless engaged and dt > 0.
     void update_autothrottle(double airspeed_kt, double dt) noexcept;
     [[nodiscard]] double asymmetry() const noexcept;  // check_asymmetry: max - min, percentage points
@@ -151,6 +149,9 @@ public:
               std::uint32_t frame) noexcept;
 
     // Commands, each applied only when its cmd_seq is new (ICD README section 5).
+    // The ENG_AUTOPILOT received this frame: an engaged airspeed target takes the autothrottle, releasing it
+    // gives it up. Only a change acts, so ENG_CMD still has the last word between changes.
+    void follow_autopilot(const icd::FmsNavUpdateStatus& targets) noexcept;
     void command_mode(const icd::EngModeCmd& cmd) noexcept;
     void command(const icd::EngCmd& cmd) noexcept;
 
@@ -188,6 +189,7 @@ private:
     bool have_airspeed_{false};
     std::uint32_t last_flight_frame_{0};
     bool afterburner_{false};
+    double autopilot_kt_{0.0};  // the airspeed the autopilot has engaged, 0 = none
     bool have_throttle_{false};
     std::uint8_t last_throttle_{0};
     icd::CmdStatus cmd_status_{icd::CmdStatus::NONE};

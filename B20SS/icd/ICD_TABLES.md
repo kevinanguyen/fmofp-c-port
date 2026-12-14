@@ -1,6 +1,6 @@
 # FMOFP 1553B ICD — tables
 
-> Generated from `fmofp_icd.xml` by `tools/icd_tool.py render`. **Do not edit by hand.** ICD version 1.32 (DRAFT, 2026-12-13). Conventions, timing and transport are in [README.md](README.md).
+> Generated from `fmofp_icd.xml` by `tools/icd_tool.py render`. **Do not edit by hand.** ICD version 1.33 (DRAFT, 2026-12-13). Conventions, timing and transport are in [README.md](README.md).
 
 ## Terminals
 
@@ -58,6 +58,7 @@ RT 31 is broadcast. Unused: 24, 25, 29, 30.
 | [`ENG_THRUST_CMD`](#eng_thrust_cmd) | 3 | 14 | T | 3 | 10 | Thrust command to the engines | DRAFT |
 | [`ENG_ENGINE_STATUS`](#eng_engine_status) | 3 | 15 | T | 20 | 5 | Engine status | DRAFT |
 | [`ENG_FUEL_STATUS`](#eng_fuel_status) | 3 | 16 | T | 7 | 1 | Fuel status | DRAFT |
+| [`ENG_AUTOPILOT`](#eng_autopilot) | 3 | 17 | R | 6 | 5 | Autopilot targets as received by the engine computer | DRAFT |
 | [`ECS_MODE_CMD`](#ecs_mode_cmd) | 4 | 10 | R | 1 | aperiodic | Environmental control mode command | DRAFT |
 | [`ECS_STATUS`](#ecs_status) | 4 | 10 | T | 10 | 5 | Environmental control status | DRAFT |
 | [`ECS_CABIN`](#ecs_cabin) | 4 | 11 | R | 4 | 5 | Cabin environment, as received by the environmental control terminal | DRAFT |
@@ -67,6 +68,7 @@ RT 31 is broadcast. Unused: 24, 25, 29, 30.
 | [`FCS_SURFACE_CMD`](#fcs_surface_cmd) | 5 | 11 | R | 2 | aperiodic | Control surface command | DRAFT |
 | [`FCS_SURFACE_STATUS`](#fcs_surface_status) | 5 | 11 | T | 7 | 10 | Control surface positions | DRAFT |
 | [`FCS_ATTITUDE`](#fcs_attitude) | 5 | 12 | T | 4 | 50 | Aircraft attitude | DRAFT |
+| [`FCS_AUTOPILOT`](#fcs_autopilot) | 5 | 13 | R | 6 | 5 | Autopilot targets as received by the flight control computer | DRAFT |
 | [`FCS_GCAS_ALERTS`](#fcs_gcas_alerts) | 5 | 14 | T | 4 | 5 | Ground collision avoidance alerts | DRAFT |
 | [`FCS_PERF_STATUS`](#fcs_perf_status) | 5 | 15 | T | 4 | 1 | Flight envelope monitoring | DRAFT |
 | [`FCS_TERRAIN`](#fcs_terrain) | 5 | 16 | R | 8 | 10 | Terrain clearance as received by the flight control computer | DRAFT |
@@ -256,6 +258,8 @@ A relay between two block streams forwards the descriptor and each segment the s
 | [`DSP_RDR_TGT_CMD`](#dsp_rdr_tgt_cmd) | [`RDR_TGT_MODE_CMD`](#rdr_tgt_mode_cmd) | 3 | 10 |
 | [`DSP_RDR_AEWC_CMD`](#dsp_rdr_aewc_cmd) | [`RDR_AEWC_MODE_CMD`](#rdr_aewc_mode_cmd) | 4 | 10 |
 | [`RDR_TFR_GUIDANCE`](#rdr_tfr_guidance) | [`FCS_TERRAIN`](#fcs_terrain) | 8 | 10 |
+| [`FMS_NAV_UPDATE_STATUS`](#fms_nav_update_status) | [`FCS_AUTOPILOT`](#fcs_autopilot) | 6 | 5 |
+| [`FMS_NAV_UPDATE_STATUS`](#fms_nav_update_status) | [`ENG_AUTOPILOT`](#eng_autopilot) | 6 | 5 |
 | [`PLANT_TERRAIN`](#plant_terrain) | `RDR_TFR_TERRAIN` | block: 4 + 32 per frame | 25 |
 | [`RDR_WX_STATUS`](#rdr_wx_status) | [`BCAST_RDR_WX_STATUS`](#bcast_rdr_wx_status) (broadcast, heard by RT 13, 15) | 2 | 5 |
 | [`RDR_WX_SCAN`](#rdr_wx_scan) | [`BCAST_RDR_WX_SCAN`](#bcast_rdr_wx_scan) (broadcast, heard by RT 13, 14, 15, 26) | 10 | 5 |
@@ -1842,7 +1846,8 @@ Replaces: `fms_navigationUpdateRequest`
 | 0 | 14 | `airspeed_present` | bool |  |  |
 | 0 | 13 | `heading_present` | bool |  |  |
 | 0 | 12 | `vertical_speed_present` | bool |  |  |
-| 0 | 11-8 | `spare_0` | spare |  |  |
+| 0 | 11 | `disengage` | bool |  | 1 = stop flying the targets whose present bit is 1, or all of them when no present bit is set |
+| 0 | 10-8 | `spare_0` | spare |  |  |
 | 0 | 7-0 | `cmd_seq` | uint | raw counts |  |
 | 1 | 15-0 | `altitude` | uint | LSB 1 ft, range 0 to 60000 | Limits from fmsControl.set_autopilot_targets |
 | 2 | 15-0 | `airspeed` | uint | LSB 1/10 kt, range 0 to 1500 |  |
@@ -1859,7 +1864,11 @@ Replaces: `fms_navigationUpdateResponse`
 
 | Word | Bits | Field | Type | Scaling | Notes |
 |---|---|---|---|---|---|
-| 0 | 15-8 | `spare_0` | spare |  |  |
+| 0 | 15 | `altitude_engaged` | bool |  | 1 = the autopilot flies this target (v1.33) |
+| 0 | 14 | `airspeed_engaged` | bool |  |  |
+| 0 | 13 | `heading_engaged` | bool |  |  |
+| 0 | 12 | `vertical_speed_engaged` | bool |  | 1 alone = hold the vertical speed; with altitude_engaged = the rate to reach the altitude |
+| 0 | 11-8 | `spare_0` | spare |  |  |
 | 0 | 7-0 | `last_cmd_seq` | uint | raw counts |  |
 | 1 | 15-4 | `spare_1` | spare |  |  |
 | 1 | 3-0 | `status` | enum | enum `cmd_status` | Outcome of the last command |
@@ -2504,6 +2513,14 @@ The terrain-following radar's guidance, relayed. The ground collision avoidance 
 
 Same layout as [`RDR_TFR_GUIDANCE`](#rdr_tfr_guidance).
 
+### FCS_AUTOPILOT
+
+**Autopilot targets as received by the flight control computer** — RT 5 · SA 13 · receive (bus to terminal) · 6 words · 5 Hz
+
+FMS_NAV_UPDATE_STATUS relayed (v1.33): the flight control computer steers the ailerons to an engaged heading and the elevator to an engaged altitude or vertical speed. Stale after three periods (0.6 s), when it lets both go.
+
+Same layout as [`FMS_NAV_UPDATE_STATUS`](#fms_nav_update_status).
+
 ### PLANT_ENGINE
 
 **Engine measurements from the plant** — RT 27 · SA 6 · transmit (terminal to bus) · 19 words · 10 Hz
@@ -2590,6 +2607,14 @@ The terminal's state and command handling as FCS_STATUS reports them, plus thrus
 FMS_CONTROL_STATUS relayed: throttle_position is the thrust lever. A new position commands both engines (thrustManagement.set_all_thrust) unless the autothrottle is engaged, which owns the levers until disengaged; the afterburner bit is passed on in ENG_THRUST_CMD. In the Python the FMS's thrust and the thrust management system's per-engine values were separate numbers that nothing connected; here the lever drives the engines.
 
 Same layout as [`FMS_CONTROL_STATUS`](#fms_control_status).
+
+### ENG_AUTOPILOT
+
+**Autopilot targets as received by the engine computer** — RT 3 · SA 17 · receive (bus to terminal) · 6 words · 5 Hz
+
+FMS_NAV_UPDATE_STATUS relayed (v1.33): an engaged airspeed target engages the autothrottle at it; releasing it disengages the autothrottle.
+
+Same layout as [`FMS_NAV_UPDATE_STATUS`](#fms_nav_update_status).
 
 ### ENG_ENGINE_IN
 

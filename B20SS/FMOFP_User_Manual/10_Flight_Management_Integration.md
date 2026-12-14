@@ -66,11 +66,34 @@ fmofp> do maneuver DIVE 30
 fmofp> send FMS_CONTROL_CMD gear_present=1 gear=DOWN
 ```
 
+### The autopilot
+
+Giving a target engages it; the autopilot then flies it:
+
+| Target | How it is flown |
+|---|---|
+| `heading` (deg true) | ailerons: the shortest turn, banking at most 30 deg |
+| `altitude` (ft) | elevator: climbs or descends at up to 3000 ft/min, or at `vertical_speed` when that is given too, and levels off |
+| `vertical_speed` (ft/min) | elevator: held, when given without an altitude (the altitude is then released) |
+| `airspeed` (kt) | the engine computer's autothrottle |
+
+```
+fmofp> do autopilot heading=90 altitude=12000 airspeed=420
+fmofp> do autopilot heading=0 disengage=1
+fmofp> do autopilot disengage=1
+```
+
+`disengage=1` releases the targets named, or all of them when none is named; a released surface returns to neutral.
+While the autopilot steers, `do surface AILERON` (heading) or `do surface ELEVATOR` (altitude, vertical speed) is
+refused: release it first. `msg FMS_NAV_UPDATE_STATUS` shows the targets and which are engaged. It needs the flight
+dynamics model, which the demo flies; with `--walk` the aircraft ignores its surfaces.
+
 ## 10.5 Engine management and fuel (RT 3)
 
 The autothrottle (PI), thrust asymmetry, the three tanks with the centre tank's top-up policy, transfers, low, critical
 and leak monitoring; the thrust command goes to the plant's engines. `ENG_CMD` commands include
 AUTOTHROTTLE_ENGAGE (with a target airspeed), AUTOTHROTTLE_DISENGAGE, SET_THRUST (one engine or both), FUEL_TRANSFER.
+An autopilot airspeed target engages the autothrottle, and releasing it disengages it.
 
 ## 10.6 Mission computer (RT 6)
 

@@ -7,7 +7,7 @@
 //   set <engine 1|2> <pct>        -> t1 t2
 //   engage <target_kt>            -> t1 t2
 //   disengage                     -> t1 t2
-//   update <airspeed_kt> <dt>     -> t1 t2 integral last_error
+//   update <airspeed_kt> <dt>     -> t1 t2 last_error
 //   asym                          -> asymmetry asymmetric(0|1)
 //   fuel_init                     -> left right center total
 //   fuel_step <ff1_kgh> <ff2_kgh> <dt> -> left right center total burn_kgh low_bits critical_bits leak
@@ -85,7 +85,7 @@ int main() {
             print({thrust.thrust[0], thrust.thrust[1]});
         } else if (cmd == "update" && read(in, a, 2)) {
             thrust.update_autothrottle(a[0], a[1]);
-            print({thrust.thrust[0], thrust.thrust[1], thrust.integral, thrust.last_error});
+            print({thrust.thrust[0], thrust.thrust[1], thrust.last_error});
         } else if (cmd == "asym") {
             print({thrust.asymmetry(), thrust.asymmetric() ? 1.0 : 0.0});
         } else if (cmd == "fuel_init") {

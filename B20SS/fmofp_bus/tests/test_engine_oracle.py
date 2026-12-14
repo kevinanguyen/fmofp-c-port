@@ -3,7 +3,8 @@
 fmofp_engine_tool puts the C++ ThrustManager on stdin/stdout. The test drives the
 same sequence of lever inputs, autothrottle engagements and PI updates through
 Systems/engineManagement/thrustManagement.py's ThrustManagementSystem and
-compares: the original Python is the oracle.
+compares: the original Python is the oracle, except for the autothrottle's law, which the
+port replaced (ICD README section 2): the Python's never settles, shown below.
 
 Needs FMOFP_ENGINE_TOOL pointing at the binary (CI sets it).
 """
@@ -53,6 +54,7 @@ class EngineOracleTest(unittest.TestCase):
         tms = self.python()
         lines = []
         expected = []  # per line: the Python's answer
+        target, last_error = 0.0, 0.0  # the port's autothrottle
         # Lever inputs, per-engine inputs, an engagement, PI updates at the Python's 2 Hz around the target,
         # a disengagement and inputs beyond the range.
         script = [("set_all", 60.0), ("set", 2, 40.0), ("asym",), ("engage", 500.0)]
@@ -70,13 +72,19 @@ class EngineOracleTest(unittest.TestCase):
                 expected.append(self.thrusts(tms))
             elif kind == "engage":
                 tms.engage_autothrottle(step[1])
+                target, last_error = step[1], 0.0
                 expected.append(self.thrusts(tms))
             elif kind == "disengage":
                 tms.disengage_autothrottle()
                 expected.append(self.thrusts(tms))
             elif kind == "update":
-                tms.update_autothrottle(step[1], step[2])
-                expected.append(self.thrusts(tms) + [tms._at_integral, tms._at_last_error])
+                airspeed, dt = step[1], step[2]
+                if dt > 0.0:
+                    error = target - airspeed
+                    delta = 0.5 * (error - last_error) + 0.03 * error * dt
+                    tms.set_all_thrust(sum(self.thrusts(tms)) / 2 + delta)
+                    last_error = error
+                expected.append(self.thrusts(tms) + [last_error])
             elif kind == "asym":
                 asymmetry = tms.check_asymmetry()
                 expected.append([asymmetry, 1.0 if asymmetry > self.limit else 0.0])
@@ -87,6 +95,44 @@ class EngineOracleTest(unittest.TestCase):
             self.assertEqual(len(want), len(got), step)
             for a, b in zip(want, got):
                 self.assertAlmostEqual(a, b, delta=1e-9, msg=step)
+
+    def test_the_pythons_autothrottle_never_settles_and_the_ports_does(self):
+        def fly(tms, engage, step):
+            speed, speeds = 440.0, []
+            tms.set_all_thrust(58.0)
+            engage()
+            for _ in range(1200):  # ten minutes at 2 Hz against the plant's speed response
+                step(speed)
+                thrust = sum(self.thrusts(tms)) / 2
+                speed += (150.0 + 5.0 * thrust - speed) / 20.0 * 0.5
+                speeds.append(speed)
+            return speeds[-240:]
+
+        tms = self.python()
+        last = fly(tms, lambda: tms.engage_autothrottle(400.0), lambda v: tms.update_autothrottle(v, 0.5))
+        self.assertGreater(max(last) - min(last), 30.0, "the Python's still swings in the last two minutes")
+
+        tool = subprocess.Popen([os.environ["FMOFP_ENGINE_TOOL"]], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                text=True, env=binary_env())
+
+        def ask(line):
+            tool.stdin.write(line + "\n")
+            tool.stdin.flush()
+            return floats(tool.stdout.readline().split())
+
+        try:
+            ask("set_all 58.0")
+            ask("engage 400.0")
+            speed, speeds = 440.0, []
+            for _ in range(1200):
+                thrust = sum(ask(f"update {speed!r} 0.5")[:2]) / 2
+                speed += (150.0 + 5.0 * thrust - speed) / 20.0 * 0.5
+                speeds.append(speed)
+        finally:
+            tool.stdin.close()
+            tool.wait(timeout=10)
+            tool.stdout.close()
+        self.assertLess(max(abs(s - 400.0) for s in speeds[-240:]), 1.0, "the port's holds the speed")
 
     def test_the_fuel_tanks_start_as_setup_aircraft_made_them(self):
         from FMOFP.Systems.engineManagement.fuelManagement.fuelControl import FuelTank

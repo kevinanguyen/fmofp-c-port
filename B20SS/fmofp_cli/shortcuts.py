@@ -50,7 +50,7 @@ SHORTCUTS = (
     Shortcut("nav", "FMSMessages.create_navigation_update_request", m.FmsNavUpdateCmd, {}, (), TARGET_FIELDS,
              "the FMS's navigation targets: altitude= airspeed= heading= vertical_speed="),
     Shortcut("autopilot", "FCSMessages.create_autopilot_request", m.FmsNavUpdateCmd, {}, (), TARGET_FIELDS,
-             "the autopilot's targets (the FMS's SET_AUTOPILOT, the same message as nav)"),
+             "the autopilot's targets, which it flies; disengage=1 releases those given, or all"),
     Shortcut("maneuver", "FMSMessages.create_maneuver_request", m.FmsManeuverCmd, {},
              ("maneuver", "dive_angle?"), (), "an FMS maneuver [dive angle deg]"),
     Shortcut("surface", "FCSMessages.create_control_surface_request", m.FcsSurfaceCmd, {},
@@ -156,7 +156,7 @@ def build(shortcut, args, parse_field):
     for name in shortcut.present:
         if name in values:
             values[f"{name}_present"] = True
-    if shortcut.present and not any(name in values for name in shortcut.present):
+    if shortcut.present and not values.get("disengage") and not any(name in values for name in shortcut.present):
         raise ValueError(f"do {shortcut.name}: give at least one of {', '.join(f'{n}=' for n in shortcut.present)}")
     if "requested_state" in names and "requested_state" not in values:
         # Mode 0 (NONE) asks the radar to stand by, as the radar window's OFF button does; any other mode operates.

@@ -113,7 +113,7 @@ TEST(ThrustManagerTest, SetThrustClampsAndTheAsymmetryIsMaxMinusMin) {
     EXPECT_TRUE(t.asymmetric());
 }
 
-TEST(ThrustManagerTest, TheAutothrottleIsThePythonsPiLoop) {
+TEST(ThrustManagerTest, TheAutothrottleIsAPiLoopOnTheAirspeed) {
     ThrustManager t;
     t.set_all(60.0);
     t.update_autothrottle(450.0, 0.5);
@@ -122,30 +122,19 @@ TEST(ThrustManagerTest, TheAutothrottleIsThePythonsPiLoop) {
     EXPECT_TRUE(t.autothrottle);
     t.update_autothrottle(450.0, 0.0);
     EXPECT_DOUBLE_EQ(60.0, t.thrust[0]) << "a no-op for dt 0";
-    // error 50: integral 25, delta 0.5 x 50 + 0.05 x 25 = 26.25 on the 60 average.
+    // error 50 from 0: delta 0.5 x 50 + 0.03 x 50 x 0.5 = 25.75 on the 60 average.
     t.update_autothrottle(450.0, 0.5);
-    EXPECT_DOUBLE_EQ(86.25, t.thrust[0]);
-    EXPECT_DOUBLE_EQ(86.25, t.thrust[1]);
-    EXPECT_DOUBLE_EQ(25.0, t.integral);
+    EXPECT_DOUBLE_EQ(85.75, t.thrust[0]);
+    EXPECT_DOUBLE_EQ(85.75, t.thrust[1]);
     EXPECT_DOUBLE_EQ(50.0, t.last_error);
-    // integral capped at 50: delta 27.5, the average 86.25 + 27.5 is clamped to 100.
+    // The same error again moves only the integral part: 0.03 x 50 x 0.5.
     t.update_autothrottle(450.0, 0.5);
-    EXPECT_DOUBLE_EQ(100.0, t.thrust[0]);
-    EXPECT_DOUBLE_EQ(50.0, t.integral);
-    t.update_autothrottle(450.0, 0.5);
-    EXPECT_DOUBLE_EQ(50.0, t.integral) << "the cap holds";
-    // error -20: integral 40, delta -10 + 2 = -8.
-    t.update_autothrottle(520.0, 0.5);
-    EXPECT_DOUBLE_EQ(92.0, t.thrust[0]);
-    EXPECT_DOUBLE_EQ(40.0, t.integral);
-    EXPECT_DOUBLE_EQ(-20.0, t.last_error);
-    t.disengage();
-    EXPECT_FALSE(t.autothrottle);
-    EXPECT_DOUBLE_EQ(0.0, t.target_kt);
-    t.update_autothrottle(100.0, 0.5);
-    EXPECT_DOUBLE_EQ(92.0, t.thrust[0]) << "the thrust stays where the autothrottle left it";
-    t.engage(300.0);
-    EXPECT_DOUBLE_EQ(0.0, t.integral) << "engaging resets the integrator";
+    EXPECT_DOUBLE_EQ(86.5, t.thrust[0]);
+    // On the target the thrust is taken back by the proportional part and then holds.
+    t.update_autothrottle(500.0, 0.5);
+    EXPECT_DOUBLE_EQ(61.5, t.thrust[0]);
+    t.update_autothrottle(500.0, 0.5);
+    EXPECT_DOUBLE_EQ(61.5, t.thrust[0]);
 }
 
 TEST(FuelSystemTest, TheBurnFollowsTheFuelLines) {
@@ -340,7 +329,7 @@ TEST(EngineManagementTest, TheFmsLeverCommandsTheEnginesUntilTheAutothrottleOwns
     em.step(nullptr, &slow, &in, kAutothrottleFrames - 1);
     EXPECT_DOUBLE_EQ(80.0, em.thrust_cmd().thrust_1) << "the PI loop runs at 2 Hz";
     em.step(nullptr, nullptr, &in, kAutothrottleFrames);
-    EXPECT_DOUBLE_EQ(100.0, em.thrust_cmd().thrust_1) << "80 + 26.25, clamped";
+    EXPECT_DOUBLE_EQ(100.0, em.thrust_cmd().thrust_1) << "80 + 25.75, clamped";
     EXPECT_DOUBLE_EQ(100.0, em.thrust_cmd().thrust_2);
     EXPECT_FALSE(em.thrust_cmd().asymmetric_thrust);
     // Without a fresh airspeed the loop does not run.
@@ -352,19 +341,18 @@ TEST(EngineManagementTest, TheFmsLeverCommandsTheEnginesUntilTheAutothrottleOwns
     const BcastFmsFlightData fast = airspeed(560.0);
     em.step(nullptr, &fast, &in, 3 * kAutothrottleFrames - 1);
     em.step(nullptr, nullptr, &in, 3 * kAutothrottleFrames);
-    // error -60 on the integral of 25 left from the first step: 25 - 30 = -5; delta -30 - 0.25 on the 60 average.
-    EXPECT_NEAR(60.0 - 30.25, em.thrust_cmd().thrust_1, 1e-9);
-    EXPECT_NEAR(-5.0, em.thrust().integral, 1e-9);
+    // error -60 after +50: delta 0.5 x -110 + 0.03 x -60 x 0.5 = -55.9 on the 60 average.
+    EXPECT_NEAR(60.0 - 55.9, em.thrust_cmd().thrust_1, 1e-9);
 
     em.command(simple(4, EngineCommand::AUTOTHROTTLE_DISENGAGE));
     EXPECT_EQ(CmdStatus::ACCEPTED, em.status().engine_cmd_status);
     em.step(nullptr, nullptr, &in, 100);
     EXPECT_FALSE(em.thrust_cmd().autothrottle_engaged);
     EXPECT_DOUBLE_EQ(0.0, em.status().autothrottle_target);
-    EXPECT_NEAR(29.75, em.thrust_cmd().thrust_1, 1e-9) << "the thrust stays where the autothrottle left it";
+    EXPECT_NEAR(4.1, em.thrust_cmd().thrust_1, 1e-9) << "the thrust stays where the autothrottle left it";
     l = lever(30);
     em.step(&l, nullptr, &in, 101);
-    EXPECT_NEAR(29.75, em.thrust_cmd().thrust_1, 1e-9) << "the lever is where it was: no new command";
+    EXPECT_NEAR(4.1, em.thrust_cmd().thrust_1, 1e-9) << "the lever is where it was: no new command";
     l = lever(40);
     em.step(&l, nullptr, &in, 102);
     EXPECT_DOUBLE_EQ(40.0, em.thrust_cmd().thrust_1) << "until it moves";
@@ -548,3 +536,28 @@ TEST(EngineManagementTest, StaleEngineDataDegradesButStaysHealthy) {
 }
 
 }  // namespace
+
+TEST(EngineAutopilot, AnEngagedAirspeedTakesTheAutothrottleAndReleasingItGivesItUp) {
+    fmofp::engine::EngineManagement em;
+    ASSERT_EQ(fmofp::Status::kOk, em.init());
+    fmofp::icd::FmsNavUpdateStatus t{};
+    em.follow_autopilot(t);
+    EXPECT_FALSE(em.thrust().autothrottle);
+    t.airspeed_engaged = true;
+    t.airspeed = 420.0;
+    em.follow_autopilot(t);
+    EXPECT_TRUE(em.thrust().autothrottle);
+    EXPECT_DOUBLE_EQ(420.0, em.thrust().target_kt);
+    fmofp::icd::EngCmd off{};
+    off.cmd_seq = 1;
+    off.command = fmofp::icd::EngineCommand::AUTOTHROTTLE_DISENGAGE;
+    em.command(off);
+    em.follow_autopilot(t);
+    EXPECT_FALSE(em.thrust().autothrottle) << "ENG_CMD has the last word until the target changes";
+    t.airspeed = 430.0;
+    em.follow_autopilot(t);
+    EXPECT_TRUE(em.thrust().autothrottle);
+    t.airspeed_engaged = false;
+    em.follow_autopilot(t);
+    EXPECT_FALSE(em.thrust().autothrottle);
+}

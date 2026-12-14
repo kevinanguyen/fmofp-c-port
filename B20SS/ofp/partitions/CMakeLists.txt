@@ -13,7 +13,7 @@ target_link_libraries(fmofp_rt_stub PRIVATE ofp::rt_process ofp::bc ofp::icd ofp
 
 # Flight control: the first ported partition. The logic is a library so the
 # tests can drive it frame by frame; fmofp_fcs puts it on the bus.
-add_library(ofp_fcs STATIC fcs/src/flight_control.cpp)
+add_library(ofp_fcs STATIC fcs/src/flight_control.cpp fcs/src/autopilot.cpp)
 add_library(ofp::fcs ALIAS ofp_fcs)
 add_dependencies(ofp_fcs ofp_icd_generate)
 target_include_directories(ofp_fcs PUBLIC fcs/include)

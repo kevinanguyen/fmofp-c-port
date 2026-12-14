@@ -607,3 +607,46 @@ TEST(FlightManagement, StaleSensorsDegradeButStayHealthy) {
 }
 
 }  // namespace
+
+TEST(FlightManagement, ATargetGivenIsFlownUntilDisengaged) {
+    fmofp::fms::FlightManagement fm;
+    ASSERT_EQ(fmofp::Status::kOk, fm.init());
+    fmofp::icd::FmsNavUpdateCmd c{};
+    c.cmd_seq = 1;
+    c.heading_present = true;
+    c.heading = 90.0;
+    c.altitude_present = true;
+    c.altitude = 22000.0;
+    fm.command_nav_update(c);
+    EXPECT_TRUE(fm.nav_update_status().heading_engaged);
+    EXPECT_TRUE(fm.nav_update_status().altitude_engaged);
+    EXPECT_FALSE(fm.nav_update_status().vertical_speed_engaged);
+    EXPECT_FALSE(fm.nav_update_status().airspeed_engaged);
+
+    c = fmofp::icd::FmsNavUpdateCmd{};
+    c.cmd_seq = 2;
+    c.vertical_speed_present = true;
+    c.vertical_speed = 1000.0;
+    c.airspeed_present = true;
+    c.airspeed = 420.0;
+    fm.command_nav_update(c);
+    EXPECT_FALSE(fm.nav_update_status().altitude_engaged) << "a vertical speed alone lets the altitude go";
+    EXPECT_TRUE(fm.nav_update_status().vertical_speed_engaged);
+    EXPECT_TRUE(fm.nav_update_status().airspeed_engaged);
+    EXPECT_TRUE(fm.nav_update_status().heading_engaged);
+
+    c = fmofp::icd::FmsNavUpdateCmd{};
+    c.cmd_seq = 3;
+    c.disengage = true;
+    c.heading_present = true;
+    fm.command_nav_update(c);
+    EXPECT_FALSE(fm.nav_update_status().heading_engaged);
+    EXPECT_TRUE(fm.nav_update_status().airspeed_engaged);
+    EXPECT_EQ(fmofp::icd::CmdStatus::COMPLETED, fm.nav_update_status().status);
+
+    c.cmd_seq = 4;
+    c.heading_present = false;
+    fm.command_nav_update(c);
+    EXPECT_FALSE(fm.nav_update_status().airspeed_engaged);
+    EXPECT_FALSE(fm.nav_update_status().vertical_speed_engaged);
+}

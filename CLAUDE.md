@@ -99,6 +99,9 @@ person may continue it in their next session; when it is green it is rebased ont
 ## 1. Current state (rewrite this block; keep it short and exact)
 
 - **2026-12-13: the goal is now a finished product** (Alee, section 8): the next work is `FINISHING_PLAN.md`, one item at a time, A before B. Licence GPL-3.0-or-later, release 2.0.0.
+- **2026-12-13 (later): finishing plan A1 done, ICD v1.33** (the autopilot flies heading, altitude, vertical speed and
+  airspeed; 166 message definitions, 56 relays). **The next ICD change takes v1.34.** Next: A2 (attitude commands and
+  maneuvers reach the aircraft).
 - **Branch** `port/cpp` on `origin` = github.com/kevinanguyen/fmofp-c-port (renamed from
   `fmofp` on 2026-11-04; the old URL redirects, new clones use the new name). HEAD: see
   `git log -1`. Last milestone: `c78d4af` unit 28 scenario engine + debug CLI, ICD v1.23 (2026-11-10, section 7; CI run
@@ -3982,6 +3985,13 @@ done before this file existed are condensed from the private session notes.
 - *What*: Alee asked for a licence that fits, a release number, and defined production (section 8). `LICENSE` is the GPL v3 text (copied from MSYS2's GCC), `NOTICE` carries the copyright and third-party parts; the README, the manual's legal chapter and `pyproject.toml` say so. The number is 2.0.0 (`FMOFP.__version__`, CMake, the manual's title; `test_release_number.py` holds them together). `FINISHING_PLAN.md` lists what stands between the code and the definition: chiefly that the autopilot, attitude commands and maneuvers move nothing.
 - *Corrected*: manual chapter 2 said the port keeps the storm tracker's fault; it does not (ICD README section 2).
 - *Nothing tagged or published.* Meter unchanged, 37.5 / 37.5 = 100 % (the finishing work is not in it).
+
+### 2026-12-13 - finishing plan A1: the autopilot flies its targets - ICD v1.33 - by Alee's agent
+- *What*: a target given to the FMS is now flown until disengaged: the FCS steers ailerons (heading) and elevator (altitude, vertical speed) in `fcs/autopilot.cpp`; the engine computer's autothrottle holds airspeed. Two relays of `FMS_NAV_UPDATE_STATUS`; `disengage` and four engaged bits in spare bits.
+- *Found on the way*: the ported autothrottle never settled (it integrated twice). Replaced by the velocity form of the same PI; departure in ICD README section 2, shown by `test_engine_oracle.py`.
+- *For A2*: attitude commands and maneuvers still only change the FMS's numbers. They can reach the aircraft the same way (a second FMS output the FCS steers to).
+- *Not done*: no engage controls or targets on the PFD or MFD (prompt and scenario only); no envelope limit by flight mode in the steering; no rudder.
+- *Tests and numbers*: `autopilot_test.cpp`, `test_autopilot_e2e.py` (90 s of flight: +45 deg, +1000 ft, -20 kt captured and held); the gate as in the commit. Meter unchanged, 37.5 / 37.5 = 100 %.
 
 ---
 

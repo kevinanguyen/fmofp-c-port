@@ -183,6 +183,10 @@ int main(int argc, char** argv) {
         if (take_fresh(terminal, cmd)) {
             em.command(cmd);
         }
+        icd::EngAutopilot targets{};
+        if (take_fresh(terminal, targets)) {
+            em.follow_autopilot(targets.payload);
+        }
         icd::EngFmsControl fms{};
         const bool have_fms = take_fresh(terminal, fms);
         icd::BcastFmsFlightData flight{};

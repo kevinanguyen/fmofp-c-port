@@ -44,6 +44,8 @@ constexpr std::uint32_t kSensorStaleFrames = 3;
 constexpr std::uint32_t kTerrainStaleFrames = 15;
 // BCAST_ENG_ENGINE_STATUS, the engine computer's status heard by broadcast, is 5 Hz.
 constexpr std::uint32_t kEngineStaleFrames = 30;
+// FCS_AUTOPILOT, the FMS's targets, is 5 Hz.
+constexpr std::uint32_t kAutopilotStaleFrames = 30;
 // FCS_PERF_STATUS.fuel_efficiency's largest encodable value.
 constexpr double kMaxFuelEfficiency = 65.535;
 
@@ -73,6 +75,10 @@ public:
     void step(const icd::BcastPlantSensors* sensors, const icd::FcsTerrain* terrain, const icd::BcastEngEngineStatus* engine,
               std::uint32_t frame) noexcept;
 
+    // The FCS_AUTOPILOT received this frame. While a heading is engaged the autopilot owns the ailerons, while
+    // an altitude or vertical speed is engaged it owns the elevator; a surface it lets go returns to neutral.
+    void autopilot(const icd::FmsNavUpdateStatus& targets, std::uint32_t frame) noexcept;
+
     // Commands, each applied only when its cmd_seq is new (ICD README section 5).
     void command_mode(const icd::FcsModeCmd& cmd) noexcept;
     void command_surface(const icd::FcsSurfaceCmd& cmd) noexcept;
@@ -101,6 +107,7 @@ public:
 private:
     void produce_outputs(bool sensors_valid, bool terrain_valid, bool engine_valid) noexcept;
     void invalidate_outputs() noexcept;
+    void fly_autopilot(bool sensors_valid, std::uint32_t frame) noexcept;
 
     icd::FcsStatus status_{};
     icd::FcsAttitude attitude_{};
@@ -116,6 +123,11 @@ private:
     icd::EngEngineStatus last_engine_{};
     bool have_engine_{false};
     std::uint32_t last_engine_frame_{0};
+    icd::FmsNavUpdateStatus targets_{};
+    bool have_targets_{false};
+    std::uint32_t last_target_frame_{0};
+    bool steering_roll_{false};
+    bool steering_pitch_{false};
     std::uint32_t self_test_started_{0};
     bool self_test_running_{false};
     bus::BuiltInTest bit_{};

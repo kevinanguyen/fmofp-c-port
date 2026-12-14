@@ -11,6 +11,7 @@ add_executable(ofp_tests
     osal_test.cpp
     remote_terminal_test.cpp
     schedule_test.cpp
+    autopilot_test.cpp
     bus_controller_test.cpp
     flight_control_test.cpp
     gps_solver_test.cpp

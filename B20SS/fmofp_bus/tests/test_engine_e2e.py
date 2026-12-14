@@ -177,15 +177,17 @@ class EngineEndToEndTest(unittest.TestCase):
                                                               status.autothrottle_engaged))
         self.assertEqual(TerminalState.NORMAL, status.state)
 
-        # Frame 160: the autothrottle to 500 kt at 450 kt: two PI steps take both engines to 100 %.
+        # Frame 160: the autothrottle to 500 kt at 450 kt. The first step adds 25.75 to the engines' average of
+        # 60 %, each later one 0.75 while the speed stays 50 kt short.
         cmd = self.last_in_window(framed, m.EngThrustCmd, 230, 260)
-        self.assertEqual((100.0, 100.0, True, False), (cmd.thrust_1, cmd.thrust_2, cmd.autothrottle_engaged,
-                                                       cmd.asymmetric_thrust))
+        self.assertEqual((True, False), (cmd.autothrottle_engaged, cmd.asymmetric_thrust))
+        self.assertEqual(cmd.thrust_1, cmd.thrust_2)
+        self.assertTrue(85.7 <= cmd.thrust_1 <= 90.3, cmd.thrust_1)
         status = self.last_in_window(framed, m.EngStatus, 210, 260)
         self.assertEqual((True, 500.0), (status.autothrottle_engaged, status.autothrottle_target))
         engines = self.last_in_window(framed, m.EngEngineStatus, 250, 260)
-        self.assertAlmostEqual(100.0, engines.thrust_1, delta=0.01)
-        self.assertAlmostEqual(98.0, engines.n1_2, delta=0.6)
+        self.assertAlmostEqual(cmd.thrust_1, engines.thrust_1, delta=1.6)
+        self.assertAlmostEqual(0.80 * engines.thrust_2 + 18, engines.n1_2, delta=0.6)
 
         # Frame 260: 1000 kg from the Center to Main Left, which has burned only a few kg: that much moves.
         status = self.last_in_window(framed, m.EngStatus, 265, FRAMES)
@@ -197,7 +199,7 @@ class EngineEndToEndTest(unittest.TestCase):
         self.assertGreaterEqual(fuel.transferred, 1.0)
         self.assertLess(fuel.total, 40000.0 - 5.0, "six seconds of burn")
         self.assertGreater(fuel.total, 40000.0 - 60.0)
-        self.assertAlmostEqual(2 * 100 * 42, fuel.burn_rate, delta=700.0, msg="the monitor's rate at full thrust")
+        self.assertAlmostEqual(2 * 89 * 42, fuel.burn_rate, delta=700.0, msg="the monitor's rate at that thrust")
         self.assertEqual((False, False), (fuel.transfer_left, fuel.transfer_right), "the policy had no cause")
 
         term = self.last_in_window(framed, m.TermStatus, 280, FRAMES, rt=m.EngStatus.RT)

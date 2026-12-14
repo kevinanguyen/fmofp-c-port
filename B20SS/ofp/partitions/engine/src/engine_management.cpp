@@ -74,7 +74,6 @@ void ThrustManager::engage(double target) noexcept {
     autothrottle = true;
     target_kt = target;
     last_error = 0.0;
-    integral = 0.0;
 }
 
 void ThrustManager::disengage() noexcept {
@@ -87,8 +86,8 @@ void ThrustManager::update_autothrottle(double airspeed_kt, double dt) noexcept 
         return;
     }
     const double error = target_kt - airspeed_kt;
-    integral = std::max(-kAutothrottleIntegralLimit, std::min(kAutothrottleIntegralLimit, integral + error * dt));
-    const double delta_pct = kAutothrottleKp * error + kAutothrottleKi * integral;
+    // The change of a PI output: kp times the change of the error, plus ki times the error.
+    const double delta_pct = kAutothrottleKp * (error - last_error) + kAutothrottleKi * error * dt;
     last_error = error;
     const double average = std::accumulate(thrust.begin(), thrust.end(), 0.0) / static_cast<double>(kEngines);
     set_all(average + delta_pct);
@@ -230,6 +229,7 @@ Status EngineManagement::init() noexcept {
     self_test_running_ = false;
     bit_.reset();
     mode_seq_ = bus::CommandSequence{};
+    autopilot_kt_ = 0.0;
     cmd_seq_ = bus::CommandSequence{};
     produce_outputs(false);
     return Status::kOk;
@@ -322,7 +322,7 @@ void EngineManagement::step(const icd::EngFmsControl* fms, const icd::BcastFmsFl
 
 bool EngineManagement::known_answer_test() noexcept {
     // ThrustManager: 150 % is held to 100, 40 points of asymmetry are asymmetric, and the PI step on a 50 kt
-    // error from 60 % gives 86.25 % (0.5 x 50 + 0.05 x 25). FuelSystem: Main Left at 9500 takes 500 kg of a
+    // error from 60 % gives 85.75 % (0.5 x 50 + 0.03 x 25). FuelSystem: Main Left at 9500 takes 500 kg of a
     // 1000 kg transfer from the Center. A wrong answer is a fault in this partition's own logic.
     ThrustManager t{};
     t.set_thrust(0, 150.0);
@@ -332,7 +332,7 @@ bool EngineManagement::known_answer_test() noexcept {
     t.set_all(60.0);
     t.engage(500.0);
     t.update_autothrottle(450.0, kAutothrottleDt);
-    const bool pi = std::fabs(t.thrust[0] - 86.25) < 1e-9 && std::fabs(t.thrust[1] - 86.25) < 1e-9;
+    const bool pi = std::fabs(t.thrust[0] - 85.75) < 1e-9 && std::fabs(t.thrust[1] - 85.75) < 1e-9;
     FuelSystem f{};
     f.init();
     f.set_level(0, 9500.0);
@@ -423,6 +423,24 @@ void EngineManagement::produce_outputs(bool engines_fresh) noexcept {
     status_.leak_suspected = f.leak_suspected;
     status_.engine_cmd_status = cmd_status_;
     status_.autothrottle_target = thrust_.autothrottle ? thrust_.target_kt : 0.0;
+}
+
+void EngineManagement::follow_autopilot(const icd::FmsNavUpdateStatus& targets) noexcept {
+    const double wanted = targets.airspeed_engaged && std::isfinite(targets.airspeed) ? targets.airspeed : 0.0;
+    if (std::fabs(wanted - autopilot_kt_) < 0.05) {
+        return;
+    }
+    autopilot_kt_ = wanted;
+    if (wanted <= 0.0) {
+        thrust_.disengage();
+        return;
+    }
+    // Nothing has commanded the engines yet: start from the thrust they are at, not from zero.
+    if (!commands_valid_ && have_engines_) {
+        thrust_.set_thrust(0, last_engines_.thrust_1);
+        thrust_.set_thrust(1, last_engines_.thrust_2);
+    }
+    thrust_.engage(wanted);
 }
 
 void EngineManagement::command_mode(const icd::EngModeCmd& cmd) noexcept {

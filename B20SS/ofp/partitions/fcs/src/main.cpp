@@ -184,6 +184,10 @@ int main(int argc, char** argv) {
         if (take_fresh(terminal, mode_cmd)) {
             fc.command_mode(mode_cmd);
         }
+        icd::FcsAutopilot targets{};
+        if (take_fresh(terminal, targets)) {
+            fc.autopilot(targets.payload, frame);
+        }
         icd::FcsSurfaceCmd surface_cmd{};
         if (take_fresh(terminal, surface_cmd)) {
             fc.command_surface(surface_cmd);

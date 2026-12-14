@@ -453,8 +453,19 @@ void FlightManagement::command_nav_update(const icd::FmsNavUpdateCmd& cmd) noexc
         return;
     }
     nav_update_status_.last_cmd_seq = cmd.cmd_seq;
+    const bool none = !cmd.altitude_present && !cmd.airspeed_present && !cmd.heading_present &&
+                      !cmd.vertical_speed_present;
+    if (cmd.disengage) {
+        // The targets named are no longer flown; none named releases them all.
+        nav_update_status_.altitude_engaged &= !(none || cmd.altitude_present);
+        nav_update_status_.airspeed_engaged &= !(none || cmd.airspeed_present);
+        nav_update_status_.heading_engaged &= !(none || cmd.heading_present);
+        nav_update_status_.vertical_speed_engaged &= !(none || cmd.vertical_speed_present);
+        nav_update_status_.status = CmdStatus::COMPLETED;
+        return;
+    }
     // No target present: nothing to apply, so not COMPLETED (C24.1, as in command_attitude).
-    if (!cmd.altitude_present && !cmd.airspeed_present && !cmd.heading_present && !cmd.vertical_speed_present) {
+    if (none) {
         nav_update_status_.status = CmdStatus::REJECTED_INVALID;
         return;
     }
@@ -464,6 +475,14 @@ void FlightManagement::command_nav_update(const icd::FmsNavUpdateCmd& cmd) noexc
         return;
     }
     apply_autopilot_targets(targets_, cmd);
+    // A target given is a target flown. A vertical speed with an altitude is the rate to reach it; alone it is
+    // held, and the altitude is let go.
+    if (cmd.altitude_present || cmd.vertical_speed_present) {
+        nav_update_status_.altitude_engaged = cmd.altitude_present;
+        nav_update_status_.vertical_speed_engaged = cmd.vertical_speed_present;
+    }
+    nav_update_status_.airspeed_engaged |= cmd.airspeed_present;
+    nav_update_status_.heading_engaged |= cmd.heading_present;
     nav_update_status_.status = CmdStatus::COMPLETED;
 }
 

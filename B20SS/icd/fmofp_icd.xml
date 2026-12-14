@@ -8,7 +8,7 @@
   bits="11-8" means (word >> 8) & 0xF. A field may span two consecutive words
   (word="3-4" bits="31-0", most significant word first) for one 32-bit value.
 -->
-<icd name="FMOFP MIL-STD-1553B Bus ICD" version_major="1" version_minor="32" status="DRAFT" date="2026-12-13">
+<icd name="FMOFP MIL-STD-1553B Bus ICD" version_major="1" version_minor="33" status="DRAFT" date="2026-12-13">
   <revision version="1.0-draft" date="2026-10-04" owner="Alee (TubAleeLo)" author="Claude, for Kevin Nguyen">First draft, derived from FMOFP/rtAddressConfig.xml and FMOFP/MIL_STD_1553B/message_schemas.py.</revision>
   <revision version="1.0-draft.2" date="2026-10-10" owner="Alee (TubAleeLo)" author="Claude, for Kevin Nguyen">Alee's answers 1-3: display addresses accepted; BIT merged into avionics (RT 1), FM fitness and SW configuration folded in as well; bus controller confirmed as its own process. RT 24-26 freed.</revision>
   <revision version="1.0-draft.3" date="2026-10-10" owner="Alee (TubAleeLo)" author="Claude, for Kevin Nguyen">Alee's answers 4-10: UDP transport accepted; legacy WEATHER mode dropped as unnecessary; every TBD value defined from the code that uses it; heading and yaw are true. Command parameters nothing consumed were removed.</revision>
@@ -22,6 +22,7 @@
   <revision version="1.7-draft" date="2026-10-25" owner="Kevin Nguyen" author="Claude, for Kevin Nguyen">Display data by broadcast. The radars' status, scan summary, guidance and product blocks, the flight computer's GCAS alerts and exceedances and the FMS's flight data, status and attitude status are relayed once each to address 31 (BCAST_*), and each display accepts the broadcast subaddresses it draws; a terminal stores a broadcast only on an accepted subaddress. The per-display copies of v1.5 and v1.6 (DSP_RDR_*, PFD_*, MFD_*) are removed. The broadcast map: subaddresses 1-10 the radar and flight-control band, 25-27 the flight-management band.</revision>
   <revision version="1.8-draft" date="2026-10-25" owner="Kevin Nguyen" author="Claude, for Kevin Nguyen">Engine management partition (RT 3). The plant runs the two engines of engineControlUnit.py and publishes their measurements (PLANT_ENGINE), following the engine computer's thrust command (ENG_THRUST_CMD, relayed to it as PLANT_THRUST_CMD). The engine computer receives the FMS thrust lever (ENG_FMS_CONTROL), the engine measurements (ENG_ENGINE_IN) and the FMS flight data by broadcast, runs thrustManagement.py's per-engine thrust, autothrottle and asymmetry logic and fuelControl.py's tanks, fuel lines, transfer policy and fuel monitor, takes ENG_CMD (thrust per engine, autothrottle, fuel transfer) and publishes ENG_STATUS, ENG_ENGINE_STATUS (broadcast to the MFD and to the flight control computer, whose FCS_PERF_STATUS fuel efficiency now comes from it) and ENG_FUEL_STATUS (broadcast to the MFD). The first subsystems to listen to broadcasts: RT 3 hears 31/25, RT 5 hears 31/18. The broadcast map gains the engine band, subaddresses 18-19. Enums engine_command, engine_select, fuel_tank.</revision>
   <revision version="1.32-draft" date="2026-12-13" owner="Kevin Nguyen" author="Claude, for Alee">The sensed flight state is one broadcast, BCAST_PLANT_SENSORS; FMS_FLIGHT_MODE_CMD moves to RT 12 SA 13.</revision>
+  <revision version="1.33-draft" date="2026-12-13" owner="Kevin Nguyen" author="Claude, for Alee">The autopilot flies its targets: FMS_NAV_UPDATE_CMD gains disengage, FMS_NAV_UPDATE_STATUS says which targets are flown and is relayed to the flight control computer (FCS_AUTOPILOT) and the engine computer (ENG_AUTOPILOT).</revision>
   <bus word_bits="16" byte_order="big-endian" bit_numbering="15=MSB" bit_rate_mbps="1"
        minor_frame_ms="20" minor_frames_per_major="50" rates_hz="50 10 5 1"
        broadcast_rt="31" status_sa="29" wraparound_sa="30" max_bus_load_percent="50"
@@ -967,7 +968,8 @@
       <field name="airspeed_present" word="0" bits="14" type="bool"/>
       <field name="heading_present" word="0" bits="13" type="bool"/>
       <field name="vertical_speed_present" word="0" bits="12" type="bool"/>
-      <field name="spare_0" word="0" bits="11-8" type="spare"/>
+      <field name="disengage" word="0" bits="11" type="bool" doc="1 = stop flying the targets whose present bit is 1, or all of them when no present bit is set"/>
+      <field name="spare_0" word="0" bits="10-8" type="spare"/>
       <field name="cmd_seq" word="0" bits="7-0" type="uint"/>
       <field name="altitude" word="1" bits="15-0" type="uint" lsb="1" units="ft" min="0" max="60000" doc="Limits from fmsControl.set_autopilot_targets"/>
       <field name="airspeed" word="2" bits="15-0" type="uint" lsb="1/10" units="kt" min="0" max="1500"/>
@@ -976,7 +978,11 @@
     </message>
     <message id="FMS_NAV_UPDATE_STATUS" rt="12" sa="17" dir="T" words="6" rate="5" title="Autopilot target status" replaces="fms_navigationUpdateResponse">
       <doc>The targets in force after fmsControl.set_autopilot_targets limited them: altitude 0-60000 ft, airspeed 100-1000 kt, heading wrapped to 0-360, vertical speed -8000 .. 6000 ft/min. Before any command they are the Python's initial targets: 30000 ft, 450 kt, 0 deg, 0 ft/min.</doc>
-      <field name="spare_0" word="0" bits="15-8" type="spare"/>
+      <field name="altitude_engaged" word="0" bits="15" type="bool" doc="1 = the autopilot flies this target (v1.33)"/>
+      <field name="airspeed_engaged" word="0" bits="14" type="bool"/>
+      <field name="heading_engaged" word="0" bits="13" type="bool"/>
+      <field name="vertical_speed_engaged" word="0" bits="12" type="bool" doc="1 alone = hold the vertical speed; with altitude_engaged = the rate to reach the altitude"/>
+      <field name="spare_0" word="0" bits="11-8" type="spare"/>
       <field name="last_cmd_seq" word="0" bits="7-0" type="uint"/>
       <field name="spare_1" word="1" bits="15-4" type="spare"/>
       <field name="status" word="1" bits="3-0" type="enum" enum="cmd_status" doc="Outcome of the last command"/>
@@ -1353,6 +1359,9 @@
     <message id="FCS_TERRAIN" rt="5" sa="16" dir="R" words="8" rate="10" title="Terrain clearance as received by the flight control computer" layout_of="RDR_TFR_GUIDANCE">
       <doc>The terrain-following radar's guidance, relayed. The ground collision avoidance function reads min_clearance when clearance_ssm is NORMAL and the message is fresh (stale after three periods, 0.3 s); otherwise it has no terrain clearance, as groundCollisionAvoidanceSys.py had none when the TFR gave it nothing.</doc>
     </message>
+    <message id="FCS_AUTOPILOT" rt="5" sa="13" dir="R" layout_of="FMS_NAV_UPDATE_STATUS" rate="5" title="Autopilot targets as received by the flight control computer">
+      <doc>FMS_NAV_UPDATE_STATUS relayed (v1.33): the flight control computer steers the ailerons to an engaged heading and the elevator to an engaged altitude or vertical speed. Stale after three periods (0.6 s), when it lets both go.</doc>
+    </message>
 
     <!-- ===== v1.8: the engines in the plant, and the engine management partition (RT 3): thrust, autothrottle, fuel ===== -->
     <message id="PLANT_ENGINE" rt="27" sa="6" dir="T" words="19" rate="10" title="Engine measurements from the plant">
@@ -1409,6 +1418,9 @@
     </message>
     <message id="ENG_FMS_CONTROL" rt="3" sa="11" dir="R" words="3" rate="5" title="FMS thrust lever as received by the engine computer" layout_of="FMS_CONTROL_STATUS">
       <doc>FMS_CONTROL_STATUS relayed: throttle_position is the thrust lever. A new position commands both engines (thrustManagement.set_all_thrust) unless the autothrottle is engaged, which owns the levers until disengaged; the afterburner bit is passed on in ENG_THRUST_CMD. In the Python the FMS's thrust and the thrust management system's per-engine values were separate numbers that nothing connected; here the lever drives the engines.</doc>
+    </message>
+    <message id="ENG_AUTOPILOT" rt="3" sa="17" dir="R" layout_of="FMS_NAV_UPDATE_STATUS" rate="5" title="Autopilot targets as received by the engine computer">
+      <doc>FMS_NAV_UPDATE_STATUS relayed (v1.33): an engaged airspeed target engages the autothrottle at it; releasing it disengages the autothrottle.</doc>
     </message>
     <message id="ENG_ENGINE_IN" rt="3" sa="12" dir="R" words="19" rate="10" title="Engine measurements as received by the engine computer" layout_of="PLANT_ENGINE">
       <doc>PLANT_ENGINE relayed. Stale after three periods (0.3 s), after which the engines read NO_COMPUTED_DATA and the terminal is DEGRADED.</doc>
@@ -2438,6 +2450,8 @@
     <relay from="DSP_RDR_TGT_CMD" to="RDR_TGT_MODE_CMD"/>
     <relay from="DSP_RDR_AEWC_CMD" to="RDR_AEWC_MODE_CMD"/>
     <relay from="RDR_TFR_GUIDANCE" to="FCS_TERRAIN"/>
+    <relay from="FMS_NAV_UPDATE_STATUS" to="FCS_AUTOPILOT"/>
+    <relay from="FMS_NAV_UPDATE_STATUS" to="ENG_AUTOPILOT"/>
     <relay from="PLANT_TERRAIN" to="RDR_TFR_TERRAIN"/>
     <relay from="RDR_WX_STATUS" to="BCAST_RDR_WX_STATUS"/>
     <relay from="RDR_WX_SCAN" to="BCAST_RDR_WX_SCAN"/>

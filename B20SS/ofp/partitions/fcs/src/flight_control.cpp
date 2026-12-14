@@ -1,5 +1,7 @@
 #include <fmofp/fcs/flight_control.hpp>
 
+#include <fmofp/fcs/autopilot.hpp>
+
 #include <algorithm>
 #include <cmath>
 
@@ -88,6 +90,11 @@ Status FlightControl::init() noexcept {
     bit_.reset();
     mode_seq_ = bus::CommandSequence{};
     surface_seq_ = bus::CommandSequence{};
+    targets_ = icd::FmsNavUpdateStatus{};
+    have_targets_ = false;
+    last_target_frame_ = 0;
+    steering_roll_ = false;
+    steering_pitch_ = false;
     return Status::kOk;
 }
 
@@ -157,6 +164,28 @@ void FlightControl::step(const icd::BcastPlantSensors* sensors, const icd::FcsTe
     } else {
         invalidate_outputs();
     }
+    fly_autopilot(fresh && status_.state == TerminalState::NORMAL, frame);
+}
+
+void FlightControl::autopilot(const icd::FmsNavUpdateStatus& targets, std::uint32_t frame) noexcept {
+    targets_ = targets;
+    have_targets_ = true;
+    last_target_frame_ = frame;
+}
+
+void FlightControl::fly_autopilot(bool sensors_valid, std::uint32_t frame) noexcept {
+    const bool heard = have_targets_ && frame - last_target_frame_ < kAutopilotStaleFrames;
+    const bool roll = heard && targets_.heading_engaged;
+    const bool pitch = heard && (targets_.altitude_engaged || targets_.vertical_speed_engaged);
+    const AutopilotDemand demand = sensors_valid ? autopilot_demand(last_sensors_, targets_) : AutopilotDemand{};
+    if (roll || steering_roll_) {
+        surfaces_.ailerons = roll ? demand.ailerons : 0.0;
+    }
+    if (pitch || steering_pitch_) {
+        surfaces_.elevator = pitch ? demand.elevator : 0.0;
+    }
+    steering_roll_ = roll;
+    steering_pitch_ = pitch;
 }
 
 bool FlightControl::known_answer_test() noexcept {
@@ -311,6 +340,12 @@ void FlightControl::command_surface(const icd::FcsSurfaceCmd& cmd) noexcept {
     double* slot = surface_slot(surfaces_, cmd.surface);
     if (slot == nullptr || !std::isfinite(cmd.position)) {
         surfaces_.last_cmd_status = icd::CmdStatus::REJECTED_INVALID;
+        return;
+    }
+    // A surface the autopilot is steering is not to be moved by hand: disengage first.
+    if ((cmd.surface == icd::ControlSurface::AILERONS && steering_roll_) ||
+        (cmd.surface == icd::ControlSurface::ELEVATOR && steering_pitch_)) {
+        surfaces_.last_cmd_status = icd::CmdStatus::REJECTED_STATE;
         return;
     }
     // Positions are percent of travel; fmsControl.set_control_surfaces clamps
