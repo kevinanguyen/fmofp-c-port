@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 
+#include <fmofp/bus/remote_terminal.hpp>
 #include <fmofp/bc/icd_schedule.hpp>
 #include <fmofp/bc/schedule.hpp>
 #include <fmofp/bus/command_word.hpp>
@@ -297,3 +298,9 @@ TEST(IcdSchedule, EveryLiveTerminalIsPolledAndTheBusStaysUnderBudget) {
 }
 
 }  // namespace
+
+TEST(SyncWord, TheTerminalsFirstAndLastFramesAreTheControllers) {
+    EXPECT_EQ(fmofp::bus::kSyncFirstFrame, fmofp::bc::encode_sync_word(0, 0));
+    EXPECT_EQ(fmofp::bus::kSyncLastFrame,
+              fmofp::bc::encode_sync_word(fmofp::bc::kMajorFrameModulus - 1U, fmofp::bc::kMinorFramesPerMajor - 1U));
+}

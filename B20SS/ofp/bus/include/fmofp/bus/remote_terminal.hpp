@@ -45,6 +45,14 @@ struct BitWord {
 Word encode_bit_word(const BitWord& bit) noexcept;
 BitWord decode_bit_word(Word w) noexcept;
 
+// The bus controller's first synchronise word, and the last before its count of major frames wraps round to it.
+constexpr Word kSyncFirstFrame = 0x0000;
+constexpr Word kSyncLastFrame = 0xFFF1;  // major 1023, minor 49
+
+// How many times this process's terminals have seen the bus controller start again: its first synchronise word
+// with another than the last before the wrap behind it.
+[[nodiscard]] std::uint32_t bus_epoch() noexcept;
+
 // ICD README section 5: a receiver acts on a command only when its cmd_seq
 // differs from the last one it processed, so resending is harmless. cmd_seq 0
 // is no command at all: a command subaddress nobody has loaded reads as zeros,
@@ -52,9 +60,15 @@ BitWord decode_bit_word(Word w) noexcept;
 struct CommandSequence {
     bool have_last{false};
     std::uint8_t last{0};
+    std::uint32_t epoch{0};  // the bus_epoch() `last` was taken in
 
     // True if `seq` is a new command; records it then.
     bool accept(std::uint8_t seq) noexcept {
+        if (epoch != bus_epoch()) {
+            // A controller started again numbers from its own count: the last number taken says nothing now.
+            epoch = bus_epoch();
+            have_last = false;
+        }
         if (seq == 0U || (have_last && seq == last)) {
             return false;
         }

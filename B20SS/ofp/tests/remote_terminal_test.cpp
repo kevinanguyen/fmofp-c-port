@@ -386,6 +386,27 @@ TEST_F(Rt, CarriesAGeneratedMessageEndToEnd) {
     EXPECT_EQ(0x2A, decoded.last_cmd_seq);
 }
 
+TEST_F(Rt, AControllerStartedAgainIsSeenByItsFirstSyncWord) {
+    const auto sync = [this](Word w) {
+        EXPECT_FALSE(run(mode_code(kBroadcastRt, false, kModeCodeSynchronizeWithData, {w})));
+    };
+    CommandSequence seq;
+    sync(fmofp::bus::kSyncFirstFrame);
+    EXPECT_TRUE(seq.accept(101));
+    const std::uint32_t epoch = fmofp::bus::bus_epoch();
+    sync(Word{1});
+    EXPECT_FALSE(seq.accept(101)) << "the same controller: the same number is the same command";
+    sync(fmofp::bus::kSyncLastFrame);
+    sync(fmofp::bus::kSyncFirstFrame);
+    EXPECT_EQ(epoch, fmofp::bus::bus_epoch()) << "the count's own wrap is no restart";
+    EXPECT_FALSE(seq.accept(101));
+    sync(Word{7});
+    sync(fmofp::bus::kSyncFirstFrame);
+    EXPECT_EQ(epoch + 1U, fmofp::bus::bus_epoch());
+    EXPECT_TRUE(seq.accept(101)) << "a new controller's 101 is a new command";
+    EXPECT_FALSE(seq.accept(101));
+}
+
 TEST(CommandSequenceRule, ActsOnlyOnAChangedNumber) {
     CommandSequence seq;
     EXPECT_FALSE(seq.accept(0)) << "0 is no command: an unloaded subaddress reads as zeros";

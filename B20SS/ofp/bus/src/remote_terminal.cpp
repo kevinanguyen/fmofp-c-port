@@ -1,6 +1,7 @@
 #include <fmofp/bus/remote_terminal.hpp>
 
 #include <algorithm>
+#include <atomic>
 #include <cstddef>
 #include <iterator>
 
@@ -9,6 +10,8 @@
 namespace fmofp::bus {
 
 namespace {
+
+std::atomic<std::uint32_t> g_bus_epoch{0};  // one bus to a process; atomic for the tests' terminals on threads
 
 constexpr unsigned kBitInProgressBit = 15U;
 constexpr unsigned kBitFailedBit = 14U;
@@ -45,6 +48,8 @@ const ModeCodeRule* find_rule(std::uint8_t code) noexcept {
 }
 
 }  // namespace
+
+std::uint32_t bus_epoch() noexcept { return g_bus_epoch.load(); }
 
 Word encode_bit_word(const BitWord& bit) noexcept {
     Word w = 0;
@@ -306,6 +311,9 @@ void RemoteTerminal::handle_mode_code(const CommandWord& cw, const Frame& in, Fr
             reset_pending_ = true;
             break;
         case kModeCodeSynchronizeWithData:
+            if (in.words[1] == kSyncFirstFrame && counters_.syncs > 0 && sync_word_ != kSyncLastFrame) {
+                ++g_bus_epoch;
+            }
             sync_word_ = in.words[1];
             sync_pending_ = true;
             ++counters_.syncs;

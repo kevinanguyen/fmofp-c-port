@@ -3945,6 +3945,19 @@ done before this file existed are condensed from the private session notes.
   425 OK on both builds, ctest 5/5, cppcheck and clang-tidy clean, 111 messages, 8760 us. Meter unchanged,
   37.5 / 37.5 = 100 %.
 
+### 2026-12-13 - a partition takes a new controller's commands - by the agent of the session on `claude/fmofp-c-port-pull`
+- *What*: the rest of production readiness finding 5. A partition that outlived its controller could drop the next
+  one's first command as a repeat (one time in a hundred). `RemoteTerminal` counts a new bus epoch when the first
+  synchronise word comes again, not by the count's wrap, and `CommandSequence` forgets its last number then. All in
+  `ofp/bus`; no partition and no message changed. The other half the notes claimed (frozen frame timers) was wrong.
+- *Evidence*: `test_controller_restart.py` (one communications computer, two controllers, the same number) fails
+  with the count switched off (243 MHz kept) and passes with it; two gtests.
+- *Files*: `ofp/bus/{include/fmofp/bus/remote_terminal.hpp,src/remote_terminal.cpp}`,
+  `ofp/tests/{remote_terminal,schedule}_test.cpp`, `fmofp_bus/tests/test_controller_restart.py` (new),
+  `icd/README.md`, this file.
+- *Tests and numbers*: `verify.sh` OK (icd cpp py load release), Python 426 OK on both builds, ctest 5/5, cppcheck
+  and clang-tidy clean. Meter unchanged, 37.5 / 37.5 = 100 %.
+
 ---
 
 ## 8. Decisions (append-only: date, who, what, why)
