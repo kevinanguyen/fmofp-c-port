@@ -290,6 +290,23 @@ def prune_spatial_grid(displays, grid):
     return len(dead)
 
 
+def prune_coordinator_timestamps(coordinator):
+    """Drops the coordinator's time stamp of every reading it no longer holds; returns how many were dropped.
+
+    The frozen coordinator forgets a stamp only when a reading expires while still stored; one that a new scan
+    replaced first kept its stamp for good (about 750 a minute in the radar window).
+    """
+    with coordinator._lock:
+        held = {item.get("id")
+                for store in coordinator._data_store.values()
+                for name in ("current", "backup")
+                for item in store.get(name, [])}
+        gone = [data_id for data_id in coordinator._timestamps if data_id not in held]
+        for data_id in gone:
+            del coordinator._timestamps[data_id]
+    return len(gone)
+
+
 def periodic_cleanup(display, *args, **kwargs):
     """In place of WeatherRadarDisplay._periodic_cleanup (its five-second timer): the frozen sweep, then the
     colours and the spatial grid entries it leaves behind."""
@@ -300,6 +317,9 @@ def periodic_cleanup(display, *args, **kwargs):
         grid = getattr(display, "_spatial_grid", None)
         if grid is not None:
             prune_spatial_grid(_displays, grid)
+        from FMOFP.Interfaces.userInterface.displays.radar.radar_display_data_coordinator import (
+            get_radar_display_data_coordinator)
+        prune_coordinator_timestamps(get_radar_display_data_coordinator())
     except Exception as error:  # a display must never stop repainting for the sake of a table
         if "prune" not in _reported:
             _reported.add("prune")

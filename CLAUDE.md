@@ -3973,6 +3973,10 @@ done before this file existed are condensed from the private session notes.
 - *Still the humans'*: who may be given an archive (the proprietary `LICENSE`; PyQt6 is GPL and is not bundled, the user installs it), and the release number (the programs say 0.1.0; the frozen application's tag is v1.2.0).
 - *Lesson*: Windows may refuse to delete a just-run program for a moment (seen in three runs of eight): a test that runs a program in a temporary folder passes `ignore_cleanup_errors=True`.
 
+### 2026-12-13 - the radar coordinator's time stamps; the readiness report brought up to date - by Alee's agent
+- *What*: the frozen radar data coordinator keeps a time stamp for every reading a scan replaced before it expired (about 750 a minute in the radar window). `weather_fast.prune_coordinator_timestamps` drops them from the port's five-second cleanup. `PRODUCTION_READINESS.md` opens with where each of its findings stands.
+- *Tests and numbers*: `verify.sh` OK (icd cpp py load release), Python 429 OK on both builds, cppcheck and clang-tidy clean. Meter unchanged, 37.5 / 37.5 = 100 %.
+
 ---
 
 ## 8. Decisions (append-only: date, who, what, why)

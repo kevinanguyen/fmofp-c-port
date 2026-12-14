@@ -254,6 +254,19 @@ class WeatherParticlesTest(unittest.TestCase):
         self.assertEqual(4, len(self.display._particle_colors["precipitation"]))
         self.assertEqual(5, len(self.display._particle_colors["vil"]))
 
+    def test_the_coordinators_stamps_of_replaced_readings_are_dropped(self):
+        from FMOFP.Interfaces.userInterface.displays.radar.radar_display_data_coordinator import (
+            RadarDisplayDataCoordinator)
+        coordinator = RadarDisplayDataCoordinator()
+        coordinator._data_store["vil"]["current"] = [{"id": "vil_1"}]
+        coordinator._data_store["vil"]["backup"] = [{"id": "vil_2"}]
+        coordinator._timestamps.update({"vil_0": 1.0, "vil_1": 2.0, "vil_2": 3.0})
+        coordinator.cleanup_expired()  # the frozen sweep: vil_1 has expired, vil_0 is not stored any more
+        self.assertIn("vil_0", coordinator._timestamps, "if the frozen sweep drops it, the pruning can go")
+        self.assertEqual(1, weather_fast.prune_coordinator_timestamps(coordinator))
+        self.assertNotIn("vil_0", coordinator._timestamps)
+        self.assertIn("vil_2", coordinator._timestamps, "a backup reading keeps its stamp")
+
     def test_a_failure_in_the_pruning_does_not_stop_the_sweep(self):
         weather_fast._reported.clear()
         with mock.patch.object(weather_fast, "prune_particle_colors", side_effect=ValueError("no table today")):

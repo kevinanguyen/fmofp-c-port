@@ -3,6 +3,30 @@
 Branch analysed: `port/cpp` at `583f96e` (2026-12-03), working copy `port/cpp-main-fixes` (no commits yet).
 Date: 2026-12-05.
 
+## Status on 2026-12-13
+
+The analysis below is as written on 2026-12-05. Where each finding stands now:
+
+| Finding | Now |
+|---|---|
+| 1 What "production" means | **Open, Kevin and Alee** |
+| 2 Licence beside PyQt6 | **Open, needs someone with authority.** The release archive bundles no PyQt6 |
+| 3 Empty FMS commands | Fixed |
+| 4 BIT can never fail | Fixed (2026-12-10). The fitness check's equality is left as the example intern ticket |
+| 5 Nothing recovers | Fixed: a dead partition is started again, a partition leaves a lost controller, and takes a new one's commands |
+| 6 Reserved UDP ports | Fixed |
+| 7 Timing headroom | Worst minor frame 7512 of 10000 us (was 8760). Not done: a minimum machine specification; Windows gives no timing guarantee |
+| 8 Command port access | Terminals obey only the controller; the command port can ask for a key (off unless `FMOFP_BUS_KEY` is set) |
+| 9, 10, 11 CI | Fixed: a Windows job, the port's tests on five Pythons, ruff over all of `B20SS` |
+| 12 Checkout looks dirty | Fixed |
+| 13 Flaky tests | Much reduced; timing tests can still fail on a busy machine |
+| 14 Releases | `B20SS/package.py` builds an archive. No release is published, and the release number is undecided |
+| 15 89 MB of bundled packages | **Open** (ties to 2) |
+| 16 README | Fixed |
+| 17 Frozen Python cannot be fixed | **Open, Kevin and Alee**; display faults are repaired from the port's side |
+| 18 Decisions waiting | The optimised build is in the gate. The ticket draft and issues on the fork are **open** |
+| 19 Functions a full simulator needs | **Open** (ICD README section 12) |
+
 ## Summary
 
 The C++ port has a strong engineering base:
