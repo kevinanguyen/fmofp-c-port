@@ -149,6 +149,8 @@ ofp/build/<preset>/partitions/fmofp_stores --port-base 53000
 ofp/build/<preset>/bc/fmofp_bc --rt 27 --rt 5 --rt 7 --rt 12 --rt 9 --rt 3 --rt 6 --rt 2 --rt 22 --rt 10 --rt 8 --rt 21 --rt 4 --rt 19 --rt 20 --rt 23 --rt 1 --rt 26 --rt 28 --port-base 53000 --report
 ```
 
+A release to hand on: after the optimised build, `py package.py` (from `B20SS/`) writes `dist/fmofp-<release>-<commit>-<system>.zip`: the programs, the Python that runs beside them and a manifest of SHA-256 sums, no tests and no compiler needed to run it. It publishes nothing.
+
 Set `FMOFP_BUS_KEY` to a word of your own, in the shell that starts the aircraft and in any shell that runs a client, and the command port refuses clients without it (ICD README section 7).
 
 The controller polls the plant's `PLANT_SENSORS` 50 times a second and relays it

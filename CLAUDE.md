@@ -3968,6 +3968,11 @@ done before this file existed are condensed from the private session notes.
 - *Decided by the agent, either human may change it*: off by default, so no script, test or SSTR changes.
 - *Tests and numbers*: `verify.sh` OK (icd cpp py load release), Python 427 OK on both builds, ctest 5/5, cppcheck and clang-tidy clean. Meter unchanged, 37.5 / 37.5 = 100 %.
 
+### 2026-12-13 - a release archive - by Alee's agent
+- *What*: `B20SS/package.py` zips the built programs (with the three MinGW libraries on Windows), the tracked Python without its tests, the documents and a SHA-256 manifest into `dist/` (ignored by git). It refuses a dirty tree or programs from another commit. `test_package.py` unpacks one and checks it. No tag or release was published.
+- *Still the humans'*: who may be given an archive (the proprietary `LICENSE`; PyQt6 is GPL and is not bundled, the user installs it), and the release number (the programs say 0.1.0; the frozen application's tag is v1.2.0).
+- *Lesson*: Windows may refuse to delete a just-run program for a moment (seen in three runs of eight): a test that runs a program in a temporary folder passes `ignore_cleanup_errors=True`.
+
 ---
 
 ## 8. Decisions (append-only: date, who, what, why)
