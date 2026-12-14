@@ -167,6 +167,11 @@ private:
     // held the Python's idle flight-control object's rates.
     [[nodiscard]] Attitude current_attitude() const noexcept;
     void hold_attitude(const AttitudeRequest& request) noexcept;
+    // Holds what the request names and flies it (FMS_ATTITUDE_STATUS's *_engaged bits); axes it does not name keep
+    // what they hold. The autopilot lets go of an axis taken here, and takes it back the same way: the last command
+    // owns the axis.
+    void engage_attitude(const AttitudeRequest& request) noexcept;
+    void release_attitude(bool roll, bool pitch, bool yaw) noexcept;
     void produce_outputs(std::uint32_t frame) noexcept;
     void fill_compass_rose(icd::FmsFlightData& d) const noexcept;
 

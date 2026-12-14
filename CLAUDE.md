@@ -100,8 +100,9 @@ person may continue it in their next session; when it is green it is rebased ont
 
 - **2026-12-13: the goal is now a finished product** (Alee, section 8): the next work is `FINISHING_PLAN.md`, one item at a time, A before B. Licence GPL-3.0-or-later, release 2.0.0.
 - **2026-12-13 (later): finishing plan A1 done, ICD v1.33** (the autopilot flies heading, altitude, vertical speed and
-  airspeed; 166 message definitions, 56 relays). **The next ICD change takes v1.34.** Next: A2 (attitude commands and
-  maneuvers reach the aircraft).
+  airspeed; 166 message definitions, 56 relays).
+- **2026-12-14: finishing plan A2 done, ICD v1.34** (attitude commands and maneuvers are flown and held until released;
+  167 message definitions, 57 relays). **The next ICD change takes v1.35.** Next: A3 (the autopilot follows the route).
 - **Branch** `port/cpp` on `origin` = github.com/kevinanguyen/fmofp-c-port (renamed from
   `fmofp` on 2026-11-04; the old URL redirects, new clones use the new name). HEAD: see
   `git log -1`. Last milestone: `c78d4af` unit 28 scenario engine + debug CLI, ICD v1.23 (2026-11-10, section 7; CI run
@@ -3993,6 +3994,12 @@ done before this file existed are condensed from the private session notes.
 - *Not done*: no engage controls or targets on the PFD or MFD (prompt and scenario only); no envelope limit by flight mode in the steering; no rudder.
 - *Tests and numbers*: `autopilot_test.cpp`, `test_autopilot_e2e.py` (90 s of flight: +45 deg, +1000 ft, -20 kt captured and held); the gate as in the commit. Meter unchanged, 37.5 / 37.5 = 100 %.
 
+### 2026-12-14 - finishing plan A2: attitude commands and maneuvers reach the aircraft - ICD v1.34 - by Alee's agent
+- *What*: `FMS_ATTITUDE_STATUS` gained engaged bits and is relayed to the FCS (`FCS_ATTITUDE_HOLD`, 5/17), which steers ailerons, elevator and rudder to the held attitude; `FMS_ATTITUDE_CMD` `disengage` releases. The last command owns an axis, between this and the autopilot; the FMS decides, so the FCS needs no priority rule beyond the hold first.
+- *Found on the way*: a break turn's yaw rate outlived a command levelling the wings (the old FMS gtest caught it): a new roll now ends a rate held on its own.
+- *Not done*: maneuvers are held attitudes, not sequences; nothing recovers a held dive; no display control or indication of what is held (prompt only).
+- *Tests*: four FMS and two autopilot gtests, `test_attitude_e2e.py` (40 s of flight); gate as in the commit.
+
 ---
 
 ## 8. Decisions (append-only: date, who, what, why)
@@ -4365,6 +4372,7 @@ done before this file existed are condensed from the private session notes.
   its row in the ICD README section 2.
 - 2026-12-13, Alee: "Production means a finished product with fully functioning code based on the user manual and anything else applicable to a Flight Management Operating Flight Program." So section 4.5 (keep the Python's quirks, they are future tickets) no longer holds for faults that stop a function working: they are fixed, as departures recorded in the ICD README section 2. The work list is `FINISHING_PLAN.md`. Kevin has not been asked; the intern tickets drawn from kept faults are affected, the planted-fault SSTRs are not. The frozen Python stays unedited unless the humans say otherwise.
 - 2026-12-13, Alee ("change the license to something appropriate", "update the release number"), choices by Alee's agent: GPL-3.0-or-later, because the displays are built on PyQt6 (GPL v3); release 2.0.0, after the application's 1.2.0. Kevin and Derek have code here and have not yet agreed to the licence.
+- 2026-12-14, Alee ("Yes, start A2"), design by Alee's agent (either human may change it): an attitude command or maneuver is held until released; the last command owns an axis, between attitude and autopilot; a flight mode change re-limits what is held.
 
 ---
 

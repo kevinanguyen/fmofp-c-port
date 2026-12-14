@@ -88,6 +88,38 @@ While the autopilot steers, `do surface AILERON` (heading) or `do surface ELEVAT
 refused: release it first. `msg FMS_NAV_UPDATE_STATUS` shows the targets and which are engaged. It needs the flight
 dynamics model, which the demo flies; with `--walk` the aircraft ignores its surfaces.
 
+### Attitude commands and maneuvers
+
+An attitude command or a maneuver is flown, and held until it is released:
+
+| Held | Flown with |
+|---|---|
+| `roll` (deg) | ailerons; `roll_rate` limits how fast |
+| `pitch` (deg) | elevator; `pitch_rate` limits how fast |
+| `yaw` (deg true) | rudder; `yaw_rate` limits how fast, and alone is a turn rate held |
+
+```
+fmofp> do attitude roll=-20 pitch=5
+fmofp> do maneuver BREAK_RIGHT
+fmofp> do attitude roll=0 pitch=0
+fmofp> do attitude disengage=1
+```
+
+The flight mode's envelope limits what is held, and a tighter mode selected later limits it again. A command names only
+some axes; the others keep what they hold. A `roll_rate` or `pitch_rate` with no angle rolls or pitches to the mode's
+limit at that rate. Naming `roll` also ends a maneuver's turn rate. `disengage=1` releases the axes named, or all; a
+released surface returns to neutral, so the aircraft keeps the bank and pitch it has (the flight model does not level
+itself).
+
+The last command owns an axis: an attitude command releases the autopilot's heading (roll or yaw) or altitude and
+vertical speed (pitch), and an autopilot target releases the held attitude the same way. A held surface refuses
+`do surface`.
+
+A maneuver is a held attitude, not an aerobatic sequence: DEFENSIVE_SPLIT_S rolls and lowers the nose only as far as
+the flight mode allows. Nothing recovers from a held dive: the ground collision alerts warn, and the flight model
+limits pitch to -15..+25 degrees. `msg FMS_ATTITUDE_STATUS` shows what is held. As with the autopilot, this needs the
+flight dynamics model.
+
 ## 10.5 Engine management and fuel (RT 3)
 
 The autothrottle (PI), thrust asymmetry, the three tanks with the centre tank's top-up policy, transfers, low, critical

@@ -15,7 +15,7 @@ sections 2 (faults kept) and 12 (backlog), and the code.
 | # | Today | Finished | Size |
 |---|---|---|---|
 | A1 | ~~Autopilot targets are stored and reported; nothing steers~~ | **Done 2026-12-13** (ICD v1.33): the autopilot flies them through the flight control computer and the autothrottle | 2 |
-| A2 | Attitude commands and maneuvers change the FMS's own numbers; the aircraft does not move | They reach the flight control computer and the aircraft | 1 |
+| A2 | ~~Attitude commands and maneuvers change the FMS's own numbers; the aircraft does not move~~ | **Done 2026-12-14** (ICD v1.34): held and flown by the flight control computer until released | 1 |
 | A3 | The route is only measured (distance, time to go) | The autopilot can follow the flight plan, waypoint to waypoint | 1.5 |
 | A4 | The flight surfaces terminal's control laws push the wrong way and nothing flies its positions | Signs corrected, loop closed, trim moves a surface | 1.5 |
 | A5 | The gear is commanded but never moves; the flight model is opt-in (`--dynamics`) | Gear transits and is sensed; the flight model is the normal aircraft | 1 |

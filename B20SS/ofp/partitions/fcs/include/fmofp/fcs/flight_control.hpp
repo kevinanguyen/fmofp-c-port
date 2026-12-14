@@ -46,6 +46,8 @@ constexpr std::uint32_t kTerrainStaleFrames = 15;
 constexpr std::uint32_t kEngineStaleFrames = 30;
 // FCS_AUTOPILOT, the FMS's targets, is 5 Hz.
 constexpr std::uint32_t kAutopilotStaleFrames = 30;
+// FCS_ATTITUDE_HOLD, the attitude the FMS holds, is 10 Hz.
+constexpr std::uint32_t kHoldStaleFrames = 15;
 // FCS_PERF_STATUS.fuel_efficiency's largest encodable value.
 constexpr double kMaxFuelEfficiency = 65.535;
 
@@ -78,6 +80,9 @@ public:
     // The FCS_AUTOPILOT received this frame. While a heading is engaged the autopilot owns the ailerons, while
     // an altitude or vertical speed is engaged it owns the elevator; a surface it lets go returns to neutral.
     void autopilot(const icd::FmsNavUpdateStatus& targets, std::uint32_t frame) noexcept;
+    // The FCS_ATTITUDE_HOLD received this frame. A held axis owns its surface (ailerons, elevator, rudder) over the
+    // autopilot, which the FMS has let go of by then.
+    void attitude_hold(const icd::FmsAttitudeStatus& hold, std::uint32_t frame) noexcept;
 
     // Commands, each applied only when its cmd_seq is new (ICD README section 5).
     void command_mode(const icd::FcsModeCmd& cmd) noexcept;
@@ -128,6 +133,10 @@ private:
     std::uint32_t last_target_frame_{0};
     bool steering_roll_{false};
     bool steering_pitch_{false};
+    bool steering_yaw_{false};
+    icd::FmsAttitudeStatus hold_{};
+    bool have_hold_{false};
+    std::uint32_t last_hold_frame_{0};
     std::uint32_t self_test_started_{0};
     bool self_test_running_{false};
     bus::BuiltInTest bit_{};

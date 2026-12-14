@@ -23,6 +23,11 @@ double turn_to(double target, double heading) noexcept {
     return error;
 }
 
+// The most travel a commanded rate allows, within the surface's own limit.
+double travel(bool rate_given, double rate, double dps_per_pct, double most) noexcept {
+    return rate_given ? std::min(most, std::fabs(rate) / dps_per_pct) : most;
+}
+
 }  // namespace
 
 AutopilotDemand autopilot_demand(const icd::PlantSensors& s, const icd::FmsNavUpdateStatus& targets) noexcept {
@@ -43,6 +48,25 @@ AutopilotDemand autopilot_demand(const icd::PlantSensors& s, const icd::FmsNavUp
         const double along = std::max(kMinSteeringKt, s.airspeed) * kFpmPerKt;
         const double pitch = limit(std::asin(limit(rate / along, 1.0)) * kDegPerRad, kMaxPitchDeg);
         out.elevator = limit((pitch - s.pitch) * kElevatorPerPitchDeg, kMaxElevatorPct);
+    }
+    return out;
+}
+
+AutopilotDemand attitude_demand(const icd::PlantSensors& s, const icd::FmsAttitudeStatus& hold) noexcept {
+    AutopilotDemand out{};
+    if (hold.roll_engaged && usable(s.roll_ssm, s.roll)) {
+        const double most = travel(hold.roll_rate_engaged, hold.roll_rate, kRollDpsPerPct, kMaxAileronPct);
+        out.ailerons = limit((hold.roll - s.roll) * kAileronPerBankDeg, most);
+    }
+    if (hold.pitch_engaged && usable(s.pitch_ssm, s.pitch)) {
+        const double most = travel(hold.pitch_rate_engaged, hold.pitch_rate, kPitchDpsPerPct, kMaxElevatorPct);
+        out.elevator = limit((hold.pitch - s.pitch) * kElevatorPerPitchDeg, most);
+    }
+    if (hold.yaw_engaged && usable(s.heading_ssm, s.heading)) {
+        const double most = travel(hold.yaw_rate_engaged, hold.yaw_rate, kYawDpsPerPct, kMaxRudderPct);
+        out.rudder = limit(turn_to(hold.yaw, s.heading) * kRudderPerYawDeg, most);
+    } else if (!hold.yaw_engaged && hold.yaw_rate_engaged) {
+        out.rudder = limit(hold.yaw_rate / kYawDpsPerPct, kFullRudderPct);
     }
     return out;
 }

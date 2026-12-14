@@ -6,12 +6,14 @@
 
 namespace {
 
+using fmofp::fcs::attitude_demand;
 using fmofp::fcs::autopilot_demand;
 using fmofp::fcs::FlightControl;
 using fmofp::icd::BcastPlantSensors;
 using fmofp::icd::CmdStatus;
 using fmofp::icd::ControlSurface;
 using fmofp::icd::FcsSurfaceCmd;
+using fmofp::icd::FmsAttitudeStatus;
 using fmofp::icd::FmsNavUpdateStatus;
 using fmofp::icd::PlantSensors;
 using fmofp::icd::Ssm;
@@ -126,6 +128,65 @@ TEST(Autopilot, SilentTargetsAndSilentSensorsLeaveTheSurfaceNeutral) {
     EXPECT_DOUBLE_EQ(30.0, fc.surfaces().ailerons);
     fc.step(&s, nullptr, nullptr, 1 + fmofp::fcs::kAutopilotStaleFrames);
     EXPECT_DOUBLE_EQ(0.0, fc.surfaces().ailerons) << "the FMS stopped saying";
+}
+
+TEST(AttitudeHold, OnlyEngagedAxesAreSteeredAndARateLimitsTheTravel) {
+    FmsAttitudeStatus h{};
+    h.roll = 25.0;
+    h.pitch = 10.0;
+    h.yaw = -20.0;  // 340, ten degrees left of the nose at 350
+    auto d = attitude_demand(level(), h);
+    EXPECT_DOUBLE_EQ(0.0, d.ailerons);
+    EXPECT_DOUBLE_EQ(0.0, d.elevator);
+    EXPECT_DOUBLE_EQ(0.0, d.rudder);
+    h.roll_engaged = true;
+    h.pitch_engaged = true;
+    h.yaw_engaged = true;
+    d = attitude_demand(level(), h);
+    EXPECT_DOUBLE_EQ(25.0, d.ailerons);
+    EXPECT_DOUBLE_EQ(15.0, d.elevator);
+    EXPECT_DOUBLE_EQ(-20.0, d.rudder);
+    h.roll_rate_engaged = true;
+    h.roll_rate = -9.0;
+    EXPECT_DOUBLE_EQ(7.5, attitude_demand(level(), h).ailerons) << "9 deg/s is 7.5 percent; the sign is the angle's";
+    h.yaw_engaged = false;
+    h.yaw_rate_engaged = true;
+    h.yaw_rate = 3.0;
+    EXPECT_DOUBLE_EQ(10.0, attitude_demand(level(), h).rudder) << "a yaw rate alone is held";
+}
+
+TEST(AttitudeHold, TheFlightComputerFliesItOverTheAutopilotAndLetsGoAtNeutral) {
+    FlightControl fc;
+    ASSERT_EQ(fmofp::Status::kOk, fc.init());
+    BcastPlantSensors s{};
+    s.payload = level();
+    FmsNavUpdateStatus t{};
+    t.heading_engaged = true;
+    t.heading = 90.0;
+    FmsAttitudeStatus h{};
+    h.roll_engaged = true;
+    h.roll = -15.0;
+    h.yaw_rate_engaged = true;
+    h.yaw_rate = 3.0;
+    fc.autopilot(t, 1);
+    fc.attitude_hold(h, 1);
+    fc.step(&s, nullptr, nullptr, 1);
+    EXPECT_DOUBLE_EQ(-15.0, fc.surfaces().ailerons);
+    EXPECT_DOUBLE_EQ(10.0, fc.surfaces().rudder);
+
+    FcsSurfaceCmd c{};
+    c.cmd_seq = 1;
+    c.surface = ControlSurface::RUDDER;
+    c.position = 5.0;
+    fc.command_surface(c);
+    EXPECT_EQ(CmdStatus::REJECTED_STATE, fc.surfaces().last_cmd_status);
+
+    fc.step(&s, nullptr, nullptr, 1 + fmofp::fcs::kHoldStaleFrames);
+    EXPECT_DOUBLE_EQ(30.0, fc.surfaces().ailerons) << "the hold went silent: the autopilot's heading remains";
+    EXPECT_DOUBLE_EQ(0.0, fc.surfaces().rudder);
+    c.cmd_seq = 2;
+    fc.command_surface(c);
+    EXPECT_EQ(CmdStatus::COMPLETED, fc.surfaces().last_cmd_status);
 }
 
 }  // namespace

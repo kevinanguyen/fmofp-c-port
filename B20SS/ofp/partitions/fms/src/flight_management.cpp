@@ -391,6 +391,86 @@ void FlightManagement::hold_attitude(const AttitudeRequest& request) noexcept {
     attitude_status_.yaw_rate_limited = l.yaw_rate_limited;
 }
 
+void FlightManagement::engage_attitude(const AttitudeRequest& request) noexcept {
+    const FlightProfile& p = profile(status_.flight_mode);
+    const icd::FmsAttitudeStatus& s = attitude_status_;
+    const bool roll = request.roll_present || request.roll_rate_present;
+    const bool pitch = request.pitch_present || request.pitch_rate_present;
+    const bool yaw = request.yaw_present || request.yaw_rate_present;
+    AttitudeRequest q = request;
+    // A roll or pitch rate with no angle goes to the envelope's limit at that rate; a rate of 0 stops where it is.
+    const auto toward = [](double rate, double limit, double now) noexcept {
+        return rate > 0.0 ? limit : (rate < 0.0 ? -limit : now);
+    };
+    const Attitude now = current_attitude();
+    if (request.roll_rate_present && !request.roll_present) {
+        q.roll_present = true;
+        q.value.roll = toward(request.value.roll_rate, p.max_bank_angle, now.roll);
+    }
+    if (request.pitch_rate_present && !request.pitch_present) {
+        q.pitch_present = true;
+        q.value.pitch = toward(request.value.pitch_rate, p.max_pitch_angle, now.pitch);
+    }
+    if (!roll && s.roll_engaged) {
+        q.roll_present = true;
+        q.value.roll = s.roll;
+        q.roll_rate_present = s.roll_rate_engaged;
+        q.value.roll_rate = s.roll_rate;
+    }
+    if (!pitch && s.pitch_engaged) {
+        q.pitch_present = true;
+        q.value.pitch = s.pitch;
+        q.pitch_rate_present = s.pitch_rate_engaged;
+        q.value.pitch_rate = s.pitch_rate;
+    }
+    // A yaw rate held on its own is a maneuver's turn: a new roll ends it, or levelling the wings would leave the
+    // rudder turning the aircraft.
+    const bool ends_turn = roll && !yaw && s.yaw_rate_engaged && !s.yaw_engaged;
+    if (!yaw && !ends_turn) {
+        q.yaw_present = s.yaw_engaged;
+        q.value.yaw = s.yaw;
+        q.yaw_rate_present = s.yaw_rate_engaged;
+        q.value.yaw_rate = s.yaw_rate;
+    }
+    hold_attitude(q);
+    if (roll) {
+        attitude_status_.roll_engaged = true;
+        attitude_status_.roll_rate_engaged = request.roll_rate_present;
+    }
+    if (pitch) {
+        attitude_status_.pitch_engaged = true;
+        attitude_status_.pitch_rate_engaged = request.pitch_rate_present;
+    }
+    if (yaw) {
+        attitude_status_.yaw_engaged = request.yaw_present;
+        attitude_status_.yaw_rate_engaged = request.yaw_rate_present;
+    } else if (ends_turn) {
+        attitude_status_.yaw_rate_engaged = false;
+    }
+    if (roll || yaw) {
+        nav_update_status_.heading_engaged = false;
+    }
+    if (pitch) {
+        nav_update_status_.altitude_engaged = false;
+        nav_update_status_.vertical_speed_engaged = false;
+    }
+}
+
+void FlightManagement::release_attitude(bool roll, bool pitch, bool yaw) noexcept {
+    if (roll) {
+        attitude_status_.roll_engaged = false;
+        attitude_status_.roll_rate_engaged = false;
+    }
+    if (pitch) {
+        attitude_status_.pitch_engaged = false;
+        attitude_status_.pitch_rate_engaged = false;
+    }
+    if (yaw) {
+        attitude_status_.yaw_engaged = false;
+        attitude_status_.yaw_rate_engaged = false;
+    }
+}
+
 void FlightManagement::command_mode(const icd::FmsModeCmd& cmd) noexcept {
     if (!mode_seq_.accept(cmd.cmd_seq)) {
         return;
@@ -415,6 +495,17 @@ void FlightManagement::command_flight_mode(const icd::FmsFlightModeCmd& cmd) noe
     }
     status_.flight_mode = cmd.flight_mode;
     status_.flight_mode_status = CmdStatus::COMPLETED;
+    // A tighter envelope binds what is already held; a looser one changes nothing.
+    const icd::FmsAttitudeStatus& s = attitude_status_;
+    const FlightProfile& p = profile(status_.flight_mode);
+    const bool over = (s.roll_engaged && std::fabs(s.roll) > p.max_bank_angle) ||
+                      (s.pitch_engaged && std::fabs(s.pitch) > p.max_pitch_angle) ||
+                      (s.roll_rate_engaged && std::fabs(s.roll_rate) > p.turn_rate_limit * 3.0) ||
+                      (s.pitch_rate_engaged && std::fabs(s.pitch_rate) > p.turn_rate_limit * 2.0) ||
+                      (s.yaw_rate_engaged && std::fabs(s.yaw_rate) > p.turn_rate_limit);
+    if (over) {
+        engage_attitude(AttitudeRequest{});
+    }
 }
 
 void FlightManagement::command_attitude(const icd::FmsAttitudeCmd& cmd) noexcept {
@@ -430,6 +521,15 @@ void FlightManagement::command_attitude(const icd::FmsAttitudeCmd& cmd) noexcept
     r.pitch_rate_present = cmd.pitch_rate_present;
     r.yaw_rate_present = cmd.yaw_rate_present;
     r.value = Attitude{cmd.roll, cmd.pitch, cmd.yaw, cmd.roll_rate, cmd.pitch_rate, cmd.yaw_rate};
+    const bool roll_named = cmd.roll_present || cmd.roll_rate_present;
+    const bool pitch_named = cmd.pitch_present || cmd.pitch_rate_present;
+    const bool yaw_named = cmd.yaw_present || cmd.yaw_rate_present;
+    if (cmd.disengage) {
+        const bool none = !roll_named && !pitch_named && !yaw_named;
+        release_attitude(none || roll_named, none || pitch_named, none || yaw_named);
+        attitude_status_.status = CmdStatus::COMPLETED;
+        return;
+    }
     // A command with no field present asks for nothing: the Python reported SUCCESS and echoed the attitude
     // back (C24.1), so a caller could not tell it from one that landed. Refused as FMS_CONTROL_CMD's empty
     // command is (ICD README section 2).
@@ -444,7 +544,7 @@ void FlightManagement::command_attitude(const icd::FmsAttitudeCmd& cmd) noexcept
         attitude_status_.status = CmdStatus::REJECTED_INVALID;
         return;
     }
-    hold_attitude(r);
+    engage_attitude(r);
     attitude_status_.status = CmdStatus::COMPLETED;
 }
 
@@ -483,6 +583,7 @@ void FlightManagement::command_nav_update(const icd::FmsNavUpdateCmd& cmd) noexc
     }
     nav_update_status_.airspeed_engaged |= cmd.airspeed_present;
     nav_update_status_.heading_engaged |= cmd.heading_present;
+    release_attitude(cmd.heading_present, cmd.altitude_present || cmd.vertical_speed_present, cmd.heading_present);
     nav_update_status_.status = CmdStatus::COMPLETED;
 }
 
@@ -498,7 +599,7 @@ void FlightManagement::command_maneuver(const icd::FmsManeuverCmd& cmd) noexcept
                             ? maneuver_request(cmd.maneuver, cmd.dive_angle, profile(status_.flight_mode), r)
                             : CmdStatus::REJECTED_INVALID;
     if (s == CmdStatus::COMPLETED) {
-        hold_attitude(r);
+        engage_attitude(r);
     }
     maneuver_status_.status = s;
 }

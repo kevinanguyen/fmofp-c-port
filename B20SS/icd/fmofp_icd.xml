@@ -8,7 +8,7 @@
   bits="11-8" means (word >> 8) & 0xF. A field may span two consecutive words
   (word="3-4" bits="31-0", most significant word first) for one 32-bit value.
 -->
-<icd name="FMOFP MIL-STD-1553B Bus ICD" version_major="1" version_minor="33" status="DRAFT" date="2026-12-13">
+<icd name="FMOFP MIL-STD-1553B Bus ICD" version_major="1" version_minor="34" status="DRAFT" date="2026-12-14">
   <revision version="1.0-draft" date="2026-10-04" owner="Alee (TubAleeLo)" author="Claude, for Kevin Nguyen">First draft, derived from FMOFP/rtAddressConfig.xml and FMOFP/MIL_STD_1553B/message_schemas.py.</revision>
   <revision version="1.0-draft.2" date="2026-10-10" owner="Alee (TubAleeLo)" author="Claude, for Kevin Nguyen">Alee's answers 1-3: display addresses accepted; BIT merged into avionics (RT 1), FM fitness and SW configuration folded in as well; bus controller confirmed as its own process. RT 24-26 freed.</revision>
   <revision version="1.0-draft.3" date="2026-10-10" owner="Alee (TubAleeLo)" author="Claude, for Kevin Nguyen">Alee's answers 4-10: UDP transport accepted; legacy WEATHER mode dropped as unnecessary; every TBD value defined from the code that uses it; heading and yaw are true. Command parameters nothing consumed were removed.</revision>
@@ -23,6 +23,7 @@
   <revision version="1.8-draft" date="2026-10-25" owner="Kevin Nguyen" author="Claude, for Kevin Nguyen">Engine management partition (RT 3). The plant runs the two engines of engineControlUnit.py and publishes their measurements (PLANT_ENGINE), following the engine computer's thrust command (ENG_THRUST_CMD, relayed to it as PLANT_THRUST_CMD). The engine computer receives the FMS thrust lever (ENG_FMS_CONTROL), the engine measurements (ENG_ENGINE_IN) and the FMS flight data by broadcast, runs thrustManagement.py's per-engine thrust, autothrottle and asymmetry logic and fuelControl.py's tanks, fuel lines, transfer policy and fuel monitor, takes ENG_CMD (thrust per engine, autothrottle, fuel transfer) and publishes ENG_STATUS, ENG_ENGINE_STATUS (broadcast to the MFD and to the flight control computer, whose FCS_PERF_STATUS fuel efficiency now comes from it) and ENG_FUEL_STATUS (broadcast to the MFD). The first subsystems to listen to broadcasts: RT 3 hears 31/25, RT 5 hears 31/18. The broadcast map gains the engine band, subaddresses 18-19. Enums engine_command, engine_select, fuel_tank.</revision>
   <revision version="1.32-draft" date="2026-12-13" owner="Kevin Nguyen" author="Claude, for Alee">The sensed flight state is one broadcast, BCAST_PLANT_SENSORS; FMS_FLIGHT_MODE_CMD moves to RT 12 SA 13.</revision>
   <revision version="1.33-draft" date="2026-12-13" owner="Kevin Nguyen" author="Claude, for Alee">The autopilot flies its targets: FMS_NAV_UPDATE_CMD gains disengage, FMS_NAV_UPDATE_STATUS says which targets are flown and is relayed to the flight control computer (FCS_AUTOPILOT) and the engine computer (ENG_AUTOPILOT).</revision>
+    <revision version="1.34-draft" date="2026-12-14" owner="Kevin Nguyen" author="Claude, for Alee">Attitude commands and maneuvers reach the aircraft: FMS_ATTITUDE_CMD gains disengage, FMS_ATTITUDE_STATUS says which axes are held and is relayed to the flight control computer (FCS_ATTITUDE_HOLD).</revision>
   <bus word_bits="16" byte_order="big-endian" bit_numbering="15=MSB" bit_rate_mbps="1"
        minor_frame_ms="20" minor_frames_per_major="50" rates_hz="50 10 5 1"
        broadcast_rt="31" status_sa="29" wraparound_sa="30" max_bus_load_percent="50"
@@ -925,14 +926,15 @@
       <field name="cmd_seq" word="0" bits="7-0" type="uint"/>
     </message>
     <message id="FMS_ATTITUDE_CMD" rt="12" sa="16" dir="R" words="7" rate="aperiodic" title="Attitude command" replaces="fms_attitudeUpdateRequest">
-      <doc>Same parameters as fmsControl UPDATE_ATTITUDE. A field is applied only when its present bit is 1.</doc>
+      <doc>Same parameters as fmsControl UPDATE_ATTITUDE. A field is applied only when its present bit is 1. From v1.34 the attitude is flown and held until released: disengage = 1 releases the axes whose present bits are set, or all of them when none is.</doc>
       <field name="roll_present" word="0" bits="15" type="bool"/>
       <field name="pitch_present" word="0" bits="14" type="bool"/>
       <field name="yaw_present" word="0" bits="13" type="bool"/>
       <field name="roll_rate_present" word="0" bits="12" type="bool"/>
       <field name="pitch_rate_present" word="0" bits="11" type="bool"/>
       <field name="yaw_rate_present" word="0" bits="10" type="bool"/>
-      <field name="spare_0" word="0" bits="9-8" type="spare"/>
+      <field name="disengage" word="0" bits="9" type="bool" doc="Release the axes named (or all) instead of holding"/>
+      <field name="spare_0" word="0" bits="8" type="spare"/>
       <field name="cmd_seq" word="0" bits="7-0" type="uint"/>
       <field name="roll" word="1" bits="15-0" type="sint" lsb="180/32768" units="deg" min="-180" max="179.9945"/>
       <field name="pitch" word="2" bits="15-0" type="sint" lsb="180/32768" units="deg" min="-90" max="90"/>
@@ -942,7 +944,7 @@
       <field name="yaw_rate" word="6" bits="15-0" type="sint" lsb="1/64" units="deg/s" min="-500" max="500"/>
     </message>
     <message id="FMS_ATTITUDE_STATUS" rt="12" sa="16" dir="T" words="8" rate="10" title="Attitude command status" replaces="fms_attitudeUpdateResponse">
-      <doc>The attitude the FMS holds after envelope limiting (fmsControl.update_attitude): the commanded values, absent ones taken from the measured attitude, each held to the flight profile of the mode in force. A *_limited bit is 1 while that limit is active (the Python's envelope_warnings). The SSMs are NO_COMPUTED_DATA until the first attitude command. The measured attitude is in FMS_FLIGHT_DATA.</doc>
+      <doc>The attitude the FMS holds after envelope limiting (fmsControl.update_attitude): the commanded values, absent ones taken from the measured attitude, each held to the flight profile of the mode in force. A *_limited bit is 1 while that limit is active (the Python's envelope_warnings). The SSMs are NO_COMPUTED_DATA until the first attitude command. The measured attitude is in FMS_FLIGHT_DATA. From v1.34 the *_engaged bits say what the flight control computer flies (FCS_ATTITUDE_HOLD): a held axis keeps its value through later commands that do not name it, until it is released, or an autopilot target takes the axis.</doc>
       <field name="roll_ssm" word="0" bits="15-14" type="ssm" for="roll"/>
       <field name="pitch_ssm" word="0" bits="13-12" type="ssm" for="pitch"/>
       <field name="yaw_ssm" word="0" bits="11-10" type="ssm" for="yaw"/>
@@ -953,7 +955,13 @@
       <field name="roll_rate_limited" word="1" bits="13" type="bool" doc="Roll rate held to 3 x turn_rate_limit (ROLL_RATE)"/>
       <field name="pitch_rate_limited" word="1" bits="12" type="bool" doc="Pitch rate held to 2 x turn_rate_limit (PITCH_RATE)"/>
       <field name="yaw_rate_limited" word="1" bits="11" type="bool" doc="Yaw rate held to turn_rate_limit (YAW_RATE)"/>
-      <field name="spare_1" word="1" bits="10-4" type="spare"/>
+      <field name="roll_engaged" word="1" bits="10" type="bool" doc="The roll angle is held"/>
+      <field name="pitch_engaged" word="1" bits="9" type="bool" doc="The pitch angle is held"/>
+      <field name="yaw_engaged" word="1" bits="8" type="bool" doc="The yaw angle is held"/>
+      <field name="roll_rate_engaged" word="1" bits="7" type="bool" doc="roll_rate limits how fast the roll is reached"/>
+      <field name="pitch_rate_engaged" word="1" bits="6" type="bool" doc="pitch_rate limits how fast the pitch is reached"/>
+      <field name="yaw_rate_engaged" word="1" bits="5" type="bool" doc="yaw_rate limits the yaw, or is itself held when no yaw angle is"/>
+      <field name="spare_1" word="1" bits="4" type="spare"/>
       <field name="status" word="1" bits="3-0" type="enum" enum="cmd_status" doc="Outcome of the last command"/>
       <field name="roll" word="2" bits="15-0" type="sint" lsb="180/32768" units="deg" min="-180" max="179.9945"/>
       <field name="pitch" word="3" bits="15-0" type="sint" lsb="180/32768" units="deg" min="-90" max="90"/>
@@ -1358,6 +1366,9 @@
     </message>
     <message id="FCS_TERRAIN" rt="5" sa="16" dir="R" words="8" rate="10" title="Terrain clearance as received by the flight control computer" layout_of="RDR_TFR_GUIDANCE">
       <doc>The terrain-following radar's guidance, relayed. The ground collision avoidance function reads min_clearance when clearance_ssm is NORMAL and the message is fresh (stale after three periods, 0.3 s); otherwise it has no terrain clearance, as groundCollisionAvoidanceSys.py had none when the TFR gave it nothing.</doc>
+    </message>
+    <message id="FCS_ATTITUDE_HOLD" rt="5" sa="17" dir="R" layout_of="FMS_ATTITUDE_STATUS" rate="10" title="Held attitude as received by the flight control computer">
+      <doc>FMS_ATTITUDE_STATUS relayed (v1.34): the flight control computer steers the ailerons to a held roll, the elevator to a held pitch and the rudder to a held yaw or yaw rate. Stale after three periods (0.3 s), when it lets them go.</doc>
     </message>
     <message id="FCS_AUTOPILOT" rt="5" sa="13" dir="R" layout_of="FMS_NAV_UPDATE_STATUS" rate="5" title="Autopilot targets as received by the flight control computer">
       <doc>FMS_NAV_UPDATE_STATUS relayed (v1.33): the flight control computer steers the ailerons to an engaged heading and the elevator to an engaged altitude or vertical speed. Stale after three periods (0.6 s), when it lets both go.</doc>
@@ -2451,6 +2462,7 @@
     <relay from="DSP_RDR_AEWC_CMD" to="RDR_AEWC_MODE_CMD"/>
     <relay from="RDR_TFR_GUIDANCE" to="FCS_TERRAIN"/>
     <relay from="FMS_NAV_UPDATE_STATUS" to="FCS_AUTOPILOT"/>
+    <relay from="FMS_ATTITUDE_STATUS" to="FCS_ATTITUDE_HOLD"/>
     <relay from="FMS_NAV_UPDATE_STATUS" to="ENG_AUTOPILOT"/>
     <relay from="PLANT_TERRAIN" to="RDR_TFR_TERRAIN"/>
     <relay from="RDR_WX_STATUS" to="BCAST_RDR_WX_STATUS"/>

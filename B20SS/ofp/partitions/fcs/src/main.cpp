@@ -188,6 +188,10 @@ int main(int argc, char** argv) {
         if (take_fresh(terminal, targets)) {
             fc.autopilot(targets.payload, frame);
         }
+        icd::FcsAttitudeHold hold{};
+        if (take_fresh(terminal, hold)) {
+            fc.attitude_hold(hold.payload, frame);
+        }
         icd::FcsSurfaceCmd surface_cmd{};
         if (take_fresh(terminal, surface_cmd)) {
             fc.command_surface(surface_cmd);

@@ -46,7 +46,7 @@ SHORTCUTS = (
              {"requested_mode": "SECTOR_SCAN"}, ("azimuth_start", "azimuth_end", "elevation?"), (),
              "the AEWC radar's sector scan: start and end azimuth deg [elevation deg]"),
     Shortcut("attitude", "FMSMessages.create_attitude_update_request", m.FmsAttitudeCmd, {}, (), ATTITUDE_FIELDS,
-             "the FMS's attitude update: roll= pitch= yaw= roll_rate= pitch_rate= yaw_rate= (deg, deg/s)"),
+             "the attitude flown and held: roll= pitch= yaw= roll_rate= pitch_rate= yaw_rate= (deg, deg/s); disengage=1"),
     Shortcut("nav", "FMSMessages.create_navigation_update_request", m.FmsNavUpdateCmd, {}, (), TARGET_FIELDS,
              "the FMS's navigation targets: altitude= airspeed= heading= vertical_speed="),
     Shortcut("autopilot", "FCSMessages.create_autopilot_request", m.FmsNavUpdateCmd, {}, (), TARGET_FIELDS,

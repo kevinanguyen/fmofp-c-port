@@ -95,6 +95,10 @@ Status FlightControl::init() noexcept {
     last_target_frame_ = 0;
     steering_roll_ = false;
     steering_pitch_ = false;
+    steering_yaw_ = false;
+    hold_ = icd::FmsAttitudeStatus{};
+    have_hold_ = false;
+    last_hold_frame_ = 0;
     return Status::kOk;
 }
 
@@ -173,19 +177,34 @@ void FlightControl::autopilot(const icd::FmsNavUpdateStatus& targets, std::uint3
     last_target_frame_ = frame;
 }
 
+void FlightControl::attitude_hold(const icd::FmsAttitudeStatus& hold, std::uint32_t frame) noexcept {
+    hold_ = hold;
+    have_hold_ = true;
+    last_hold_frame_ = frame;
+}
+
 void FlightControl::fly_autopilot(bool sensors_valid, std::uint32_t frame) noexcept {
     const bool heard = have_targets_ && frame - last_target_frame_ < kAutopilotStaleFrames;
-    const bool roll = heard && targets_.heading_engaged;
-    const bool pitch = heard && (targets_.altitude_engaged || targets_.vertical_speed_engaged);
-    const AutopilotDemand demand = sensors_valid ? autopilot_demand(last_sensors_, targets_) : AutopilotDemand{};
+    const bool held = have_hold_ && frame - last_hold_frame_ < kHoldStaleFrames;
+    const bool hold_roll = held && hold_.roll_engaged;
+    const bool hold_pitch = held && hold_.pitch_engaged;
+    const bool roll = hold_roll || (heard && targets_.heading_engaged);
+    const bool pitch = hold_pitch || (heard && (targets_.altitude_engaged || targets_.vertical_speed_engaged));
+    const bool yaw = held && (hold_.yaw_engaged || hold_.yaw_rate_engaged);
+    const AutopilotDemand ap = sensors_valid && heard ? autopilot_demand(last_sensors_, targets_) : AutopilotDemand{};
+    const AutopilotDemand att = sensors_valid && held ? attitude_demand(last_sensors_, hold_) : AutopilotDemand{};
     if (roll || steering_roll_) {
-        surfaces_.ailerons = roll ? demand.ailerons : 0.0;
+        surfaces_.ailerons = hold_roll ? att.ailerons : (roll ? ap.ailerons : 0.0);
     }
     if (pitch || steering_pitch_) {
-        surfaces_.elevator = pitch ? demand.elevator : 0.0;
+        surfaces_.elevator = hold_pitch ? att.elevator : (pitch ? ap.elevator : 0.0);
+    }
+    if (yaw || steering_yaw_) {
+        surfaces_.rudder = yaw ? att.rudder : 0.0;
     }
     steering_roll_ = roll;
     steering_pitch_ = pitch;
+    steering_yaw_ = yaw;
 }
 
 bool FlightControl::known_answer_test() noexcept {
@@ -342,9 +361,10 @@ void FlightControl::command_surface(const icd::FcsSurfaceCmd& cmd) noexcept {
         surfaces_.last_cmd_status = icd::CmdStatus::REJECTED_INVALID;
         return;
     }
-    // A surface the autopilot is steering is not to be moved by hand: disengage first.
+    // A surface the autopilot or the attitude hold is steering is not to be moved by hand: disengage first.
     if ((cmd.surface == icd::ControlSurface::AILERONS && steering_roll_) ||
-        (cmd.surface == icd::ControlSurface::ELEVATOR && steering_pitch_)) {
+        (cmd.surface == icd::ControlSurface::ELEVATOR && steering_pitch_) ||
+        (cmd.surface == icd::ControlSurface::RUDDER && steering_yaw_)) {
         surfaces_.last_cmd_status = icd::CmdStatus::REJECTED_STATE;
         return;
     }

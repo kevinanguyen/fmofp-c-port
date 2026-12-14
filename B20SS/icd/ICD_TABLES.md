@@ -1,6 +1,6 @@
 # FMOFP 1553B ICD — tables
 
-> Generated from `fmofp_icd.xml` by `tools/icd_tool.py render`. **Do not edit by hand.** ICD version 1.33 (DRAFT, 2026-12-13). Conventions, timing and transport are in [README.md](README.md).
+> Generated from `fmofp_icd.xml` by `tools/icd_tool.py render`. **Do not edit by hand.** ICD version 1.34 (DRAFT, 2026-12-14). Conventions, timing and transport are in [README.md](README.md).
 
 ## Terminals
 
@@ -72,6 +72,7 @@ RT 31 is broadcast. Unused: 24, 25, 29, 30.
 | [`FCS_GCAS_ALERTS`](#fcs_gcas_alerts) | 5 | 14 | T | 4 | 5 | Ground collision avoidance alerts | DRAFT |
 | [`FCS_PERF_STATUS`](#fcs_perf_status) | 5 | 15 | T | 4 | 1 | Flight envelope monitoring | DRAFT |
 | [`FCS_TERRAIN`](#fcs_terrain) | 5 | 16 | R | 8 | 10 | Terrain clearance as received by the flight control computer | DRAFT |
+| [`FCS_ATTITUDE_HOLD`](#fcs_attitude_hold) | 5 | 17 | R | 8 | 10 | Held attitude as received by the flight control computer | DRAFT |
 | [`MSN_MODE_CMD`](#msn_mode_cmd) | 6 | 10 | R | 1 | aperiodic | Mission computer mode command | DRAFT |
 | [`MSN_STATUS`](#msn_status) | 6 | 10 | T | 8 | 5 | Mission computer status | DRAFT |
 | [`MSN_CMD`](#msn_cmd) | 6 | 11 | R | 13 | aperiodic | Mission command | DRAFT |
@@ -259,6 +260,7 @@ A relay between two block streams forwards the descriptor and each segment the s
 | [`DSP_RDR_AEWC_CMD`](#dsp_rdr_aewc_cmd) | [`RDR_AEWC_MODE_CMD`](#rdr_aewc_mode_cmd) | 4 | 10 |
 | [`RDR_TFR_GUIDANCE`](#rdr_tfr_guidance) | [`FCS_TERRAIN`](#fcs_terrain) | 8 | 10 |
 | [`FMS_NAV_UPDATE_STATUS`](#fms_nav_update_status) | [`FCS_AUTOPILOT`](#fcs_autopilot) | 6 | 5 |
+| [`FMS_ATTITUDE_STATUS`](#fms_attitude_status) | [`FCS_ATTITUDE_HOLD`](#fcs_attitude_hold) | 8 | 10 |
 | [`FMS_NAV_UPDATE_STATUS`](#fms_nav_update_status) | [`ENG_AUTOPILOT`](#eng_autopilot) | 6 | 5 |
 | [`PLANT_TERRAIN`](#plant_terrain) | `RDR_TFR_TERRAIN` | block: 4 + 32 per frame | 25 |
 | [`RDR_WX_STATUS`](#rdr_wx_status) | [`BCAST_RDR_WX_STATUS`](#bcast_rdr_wx_status) (broadcast, heard by RT 13, 15) | 2 | 5 |
@@ -1782,7 +1784,7 @@ fmsControl.set_mode: NORMAL, COMBAT, STEALTH, TRAINING or EMERGENCY. Selects the
 
 **Attitude command** — RT 12 · SA 16 · receive (bus to terminal) · 7 words · aperiodic
 
-Same parameters as fmsControl UPDATE_ATTITUDE. A field is applied only when its present bit is 1.
+Same parameters as fmsControl UPDATE_ATTITUDE. A field is applied only when its present bit is 1. From v1.34 the attitude is flown and held until released: disengage = 1 releases the axes whose present bits are set, or all of them when none is.
 
 Replaces: `fms_attitudeUpdateRequest`
 
@@ -1794,7 +1796,8 @@ Replaces: `fms_attitudeUpdateRequest`
 | 0 | 12 | `roll_rate_present` | bool |  |  |
 | 0 | 11 | `pitch_rate_present` | bool |  |  |
 | 0 | 10 | `yaw_rate_present` | bool |  |  |
-| 0 | 9-8 | `spare_0` | spare |  |  |
+| 0 | 9 | `disengage` | bool |  | Release the axes named (or all) instead of holding |
+| 0 | 8 | `spare_0` | spare |  |  |
 | 0 | 7-0 | `cmd_seq` | uint | raw counts |  |
 | 1 | 15-0 | `roll` | sint | LSB 180/32768 deg, range -180 to 179.9945 |  |
 | 2 | 15-0 | `pitch` | sint | LSB 180/32768 deg, range -90 to 90 |  |
@@ -1807,7 +1810,7 @@ Replaces: `fms_attitudeUpdateRequest`
 
 **Attitude command status** — RT 12 · SA 16 · transmit (terminal to bus) · 8 words · 10 Hz
 
-The attitude the FMS holds after envelope limiting (fmsControl.update_attitude): the commanded values, absent ones taken from the measured attitude, each held to the flight profile of the mode in force. A *_limited bit is 1 while that limit is active (the Python's envelope_warnings). The SSMs are NO_COMPUTED_DATA until the first attitude command. The measured attitude is in FMS_FLIGHT_DATA.
+The attitude the FMS holds after envelope limiting (fmsControl.update_attitude): the commanded values, absent ones taken from the measured attitude, each held to the flight profile of the mode in force. A *_limited bit is 1 while that limit is active (the Python's envelope_warnings). The SSMs are NO_COMPUTED_DATA until the first attitude command. The measured attitude is in FMS_FLIGHT_DATA. From v1.34 the *_engaged bits say what the flight control computer flies (FCS_ATTITUDE_HOLD): a held axis keeps its value through later commands that do not name it, until it is released, or an autopilot target takes the axis.
 
 Replaces: `fms_attitudeUpdateResponse`
 
@@ -1823,7 +1826,13 @@ Replaces: `fms_attitudeUpdateResponse`
 | 1 | 13 | `roll_rate_limited` | bool |  | Roll rate held to 3 x turn_rate_limit (ROLL_RATE) |
 | 1 | 12 | `pitch_rate_limited` | bool |  | Pitch rate held to 2 x turn_rate_limit (PITCH_RATE) |
 | 1 | 11 | `yaw_rate_limited` | bool |  | Yaw rate held to turn_rate_limit (YAW_RATE) |
-| 1 | 10-4 | `spare_1` | spare |  |  |
+| 1 | 10 | `roll_engaged` | bool |  | The roll angle is held |
+| 1 | 9 | `pitch_engaged` | bool |  | The pitch angle is held |
+| 1 | 8 | `yaw_engaged` | bool |  | The yaw angle is held |
+| 1 | 7 | `roll_rate_engaged` | bool |  | roll_rate limits how fast the roll is reached |
+| 1 | 6 | `pitch_rate_engaged` | bool |  | pitch_rate limits how fast the pitch is reached |
+| 1 | 5 | `yaw_rate_engaged` | bool |  | yaw_rate limits the yaw, or is itself held when no yaw angle is |
+| 1 | 4 | `spare_1` | spare |  |  |
 | 1 | 3-0 | `status` | enum | enum `cmd_status` | Outcome of the last command |
 | 2 | 15-0 | `roll` | sint | LSB 180/32768 deg, range -180 to 179.9945 |  |
 | 3 | 15-0 | `pitch` | sint | LSB 180/32768 deg, range -90 to 90 |  |
@@ -2512,6 +2521,14 @@ performaneMonitoring.py: an exceedance bit is set while the magnitude of the par
 The terrain-following radar's guidance, relayed. The ground collision avoidance function reads min_clearance when clearance_ssm is NORMAL and the message is fresh (stale after three periods, 0.3 s); otherwise it has no terrain clearance, as groundCollisionAvoidanceSys.py had none when the TFR gave it nothing.
 
 Same layout as [`RDR_TFR_GUIDANCE`](#rdr_tfr_guidance).
+
+### FCS_ATTITUDE_HOLD
+
+**Held attitude as received by the flight control computer** — RT 5 · SA 17 · receive (bus to terminal) · 8 words · 10 Hz
+
+FMS_ATTITUDE_STATUS relayed (v1.34): the flight control computer steers the ailerons to a held roll, the elevator to a held pitch and the rudder to a held yaw or yaw rate. Stale after three periods (0.3 s), when it lets them go.
+
+Same layout as [`FMS_ATTITUDE_STATUS`](#fms_attitude_status).
 
 ### FCS_AUTOPILOT
 

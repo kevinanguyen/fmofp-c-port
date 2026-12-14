@@ -479,6 +479,145 @@ TEST(FlightManagement, AnUndefinedManeuverIsRefusedAndNotEchoed) {
     EXPECT_EQ(1, fm.maneuver_status().last_cmd_seq);
 }
 
+TEST(FlightManagement, AttitudeCommandsAreHeldUntilReleased) {
+    FlightManagement fm;
+    ASSERT_EQ(Status::kOk, fm.init());
+    const BcastPlantSensors s = sensors();
+    const FmsAttitudeIn a = attitude(5.0, 1.0, 0.0);
+    fm.step(&s, &a, nullptr, 1);
+
+    FmsAttitudeCmd c{};
+    c.cmd_seq = 1;
+    c.roll_present = true;
+    c.roll = 20.0;
+    fm.command_attitude(c);
+    EXPECT_TRUE(fm.attitude_status().roll_engaged);
+    EXPECT_FALSE(fm.attitude_status().pitch_engaged) << "not named";
+
+    // A second axis leaves the first held, at its value and not at the measured one.
+    c = FmsAttitudeCmd{};
+    c.cmd_seq = 2;
+    c.pitch_present = true;
+    c.pitch = 4.0;
+    fm.command_attitude(c);
+    EXPECT_TRUE(fm.attitude_status().roll_engaged);
+    EXPECT_TRUE(fm.attitude_status().pitch_engaged);
+    EXPECT_DOUBLE_EQ(20.0, fm.attitude_status().roll);
+
+    c = FmsAttitudeCmd{};
+    c.cmd_seq = 3;
+    c.disengage = true;
+    c.roll_present = true;
+    fm.command_attitude(c);
+    EXPECT_EQ(CmdStatus::COMPLETED, fm.attitude_status().status);
+    EXPECT_FALSE(fm.attitude_status().roll_engaged);
+    EXPECT_TRUE(fm.attitude_status().pitch_engaged) << "only the axis named";
+    c = FmsAttitudeCmd{};
+    c.cmd_seq = 4;
+    c.disengage = true;
+    fm.command_attitude(c);
+    EXPECT_FALSE(fm.attitude_status().pitch_engaged) << "none named: all";
+}
+
+TEST(FlightManagement, ARateAloneRollsToTheEnvelopesLimitAndAYawRateIsHeld) {
+    FlightManagement fm;
+    ASSERT_EQ(Status::kOk, fm.init());
+    const BcastPlantSensors s = sensors();
+    const FmsAttitudeIn a = attitude(5.0, 1.0, 0.0);
+    fm.step(&s, &a, nullptr, 1);
+
+    FmsAttitudeCmd c{};
+    c.cmd_seq = 1;
+    c.roll_rate_present = true;
+    c.roll_rate = -5.0;
+    c.yaw_rate_present = true;
+    c.yaw_rate = 2.0;
+    fm.command_attitude(c);
+    EXPECT_TRUE(fm.attitude_status().roll_engaged);
+    EXPECT_TRUE(fm.attitude_status().roll_rate_engaged);
+    EXPECT_DOUBLE_EQ(-30.0, fm.attitude_status().roll) << "NORMAL's bank limit";
+    EXPECT_FALSE(fm.attitude_status().yaw_engaged) << "no yaw angle";
+    EXPECT_TRUE(fm.attitude_status().yaw_rate_engaged);
+
+    c = FmsAttitudeCmd{};
+    c.cmd_seq = 2;
+    c.pitch_present = true;
+    fm.command_attitude(c);
+    EXPECT_TRUE(fm.attitude_status().yaw_rate_engaged) << "pitch says nothing about the turn";
+    c = FmsAttitudeCmd{};
+    c.cmd_seq = 3;
+    c.roll_present = true;
+    fm.command_attitude(c);
+    EXPECT_FALSE(fm.attitude_status().yaw_rate_engaged) << "levelling the wings ends the turn";
+    EXPECT_DOUBLE_EQ(0.0, fm.attitude_status().yaw_rate);
+}
+
+TEST(FlightManagement, ATighterFlightModeBindsWhatIsHeld) {
+    FlightManagement fm;
+    ASSERT_EQ(Status::kOk, fm.init());
+    FmsFlightModeCmd mode{};
+    mode.cmd_seq = 1;
+    mode.flight_mode = FmsFlightMode::COMBAT;
+    fm.command_flight_mode(mode);
+    FmsAttitudeCmd c{};
+    c.cmd_seq = 1;
+    c.roll_present = true;
+    c.roll = 70.0;
+    fm.command_attitude(c);
+    ASSERT_DOUBLE_EQ(70.0, fm.attitude_status().roll);
+    mode.cmd_seq = 2;
+    mode.flight_mode = FmsFlightMode::NORMAL;
+    fm.command_flight_mode(mode);
+    EXPECT_DOUBLE_EQ(30.0, fm.attitude_status().roll);
+    EXPECT_TRUE(fm.attitude_status().bank_limited);
+    EXPECT_TRUE(fm.attitude_status().roll_engaged);
+}
+
+TEST(FlightManagement, TheLastCommandOwnsTheAxisBetweenAttitudeAndAutopilot) {
+    FlightManagement fm;
+    ASSERT_EQ(Status::kOk, fm.init());
+    FmsNavUpdateCmd nav{};
+    nav.cmd_seq = 1;
+    nav.heading_present = true;
+    nav.heading = 90.0;
+    nav.altitude_present = true;
+    nav.altitude = 20000.0;
+    nav.airspeed_present = true;
+    nav.airspeed = 400.0;
+    fm.command_nav_update(nav);
+
+    FmsManeuverCmd dive{};
+    dive.cmd_seq = 1;
+    dive.maneuver = Maneuver::DIVE;
+    fm.command_maneuver(dive);
+    EXPECT_TRUE(fm.attitude_status().pitch_engaged);
+    EXPECT_FALSE(fm.nav_update_status().altitude_engaged);
+    EXPECT_TRUE(fm.nav_update_status().heading_engaged) << "a dive does not take the heading";
+    EXPECT_TRUE(fm.nav_update_status().airspeed_engaged);
+
+    FmsManeuverCmd brk{};
+    brk.cmd_seq = 2;
+    brk.maneuver = Maneuver::BREAK_LEFT;
+    fm.command_maneuver(brk);
+    EXPECT_FALSE(fm.nav_update_status().heading_engaged);
+    EXPECT_TRUE(fm.attitude_status().pitch_engaged) << "the dive is still held";
+
+    nav = FmsNavUpdateCmd{};
+    nav.cmd_seq = 2;
+    nav.heading_present = true;
+    nav.heading = 180.0;
+    fm.command_nav_update(nav);
+    EXPECT_FALSE(fm.attitude_status().roll_engaged);
+    EXPECT_FALSE(fm.attitude_status().yaw_rate_engaged);
+    EXPECT_TRUE(fm.attitude_status().pitch_engaged);
+    nav.cmd_seq = 3;
+    nav.heading_present = false;
+    nav.altitude_present = true;
+    nav.altitude = 18000.0;
+    fm.command_nav_update(nav);
+    EXPECT_FALSE(fm.attitude_status().pitch_engaged);
+}
+
 TEST(FlightManagement, CommandsWithNoFieldPresentAreRejected) {
     FlightManagement fm;
     ASSERT_EQ(Status::kOk, fm.init());
