@@ -25,6 +25,8 @@ class PackageTest(unittest.TestCase):
             with zipfile.ZipFile(os.path.join(folder, archive)) as zipped:
                 names = zipped.namelist()
                 zipped.extractall(folder)
+                for info in zipped.infolist():  # as unzip does and extractall does not: the permission to run
+                    os.chmod(os.path.join(folder, info.filename), (info.external_attr >> 16) or 0o644)
             root = os.path.join(folder, archive[:-len(".zip")])
             inside = {n.split("/", 1)[1] for n in names}
             for wanted in ("LICENSE", "RUNNING.md", "B20SS/requirements.txt", "B20SS/fmofp_demo/demo.py",

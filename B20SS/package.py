@@ -11,7 +11,6 @@ project's LICENSE (proprietary) beside the licences of what the user installs (P
 import argparse
 import hashlib
 import os
-import shutil
 import subprocess
 import sys
 import time
@@ -37,6 +36,8 @@ HOW_TO_RUN = """# Running this release
 1. Python 3.10 to 3.14 (a regular build, not the free-threaded one).
 2. `pip install -r B20SS/requirements.txt`
 3. From the `B20SS` folder: `py -m fmofp_demo` (Windows) or `python3 -m fmofp_demo` (Linux).
+
+On Linux unpack with `unzip`, which keeps the programs' permission to run.
 
 `MANIFEST.txt` lists every file with its SHA-256. The tests are not in the archive: the prompt's `test` command
 needs the repository.
@@ -66,8 +67,10 @@ def program_line(path):
 
 def mingw_bin():
     """Where the MinGW libraries are: beside the compiler on the PATH, else MSYS2's usual place."""
-    found = shutil.which(MINGW_LIBRARIES[1])
-    return os.path.dirname(found) if found else r"C:\msys64\ucrt64\bin"
+    for folder in os.environ.get("PATH", "").split(os.pathsep):  # shutil.which does not find a .dll
+        if folder and os.path.isfile(os.path.join(folder, MINGW_LIBRARIES[1])):
+            return folder
+    return r"C:\msys64\ucrt64\bin"
 
 
 def checked_programs(build, allow_dirty):
