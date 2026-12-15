@@ -4023,6 +4023,13 @@ done before this file existed are condensed from the private session notes.
 - *Only one test leaned on the walk as the default* (`test_plant_dynamics`), so none needed holds added.
 - *Tests*: a gtest, a plant test, `test_gear_e2e.py`; gate as in the commit.
 
+### 2026-12-15 - two gap reports: the original B20SS folder against the fork, and what user flight-control input needs - by the agent of the session on `claude/compare-fmofp-b2oss-a3d732`
+- *What*: documents only, no code and no ICD change. `B20SS/ofp/docs/B20SS_GAP_REPORT.md` compares a desktop `B20SS` folder (the original, Python-only, unfinished project, 617 files) with every branch of the fork and the three other remotes by file hash (line endings normalised); it matches no branch (closest: the first commit, 167 files differ) and has none of the C++ port. `B20SS/ofp/docs/USER_CONTROL_INPUT_GAP_REPORT.md` is a handoff for a developer who will add a user's flight-control input (stick, pedals, throttle): what `port/cpp` (autopilot, attitude hold, surfaces loop, ICD v1.37) and `port/flight-sim` (pilot station, `PILOT_INPUT`, SURFACE/DIRECT/NORMAL laws) each have, what collides, a gap register, a work plan and the setup.
+- *Found on the way, for whoever builds it*: a trial merge of `port/cpp` and `port/flight-sim` conflicts in 12 files; both use RT 5 SA 17 and RT 27 SA 24 for different messages and both used ICD v1.30; the surfaces terminal (RT 21) gives an axis to its levelling law unless `FCS_SURFACE_STATUS` carries a `*_steered` bit or a non-zero command, so a hands-off pilot law would be overridden unless the FCS sets those bits (there is no rudder bit); nothing carries a pilot throttle. All read from source, nothing run.
+- *Not decided*: whether flight-sim work may be recreated on `port/cpp` (Derek's rule of 2026-12-03 says it stays on its branch), and the arbitration between pilot, autopilot and hold. The reports list seven decisions for the owners.
+- *Files*: `B20SS/ofp/docs/B20SS_GAP_REPORT.md`, `B20SS/ofp/docs/USER_CONTROL_INPUT_GAP_REPORT.md`, this file.
+- *Tests and numbers*: `verify.sh icd` (documents only). Meter unchanged, 37.5 / 37.5 = 100 %.
+
 ---
 
 ## 8. Decisions (append-only: date, who, what, why)
