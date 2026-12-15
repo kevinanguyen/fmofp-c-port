@@ -410,6 +410,7 @@ a reason written in section 8. Status values: `open`, `IN PROGRESS (<name>, <dat
 | 36 | Flight dynamics in the plant: an aircraft that answers its controls, the surfaces' loop closed | 1.5 | DONE 2026-11-21 (flown by the FCS's commands; the surfaces terminal's loop is a ticket: section 2.36) |
 | 37 | Mission phase driving the radars; the mission's objectives, rules of engagement and intelligence | 0.5 | DONE 2026-11-21 |
 | 38 | The user manual rewritten for the bus, the C++ and the demo | 1 | DONE 2026-11-22 |
+| 39 | Native macOS build and verification support | 0.5 | IN PROGRESS (Copilot, 2026-12-15) |
 
 **Done: 37.5 / 37.5 = 100 %.** Open: none.
 
