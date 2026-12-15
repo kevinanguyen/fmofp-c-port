@@ -1,6 +1,6 @@
 # FMOFP 1553B ICD — tables
 
-> Generated from `fmofp_icd.xml` by `tools/icd_tool.py render`. **Do not edit by hand.** ICD version 1.35 (DRAFT, 2026-12-14). Conventions, timing and transport are in [README.md](README.md).
+> Generated from `fmofp_icd.xml` by `tools/icd_tool.py render`. **Do not edit by hand.** ICD version 1.36 (DRAFT, 2026-12-14). Conventions, timing and transport are in [README.md](README.md).
 
 ## Terminals
 
@@ -27,7 +27,7 @@
 | 18 | `hud` | Head-up display | new | Interfaces/userInterface (HUDContainer) |  |
 | 19 | `hydraulics` | Hydraulics - the primary and backup systems' pressure monitor | existing | Systems/hydraulics/hydrControl.py | Ported in v1.22 (fmofp_hydraulics). HydraulicSystemController's 1 Hz monitor_pressure over the pressures the Python read as a constant 2800 psi (the plant invents them, PLANT_HYDRAULICS relayed as HYD_PRESSURES): hydrConfig.xml's warning (2500) and critical (2000) thresholds, compared at-or-under here where the Python compared for equality (README section 2), the switch to the backup system on CRITICAL, for good. HYD_CMD makes the switch by hand. HYD_STATUS reaches the EICAS by relay (EICAS_HYD_STATUS): its SYS A and SYS B rows; SYS C has no system behind it |
 | 20 | `airframe` | Airframe systems - the structural sensors and the landing gear | existing | Systems/airframeSystemManagement/airframeControl.py | Ported in v1.22 (fmofp_airframe). AirframeSystemManager's 1 Hz monitor over asmConfig.xml's three sensors (two strain gauges and a leading-edge temperature; the config lists no limits, so the readings are reported, not judged) that the Python had no source for (the plant invents them, PLANT_AIRFRAME relayed as AFR_SENSORS), and control_landing_gear, which the FMS's gear command drives (FMS_CONTROL_STATUS relayed as AFR_FMS_CONTROL) and AFR_CMD by hand. Nothing consumes AFR_STATUS yet |
-| 21 | `flightsurfaces` | Flight surfaces - the ten control surfaces and their motion | existing | Systems/flightSurfaces/flightSurfaceService.py | Ported in v1.21 (fmofp_surfaces). FlightSurfaceService's ten surfaces (two ailerons, two elevators, the rudder, two flaps, two slats, the speedbrake), each moved toward its command at its slew rate within its limits every minor frame (the Python's 50 Hz loop), under the service's own commands: the ailerons and elevators follow the sensed roll and pitch and the slats the angle of attack (_sync_from_fcc, which read the flight control computer's data dictionary, the sensed flight state the plant publishes: PLANT_SENSORS relayed as FSF_SENSORS), and the flaps, speedbrake, rudder and trim follow FSF_CMD (set_flaps, set_speedbrake, set_rudder, set_trim). FSF_POSITIONS carries the measured positions, FSF_STATUS the flap detent, the trim and the health. It does not follow the flight control computer's FCS_SURFACE_CMD, which the Python's service never read either (README section 2) |
+| 21 | `flightsurfaces` | Flight surfaces - the ten control surfaces and their motion | existing | Systems/flightSurfaces/flightSurfaceService.py | Ported in v1.21 (fmofp_surfaces). FlightSurfaceService's ten surfaces (two ailerons, two elevators, the rudder, two flaps, two slats, the speedbrake), each moved toward its command at its slew rate within its limits every minor frame (the Python's 50 Hz loop), under the service's own commands: the ailerons and elevators follow the sensed roll and pitch and the slats the angle of attack (_sync_from_fcc, which read the flight control computer's data dictionary, the sensed flight state the plant publishes: PLANT_SENSORS relayed as FSF_SENSORS), and the flaps, speedbrake, rudder and trim follow FSF_CMD (set_flaps, set_speedbrake, set_rudder, set_trim). FSF_POSITIONS carries the measured positions, FSF_STATUS the flap detent, the trim and the health. Since v1.36 it takes the flight control computer's deflections (FSF_FCS_SURFACES), its own law levelling an axis nothing commands, and the plant flies FSF_POSITIONS (README section 2) |
 | 22 | `defensive` | Defensive systems - RWR, chaff, flare, ECM | new | Systems/defensiveSys/defensiveService.py | Ported in v1.17 (fmofp_defensive). The radar warning receiver's contact table, built from the fused air tracks it hears by broadcast (31/22-23) and the ESM intercepts the plant publishes (PLANT_ESM, relayed as DEF_ESM); the chaff and flare inventories with the automatic flare salvo and its cooldown; the ECM mode. DEF_CMD carries the manual controls and the scenario engine's threat injection. DEF_STATUS reaches the EICAS by relay (EICAS_DEF_STATUS) and the DEF_RWR_CONTACTS block reaches the EICAS and the TSD by broadcast (31/16-17) |
 | 23 | `flightdatamonitoring` | Flight data monitoring - the flight data recorder and its storage | existing | Systems/flightDataMonitoring/fdmControl.py | Ported in v1.22 (fmofp_fdm). FlightDataMonitoring's 2 Hz recording loop: fdmsConfig.xml's flight data recorder takes the time, altitude and airspeed from the FMS flight data it hears by broadcast (31/25) into a ring of 512 records (the Python logged the number 123 for every parameter), the cockpit voice recorder has nothing to record on the bus, and FDM_CMD ejects a storage card (which, as in the Python, stops nothing). Nothing consumes FDM_STATUS yet; the dump is unit 28's |
 | 26 | `crewalerting` | Crew alerting - the EICAS's warning, caution and advisory list | new | Interfaces/userInterface/displays/eicas.py (_compute_alerts, _poll_data's GCAS and performance rows, _compute_defensive_alerts, _compute_sensor_alerts, _compute_weather_alerts) | Added in v1.25 (fmofp_cas). The frozen EICAS decided its alert list in the display process; the crew alerting terminal decides it from what those rules read: the broadcasts the EICAS hears (FMS status, GCAS alerts, flight envelope, engine and fuel status, the weather scan, the fused tracks and the radar warning contacts) and its own relays of DEF_STATUS, SNS_STATUS, PWR_STATUS and HYD_STATUS. CAS_ALERTS reaches the EICAS by relay (EICAS_CAS_ALERTS), which draws it |
@@ -158,6 +158,7 @@ RT 31 is broadcast. Unused: 24, 25, 29, 30.
 | [`AFR_CMD`](#afr_cmd) | 20 | 13 | R | 1 | aperiodic | Airframe command | DRAFT |
 | [`FSF_MODE_CMD`](#fsf_mode_cmd) | 21 | 10 | R | 1 | aperiodic | Flight surfaces mode command | DRAFT |
 | [`FSF_STATUS`](#fsf_status) | 21 | 10 | T | 6 | 5 | Flight surfaces status | DRAFT |
+| [`FSF_FCS_SURFACES`](#fsf_fcs_surfaces) | 21 | 11 | R | 7 | 10 | Commanded control surfaces as received by the flight surfaces terminal | DRAFT |
 | [`FSF_CMD`](#fsf_cmd) | 21 | 12 | R | 2 | aperiodic | Flight surfaces command | DRAFT |
 | [`FSF_POSITIONS`](#fsf_positions) | 21 | 13 | T | 12 | 10 | Control surface positions, measured | DRAFT |
 | [`DEF_MODE_CMD`](#def_mode_cmd) | 22 | 10 | R | 1 | aperiodic | Defensive systems mode command | DRAFT |
@@ -188,6 +189,7 @@ RT 31 is broadcast. Unused: 24, 25, 29, 30.
 | [`PLANT_INJECT_CONTACT`](#plant_inject_contact) | 27 | 21 | R | 9 | aperiodic | A radar contact injected into the plant's traffic | DRAFT |
 | [`PLANT_INJECT_WEATHER`](#plant_inject_weather) | 27 | 22 | R | 6 | aperiodic | A storm cell injected into the plant's weather | DRAFT |
 | [`PLANT_FCS_SURFACES`](#plant_fcs_surfaces) | 27 | 23 | R | 7 | 10 | Commanded control surfaces as received by the plant | DRAFT |
+| [`PLANT_SURFACE_POSITIONS`](#plant_surface_positions) | 27 | 24 | R | 12 | 10 | Surface positions as received by the plant | DRAFT |
 | [`SMS_MODE_CMD`](#sms_mode_cmd) | 28 | 10 | R | 1 | aperiodic | Stores management mode command | DRAFT |
 | [`SMS_STATUS`](#sms_status) | 28 | 10 | T | 16 | 5 | Stores management status | DRAFT |
 | [`SMS_CMD`](#sms_cmd) | 28 | 11 | R | 2 | aperiodic | Stores management command | DRAFT |
@@ -280,6 +282,8 @@ A relay between two block streams forwards the descriptor and each segment the s
 | [`PLANT_ENGINE`](#plant_engine) | [`ENG_ENGINE_IN`](#eng_engine_in) | 19 | 10 |
 | [`ENG_THRUST_CMD`](#eng_thrust_cmd) | [`PLANT_THRUST_CMD`](#plant_thrust_cmd) | 3 | 10 |
 | [`FCS_SURFACE_STATUS`](#fcs_surface_status) | [`PLANT_FCS_SURFACES`](#plant_fcs_surfaces) | 7 | 10 |
+| [`FCS_SURFACE_STATUS`](#fcs_surface_status) | [`FSF_FCS_SURFACES`](#fsf_fcs_surfaces) | 7 | 10 |
+| [`FSF_POSITIONS`](#fsf_positions) | [`PLANT_SURFACE_POSITIONS`](#plant_surface_positions) | 12 | 10 |
 | [`ENG_ENGINE_STATUS`](#eng_engine_status) | [`BCAST_ENG_ENGINE_STATUS`](#bcast_eng_engine_status) (broadcast, heard by RT 5, 13, 14, 26) | 20 | 5 |
 | [`ENG_FUEL_STATUS`](#eng_fuel_status) | [`BCAST_ENG_FUEL_STATUS`](#bcast_eng_fuel_status) (broadcast, heard by RT 11, 13, 14, 26) | 7 | 1 |
 | [`PLANT_TRAFFIC`](#plant_traffic) | `RDR_TRAFFIC` | block: 4 + 32 per frame | 25 |
@@ -1660,7 +1664,9 @@ Replaces: `flight_control_systemControlInputResponse`
 | 0 | 11-10 | `rudder_ssm` | ssm | validity of `rudder` |  |
 | 0 | 9-8 | `flaps_ssm` | ssm | validity of `flaps` |  |
 | 0 | 7-6 | `spoilers_ssm` | ssm | validity of `spoilers` |  |
-| 0 | 5-0 | `spare_0` | spare |  |  |
+| 0 | 5 | `ailerons_steered` | bool |  | 1 = the autopilot or the attitude hold is moving the ailerons (v1.36) |
+| 0 | 4 | `elevator_steered` | bool |  | 1 = the autopilot or the attitude hold is moving the elevator (v1.36) |
+| 0 | 3-0 | `spare_0` | spare |  |  |
 | 1 | 15-12 | `last_cmd_status` | enum | enum `cmd_status` | Outcome of the last FCS_SURFACE_CMD |
 | 1 | 11-8 | `spare_1` | spare |  |  |
 | 1 | 7-0 | `last_cmd_seq` | uint | raw counts |  |
@@ -2580,6 +2586,14 @@ FCS_SURFACE_STATUS relayed to the plant (v1.28): the deflections the flight cont
 
 Same layout as [`FCS_SURFACE_STATUS`](#fcs_surface_status).
 
+### PLANT_SURFACE_POSITIONS
+
+**Surface positions as received by the plant** — RT 27 · SA 24 · receive (bus to terminal) · 12 words · 10 Hz
+
+FSF_POSITIONS relayed to the plant (v1.36): what the flight model flies once it has received them; until then it flies PLANT_FCS_SURFACES, the commands themselves (a bus without the flight surfaces terminal).
+
+Same layout as [`FSF_POSITIONS`](#fsf_positions).
+
 ### PLANT_THRUST_CMD
 
 **Thrust command as received by the plant** — RT 27 · SA 7 · receive (bus to terminal) · 3 words · 10 Hz
@@ -3283,7 +3297,7 @@ Same layout as [`PWR_GEN_CMD`](#pwr_gen_cmd).
 
 **Flight surfaces status** — RT 21 · SA 10 · transmit (terminal to bus) · 6 words · 5 Hz
 
-The terminal's state and command handling as the other subsystems report them, plus what FlightSurfaceService.get_data() returned beside the positions: the commanded flap detent (set_flaps's nearest of 0, 5, 15 and 30 degrees), the three trim values (set_trim, clamped to +-10 degrees; no surface follows them: the Python kept them in a dictionary nothing read) and healthy (every surface healthy, a flag the Python never cleared). sensors_valid is 1 while the sensed flight state (FSF_SENSORS) arrives: 0 before the first and when it stops (3 frames), when the surfaces keep moving toward their last commands, as the Python's loop kept stepping on the flight control computer's last data. The positions are FSF_POSITIONS.
+The terminal's state and command handling as the other subsystems report them, plus what FlightSurfaceService.get_data() returned beside the positions: the commanded flap detent (set_flaps's nearest of 0, 5, 15 and 30 degrees), the three trim values (set_trim, clamped to +-10 degrees, added to the surfaces since v1.36) and healthy (every surface healthy, a flag the Python never cleared). sensors_valid is 1 while the sensed flight state (FSF_SENSORS) arrives: 0 before the first and when it stops (3 frames), when the surfaces keep moving toward their last commands, as the Python's loop kept stepping on the flight control computer's last data. The positions are FSF_POSITIONS.
 
 | Word | Bits | Field | Type | Scaling | Notes |
 |---|---|---|---|---|---|
@@ -3312,6 +3326,14 @@ The terminal's state and command handling as the other subsystems report them, p
 | 0 | 15-12 | `requested_state` | enum | enum `terminal_state` |  |
 | 0 | 11-8 | `spare_0` | spare |  |  |
 | 0 | 7-0 | `cmd_seq` | uint | raw counts | Incremented by the sender for each new command |
+
+### FSF_FCS_SURFACES
+
+**Commanded control surfaces as received by the flight surfaces terminal** — RT 21 · SA 11 · receive (bus to terminal) · 7 words · 10 Hz
+
+FCS_SURFACE_STATUS relayed (v1.36): the deflections the surfaces are to take. An aileron or elevator the computer neither steers nor commands (0 %) follows the terminal's own levelling law. Stale after three periods (0.3 s), when it counts as not commanded.
+
+Same layout as [`FCS_SURFACE_STATUS`](#fcs_surface_status).
 
 ### FSF_CMD
 

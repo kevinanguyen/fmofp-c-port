@@ -45,6 +45,15 @@ SPEED_TIME_CONSTANT_S = 20.0
 MIN_SPEED_KT = 100.0          # the walk's limits (FlightControlComputer._adjust)
 MAX_SPEED_KT = 1000.0
 MAX_ALTITUDE_FT = 60000.0
+# The surfaces' full travel in degrees (the flight surfaces terminal's limits), and the speed their drag takes off
+# the speed the thrust holds, fully out (plant world, v1.36).
+AILERON_TRAVEL_DEG = 25.0
+ELEVATOR_TRAVEL_DEG = 30.0
+RUDDER_TRAVEL_DEG = 30.0
+FLAP_TRAVEL_DEG = 30.0
+SPEEDBRAKE_TRAVEL_DEG = 60.0
+FLAP_DRAG_KT = 40.0
+SPEEDBRAKE_DRAG_KT = 100.0
 
 
 def simplified_response(control_inputs, current_state, dt):
@@ -100,6 +109,8 @@ class FlightDynamics:
         self.yaw_rate = 0.0
         self.beta = 0.0
         self.commands = 0
+        self.drag_kt = 0.0
+        self.measured = False  # surface positions have been received: the commands alone no longer fly
 
     def command(self, surfaces):
         """A PLANT_FCS_SURFACES payload (FCS_SURFACE_STATUS): percent of travel to the class's -1..1 inputs, a surface
@@ -111,6 +122,23 @@ class FlightDynamics:
                        'elevator': -share(surfaces.elevator, surfaces.elevator_ssm),
                        'rudder': share(surfaces.rudder, surfaces.rudder_ssm)}
         self.commands += 1
+
+    def positions(self, message):
+        """A PLANT_SURFACE_POSITIONS (FSF_POSITIONS): the surfaces as measured, degrees, trailing edge down
+        positive (right for the rudder); a surface not NORMAL counts as neutral."""
+        def angle(name):
+            return getattr(message, name) if getattr(message, f'{name}_ssm') == Ssm.NORMAL else 0.0
+        def share(value):
+            return max(-1.0, min(1.0, value))
+        roll = (angle('aileron_l') - angle('aileron_r')) / 2.0
+        pitch = -(angle('elevator_l') + angle('elevator_r')) / 2.0
+        self.inputs = {'aileron': share(roll / AILERON_TRAVEL_DEG),
+                       'elevator': -share(pitch / ELEVATOR_TRAVEL_DEG),
+                       'rudder': share(angle('rudder') / RUDDER_TRAVEL_DEG)}
+        flaps = (angle('flap_l') + angle('flap_r')) / 2.0
+        self.drag_kt = (FLAP_DRAG_KT * flaps / FLAP_TRAVEL_DEG
+                        + SPEEDBRAKE_DRAG_KT * angle('speedbrake') / SPEEDBRAKE_TRAVEL_DEG)
+        self.measured = True
 
     def step(self, model, dt, thrust_pct):
         """Flies the model's flight state for dt seconds: attitude and rates by the class, then the turn, the climb
@@ -126,7 +154,8 @@ class FlightDynamics:
         turn_dps = math.degrees(G * math.tan(math.radians(max(-80.0, min(80.0, model.roll)))) / speed_mps)
         model.heading = (new['yaw'] + turn_dps * dt) % 360
         along = -G * math.sin(math.radians(model.pitch)) / MPS_PER_KT  # kt/s the weight takes off a climb
-        model.speed += ((thrust_speed_kt(thrust_pct) - model.speed) / SPEED_TIME_CONSTANT_S + along) * dt
+        held = thrust_speed_kt(thrust_pct) - self.drag_kt
+        model.speed += ((held - model.speed) / SPEED_TIME_CONSTANT_S + along) * dt
         model.speed = max(MIN_SPEED_KT, min(MAX_SPEED_KT, model.speed))
         model.vertical_speed = model.speed * math.sin(math.radians(model.pitch)) * FT_PER_MIN_PER_KT
         model.altitude = max(0.0, min(MAX_ALTITUDE_FT, model.altitude + model.vertical_speed * dt / 60.0))

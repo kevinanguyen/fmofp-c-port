@@ -186,7 +186,9 @@ int main(int argc, char** argv) {
         if (have_sensors) {
             ++sensor_frames;
         }
-        g_surfaces.step(have_sensors ? &sensors.payload : nullptr, frame);
+        icd::FsfFcsSurfaces fcs{};
+        const bool have_fcs = take_fresh(terminal, fcs);
+        g_surfaces.step(have_sensors ? &sensors.payload : nullptr, frame, have_fcs ? &fcs.payload : nullptr);
         terminal.set_subsystem_flag(g_surfaces.state() == icd::TerminalState::DEGRADED);
         (void)load_outputs(terminal, g_surfaces, sync, process.link_failed());
 

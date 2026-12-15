@@ -48,7 +48,7 @@ from fmofp_bus.block import BlockPublisher
 from fmofp_bus.icd.blocks import PlantGround, PlantSensorScan, PlantTerrain, PlantTraffic
 from fmofp_bus.icd.enums import GearPosition, Ssm, TerminalState
 from fmofp_bus.icd.messages import ICD_MAJOR, ICD_MINOR, TermStatus
-from fmofp_bus.icd.messages import (PlantAirframe, PlantCabin, PlantElectrical, PlantEsm, PlantFcsSurfaces,
+from fmofp_bus.icd.messages import (PlantAirframe, PlantCabin, PlantElectrical, PlantEsm, PlantFcsSurfaces, PlantSurfacePositions,
                                     PlantGenCmd, PlantGps,
                                     PlantHydraulics, PlantInjectContact, PlantInjectWeather, PlantRf, PlantSensors,
                                     PlantThrustCmd, PlantWeather)
@@ -271,12 +271,22 @@ class PlantModel:
 
     def surface_command(self, words):
         """A PLANT_FCS_SURFACES received: the deflections the dynamics model flies. True when applied."""
-        if self.dynamics is None:
+        if self.dynamics is None or self.dynamics.measured:
             return False
         status, message = PlantFcsSurfaces.decode(words)
         if status != Status.OK:
             return False
         self.dynamics.command(message.payload)
+        return True
+
+    def surface_positions(self, words):
+        """A PLANT_SURFACE_POSITIONS received: the surfaces the dynamics model flies. True when applied."""
+        if self.dynamics is None:
+            return False
+        status, message = PlantSurfacePositions.decode(words)
+        if status != Status.OK:
+            return False
+        self.dynamics.positions(message.payload)
         return True
 
     def move(self, dt):
@@ -553,6 +563,9 @@ class PlantTerminal:
         status, words, fresh = self.process.terminal.get_received(PlantFcsSurfaces.SUBADDRESS)
         if status == Status.OK and fresh and self.model.surface_command(words):
             self.surface_commands += 1
+        status, words, fresh = self.process.terminal.get_received(PlantSurfacePositions.SUBADDRESS)
+        if status == Status.OK and fresh:
+            self.model.surface_positions(words)
 
     def publish_terrain(self):
         status, words = self.model.terrain_message().encode()

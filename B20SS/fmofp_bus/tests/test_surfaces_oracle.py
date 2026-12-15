@@ -4,7 +4,8 @@ FlightSurfaceService runs in this process beside the C++ on the same inputs: its
 stand-in whose get_data() answers the staged roll, pitch and angle of attack (the sensed flight state, which the
 plant publishes on the bus), its database a stand-in. Each pass both do _sync_from_fcc() and _step_all(dt); the ten
 positions, the flap detent and the trim are compared to the last bit, since both sides do the same arithmetic in
-the same order; the manual controls nothing in the Python called (set_flaps with its detents, set_speedbrake,
+the same order (the tool is given the roll and pitch mirrored: the port's law opposes the attitude where the
+Python's pushed with it); the manual controls nothing in the Python called (set_flaps with its detents, set_speedbrake,
 set_rudder, set_trim) are exercised on both, with their clamps.
 
 A second test records the frozen Python's behaviour the port keeps or departs from (ICD README section 2): the
@@ -102,7 +103,9 @@ class Oracle:
         self.fcc.data = {"roll": roll, "pitch": pitch, "angle_of_attack": aoa, "altitude": 10000.0, "speed": 500.0}
         self.service._sync_from_fcc()
         self.service._step_all(dt)
-        self.send(f"sensors {roll!r} {pitch!r} {aoa!r}")
+        # The port's law has the Python's gains with the signs that oppose the attitude (ICD README section 2), so
+        # the tool is given the mirrored attitude.
+        self.send(f"sensors {-roll!r} {-pitch!r} {aoa!r}")
         self.send(f"step {dt!r}")
         self.snapshot()
 
@@ -222,9 +225,9 @@ class SurfacesOracleTest(unittest.TestCase):
         self.assertEqual(["ok"], tool.line())
         row = tool.line()
         self.assertEqual(15, len(row))
-        self.assertAlmostEqual(1.2, float(row[0]), places=PLACES)
-        self.assertAlmostEqual(-1.2, float(row[1]), places=PLACES)
-        self.assertAlmostEqual(-1.0, float(row[2]), places=PLACES)
+        self.assertAlmostEqual(-1.2, float(row[0]), places=PLACES)
+        self.assertAlmostEqual(1.2, float(row[1]), places=PLACES)
+        self.assertAlmostEqual(1.0, float(row[2]), places=PLACES)
         self.assertAlmostEqual(0.1, float(row[7]), places=PLACES)
         self.assertEqual(["error", "bad", "axis"], tool.line())
         self.assertEqual("1", tool.line()[3], "the slats commanded out at 10 degrees of angle of attack")

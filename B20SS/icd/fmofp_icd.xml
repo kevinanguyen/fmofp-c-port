@@ -8,7 +8,7 @@
   bits="11-8" means (word >> 8) & 0xF. A field may span two consecutive words
   (word="3-4" bits="31-0", most significant word first) for one 32-bit value.
 -->
-<icd name="FMOFP MIL-STD-1553B Bus ICD" version_major="1" version_minor="35" status="DRAFT" date="2026-12-14">
+<icd name="FMOFP MIL-STD-1553B Bus ICD" version_major="1" version_minor="36" status="DRAFT" date="2026-12-14">
   <revision version="1.0-draft" date="2026-10-04" owner="Alee (TubAleeLo)" author="Claude, for Kevin Nguyen">First draft, derived from FMOFP/rtAddressConfig.xml and FMOFP/MIL_STD_1553B/message_schemas.py.</revision>
   <revision version="1.0-draft.2" date="2026-10-10" owner="Alee (TubAleeLo)" author="Claude, for Kevin Nguyen">Alee's answers 1-3: display addresses accepted; BIT merged into avionics (RT 1), FM fitness and SW configuration folded in as well; bus controller confirmed as its own process. RT 24-26 freed.</revision>
   <revision version="1.0-draft.3" date="2026-10-10" owner="Alee (TubAleeLo)" author="Claude, for Kevin Nguyen">Alee's answers 4-10: UDP transport accepted; legacy WEATHER mode dropped as unnecessary; every TBD value defined from the code that uses it; heading and yaw are true. Command parameters nothing consumed were removed.</revision>
@@ -25,6 +25,7 @@
   <revision version="1.33-draft" date="2026-12-13" owner="Kevin Nguyen" author="Claude, for Alee">The autopilot flies its targets: FMS_NAV_UPDATE_CMD gains disengage, FMS_NAV_UPDATE_STATUS says which targets are flown and is relayed to the flight control computer (FCS_AUTOPILOT) and the engine computer (ENG_AUTOPILOT).</revision>
     <revision version="1.34-draft" date="2026-12-14" owner="Kevin Nguyen" author="Claude, for Alee">Attitude commands and maneuvers reach the aircraft: FMS_ATTITUDE_CMD gains disengage, FMS_ATTITUDE_STATUS says which axes are held and is relayed to the flight control computer (FCS_ATTITUDE_HOLD).</revision>
     <revision version="1.35-draft" date="2026-12-14" owner="Kevin Nguyen" author="Claude, for Alee">The autopilot follows the flight plan: FMS_NAV_UPDATE_CMD gains route, FMS_NAV_UPDATE_STATUS route_engaged, MSN_STATUS altitude_to_next; RT 12 hears BCAST_MSN_STATUS; MSN_AUTOPILOT (6/12).</revision>
+    <revision version="1.36-draft" date="2026-12-14" owner="Kevin Nguyen" author="Claude, for Alee">The flight surfaces in the loop: FCS_SURFACE_STATUS to the surfaces terminal (21/11) with ailerons_steered and elevator_steered, FSF_POSITIONS to the plant (27/24).</revision>
   <bus word_bits="16" byte_order="big-endian" bit_numbering="15=MSB" bit_rate_mbps="1"
        minor_frame_ms="20" minor_frames_per_major="50" rates_hz="50 10 5 1"
        broadcast_rt="31" status_sa="29" wraparound_sa="30" max_bus_load_percent="50"
@@ -637,7 +638,7 @@
     <terminal rt="18" id="hud" name="Head-up display" status="new" source="Interfaces/userInterface (HUDContainer)"/>
     <terminal rt="19" id="hydraulics" name="Hydraulics - the primary and backup systems' pressure monitor" status="existing" source="Systems/hydraulics/hydrControl.py" note="Ported in v1.22 (fmofp_hydraulics). HydraulicSystemController's 1 Hz monitor_pressure over the pressures the Python read as a constant 2800 psi (the plant invents them, PLANT_HYDRAULICS relayed as HYD_PRESSURES): hydrConfig.xml's warning (2500) and critical (2000) thresholds, compared at-or-under here where the Python compared for equality (README section 2), the switch to the backup system on CRITICAL, for good. HYD_CMD makes the switch by hand. HYD_STATUS reaches the EICAS by relay (EICAS_HYD_STATUS): its SYS A and SYS B rows; SYS C has no system behind it"/>
     <terminal rt="20" id="airframe" name="Airframe systems - the structural sensors and the landing gear" status="existing" source="Systems/airframeSystemManagement/airframeControl.py" note="Ported in v1.22 (fmofp_airframe). AirframeSystemManager's 1 Hz monitor over asmConfig.xml's three sensors (two strain gauges and a leading-edge temperature; the config lists no limits, so the readings are reported, not judged) that the Python had no source for (the plant invents them, PLANT_AIRFRAME relayed as AFR_SENSORS), and control_landing_gear, which the FMS's gear command drives (FMS_CONTROL_STATUS relayed as AFR_FMS_CONTROL) and AFR_CMD by hand. Nothing consumes AFR_STATUS yet"/>
-    <terminal rt="21" id="flightsurfaces" name="Flight surfaces - the ten control surfaces and their motion" status="existing" source="Systems/flightSurfaces/flightSurfaceService.py" note="Ported in v1.21 (fmofp_surfaces). FlightSurfaceService's ten surfaces (two ailerons, two elevators, the rudder, two flaps, two slats, the speedbrake), each moved toward its command at its slew rate within its limits every minor frame (the Python's 50 Hz loop), under the service's own commands: the ailerons and elevators follow the sensed roll and pitch and the slats the angle of attack (_sync_from_fcc, which read the flight control computer's data dictionary, the sensed flight state the plant publishes: PLANT_SENSORS relayed as FSF_SENSORS), and the flaps, speedbrake, rudder and trim follow FSF_CMD (set_flaps, set_speedbrake, set_rudder, set_trim). FSF_POSITIONS carries the measured positions, FSF_STATUS the flap detent, the trim and the health. It does not follow the flight control computer's FCS_SURFACE_CMD, which the Python's service never read either (README section 2)"/>
+    <terminal rt="21" id="flightsurfaces" name="Flight surfaces - the ten control surfaces and their motion" status="existing" source="Systems/flightSurfaces/flightSurfaceService.py" note="Ported in v1.21 (fmofp_surfaces). FlightSurfaceService's ten surfaces (two ailerons, two elevators, the rudder, two flaps, two slats, the speedbrake), each moved toward its command at its slew rate within its limits every minor frame (the Python's 50 Hz loop), under the service's own commands: the ailerons and elevators follow the sensed roll and pitch and the slats the angle of attack (_sync_from_fcc, which read the flight control computer's data dictionary, the sensed flight state the plant publishes: PLANT_SENSORS relayed as FSF_SENSORS), and the flaps, speedbrake, rudder and trim follow FSF_CMD (set_flaps, set_speedbrake, set_rudder, set_trim). FSF_POSITIONS carries the measured positions, FSF_STATUS the flap detent, the trim and the health. Since v1.36 it takes the flight control computer's deflections (FSF_FCS_SURFACES), its own law levelling an axis nothing commands, and the plant flies FSF_POSITIONS (README section 2)"/>
     <terminal rt="22" id="defensive" name="Defensive systems - RWR, chaff, flare, ECM" status="new" source="Systems/defensiveSys/defensiveService.py" note="Ported in v1.17 (fmofp_defensive). The radar warning receiver's contact table, built from the fused air tracks it hears by broadcast (31/22-23) and the ESM intercepts the plant publishes (PLANT_ESM, relayed as DEF_ESM); the chaff and flare inventories with the automatic flare salvo and its cooldown; the ECM mode. DEF_CMD carries the manual controls and the scenario engine's threat injection. DEF_STATUS reaches the EICAS by relay (EICAS_DEF_STATUS) and the DEF_RWR_CONTACTS block reaches the EICAS and the TSD by broadcast (31/16-17)"/>
     <terminal rt="23" id="flightdatamonitoring" name="Flight data monitoring - the flight data recorder and its storage" status="existing" source="Systems/flightDataMonitoring/fdmControl.py" note="Ported in v1.22 (fmofp_fdm). FlightDataMonitoring's 2 Hz recording loop: fdmsConfig.xml's flight data recorder takes the time, altitude and airspeed from the FMS flight data it hears by broadcast (31/25) into a ring of 512 records (the Python logged the number 123 for every parameter), the cockpit voice recorder has nothing to record on the bus, and FDM_CMD ejects a storage card (which, as in the Python, stops nothing). Nothing consumes FDM_STATUS yet; the dump is unit 28's"/>
     <terminal rt="26" id="crewalerting" name="Crew alerting - the EICAS's warning, caution and advisory list" status="new" source="Interfaces/userInterface/displays/eicas.py (_compute_alerts, _poll_data's GCAS and performance rows, _compute_defensive_alerts, _compute_sensor_alerts, _compute_weather_alerts)" note="Added in v1.25 (fmofp_cas). The frozen EICAS decided its alert list in the display process; the crew alerting terminal decides it from what those rules read: the broadcasts the EICAS hears (FMS status, GCAS alerts, flight envelope, engine and fuel status, the weather scan, the fused tracks and the radar warning contacts) and its own relays of DEF_STATUS, SNS_STATUS, PWR_STATUS and HYD_STATUS. CAS_ALERTS reaches the EICAS by relay (EICAS_CAS_ALERTS), which draws it"/>
@@ -849,7 +850,9 @@
       <field name="rudder_ssm" word="0" bits="11-10" type="ssm" for="rudder"/>
       <field name="flaps_ssm" word="0" bits="9-8" type="ssm" for="flaps"/>
       <field name="spoilers_ssm" word="0" bits="7-6" type="ssm" for="spoilers"/>
-      <field name="spare_0" word="0" bits="5-0" type="spare"/>
+      <field name="ailerons_steered" word="0" bits="5" type="bool" doc="1 = the autopilot or the attitude hold is moving the ailerons (v1.36)"/>
+      <field name="elevator_steered" word="0" bits="4" type="bool" doc="1 = the autopilot or the attitude hold is moving the elevator (v1.36)"/>
+      <field name="spare_0" word="0" bits="3-0" type="spare"/>
       <field name="last_cmd_status" word="1" bits="15-12" type="enum" enum="cmd_status" doc="Outcome of the last FCS_SURFACE_CMD"/>
       <field name="spare_1" word="1" bits="11-8" type="spare"/>
       <field name="last_cmd_seq" word="1" bits="7-0" type="uint"/>
@@ -1405,6 +1408,9 @@
     <message id="PLANT_FCS_SURFACES" rt="27" sa="23" dir="R" rate="10" title="Commanded control surfaces as received by the plant" layout_of="FCS_SURFACE_STATUS">
       <doc>FCS_SURFACE_STATUS relayed to the plant (v1.28): the deflections the flight control computer commands, percent of travel, which the plant's flight dynamics model flies (fmofp_plant.dynamics, with --dynamics; README section 2). Ailerons + roll right, elevator + nose up, rudder + nose right; a surface whose SSM is not NORMAL counts as neutral.</doc>
     </message>
+    <message id="PLANT_SURFACE_POSITIONS" rt="27" sa="24" dir="R" layout_of="FSF_POSITIONS" rate="10" title="Surface positions as received by the plant">
+      <doc>FSF_POSITIONS relayed to the plant (v1.36): what the flight model flies once it has received them; until then it flies PLANT_FCS_SURFACES, the commands themselves (a bus without the flight surfaces terminal).</doc>
+    </message>
     <message id="PLANT_THRUST_CMD" rt="27" sa="7" dir="R" words="3" rate="10" title="Thrust command as received by the plant" layout_of="ENG_THRUST_CMD">
       <doc>ENG_THRUST_CMD relayed to the plant: the thrust each engine runs at, taken while commands_valid is 1.</doc>
     </message>
@@ -1882,7 +1888,7 @@
 
     <!-- ===== RT 21 flight surfaces (v1.21): FlightSurfaceService on the bus ===== -->
     <message id="FSF_STATUS" rt="21" sa="10" dir="T" words="6" rate="5" title="Flight surfaces status">
-      <doc>The terminal's state and command handling as the other subsystems report them, plus what FlightSurfaceService.get_data() returned beside the positions: the commanded flap detent (set_flaps's nearest of 0, 5, 15 and 30 degrees), the three trim values (set_trim, clamped to +-10 degrees; no surface follows them: the Python kept them in a dictionary nothing read) and healthy (every surface healthy, a flag the Python never cleared). sensors_valid is 1 while the sensed flight state (FSF_SENSORS) arrives: 0 before the first and when it stops (3 frames), when the surfaces keep moving toward their last commands, as the Python's loop kept stepping on the flight control computer's last data. The positions are FSF_POSITIONS.</doc>
+      <doc>The terminal's state and command handling as the other subsystems report them, plus what FlightSurfaceService.get_data() returned beside the positions: the commanded flap detent (set_flaps's nearest of 0, 5, 15 and 30 degrees), the three trim values (set_trim, clamped to +-10 degrees, added to the surfaces since v1.36) and healthy (every surface healthy, a flag the Python never cleared). sensors_valid is 1 while the sensed flight state (FSF_SENSORS) arrives: 0 before the first and when it stops (3 frames), when the surfaces keep moving toward their last commands, as the Python's loop kept stepping on the flight control computer's last data. The positions are FSF_POSITIONS.</doc>
       <field name="state" word="0" bits="15-12" type="enum" enum="terminal_state"/>
       <field name="spare_0" word="0" bits="11-8" type="spare"/>
       <field name="last_cmd_seq" word="0" bits="7-0" type="uint" doc="cmd_seq of the last FSF_MODE_CMD processed (see Command sequence rule)"/>
@@ -1903,6 +1909,9 @@
       <field name="requested_state" word="0" bits="15-12" type="enum" enum="terminal_state"/>
       <field name="spare_0" word="0" bits="11-8" type="spare"/>
       <field name="cmd_seq" word="0" bits="7-0" type="uint" doc="Incremented by the sender for each new command"/>
+    </message>
+    <message id="FSF_FCS_SURFACES" rt="21" sa="11" dir="R" layout_of="FCS_SURFACE_STATUS" rate="10" title="Commanded control surfaces as received by the flight surfaces terminal">
+      <doc>FCS_SURFACE_STATUS relayed (v1.36): the deflections the surfaces are to take. An aileron or elevator the computer neither steers nor commands (0 %) follows the terminal's own levelling law. Stale after three periods (0.3 s), when it counts as not commanded.</doc>
     </message>
     <message id="FSF_CMD" rt="21" sa="12" dir="R" words="2" rate="aperiodic" title="Flight surfaces command">
       <doc>FlightSurfaceService's manual controls, which nothing in the Python called (README section 2). SET_FLAPS: set_flaps(value degrees), the nearest detent of 0, 5, 15 and 30 (a tie goes to the lower, as min() over the tuple had it); SET_SPEEDBRAKE: set_speedbrake(value percent), the speedbrake commanded to clamp(0.6 x value, 0, 60) degrees; SET_RUDDER: set_rudder(value degrees), clamped to +-30; SET_TRIM: set_trim(axis, value degrees), clamped to +-10. The outcome is FSF_STATUS.surface_cmd_status (REJECTED_INVALID for NONE); the surfaces then move at their slew rates (ailerons 60, elevators 50, rudder 40, speedbrake 30, flaps and slats 5 degrees a second).</doc>
@@ -2488,6 +2497,8 @@
     <relay from="PLANT_ENGINE" to="ENG_ENGINE_IN"/>
     <relay from="ENG_THRUST_CMD" to="PLANT_THRUST_CMD"/>
     <relay from="FCS_SURFACE_STATUS" to="PLANT_FCS_SURFACES"/>
+    <relay from="FCS_SURFACE_STATUS" to="FSF_FCS_SURFACES"/>
+    <relay from="FSF_POSITIONS" to="PLANT_SURFACE_POSITIONS"/>
     <relay from="ENG_ENGINE_STATUS" to="BCAST_ENG_ENGINE_STATUS"/>
     <relay from="ENG_FUEL_STATUS" to="BCAST_ENG_FUEL_STATUS"/>
     <relay from="PLANT_TRAFFIC" to="RDR_TRAFFIC"/>

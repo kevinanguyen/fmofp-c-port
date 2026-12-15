@@ -32,8 +32,8 @@ has not been certified and must not be used to fly anything.
   Python and the C++, the same outputs required. Where the port departs from the Python (a defect that made a
   function unusable, or new behaviour), the departure is recorded with its evidence in `B20SS/icd/README.md`,
   section 2.
-- **Known limitations** are listed in the ICD README's section 12 (the backlog) and in chapter 13: among them, the
-  flight surfaces terminal's control laws are reversed (not in the aircraft's loop), the MFD's holographic weather
+- **Known limitations** are listed in the ICD README's section 12 (the backlog) and in chapter 13: among them, the MFD's
+  holographic weather
   page is not fed, the plant's random walk is the default aircraft for the tests.
 
 ---

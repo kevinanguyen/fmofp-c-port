@@ -83,7 +83,7 @@ fmofp> do autopilot heading=0 disengage=1
 fmofp> do autopilot disengage=1
 ```
 
-`disengage=1` releases the targets named, or all of them when none is named; a released surface returns to neutral.
+`disengage=1` releases the targets named, or all of them when none is named; a released axis returns to level.
 While the autopilot steers, `do surface AILERON` (heading) or `do surface ELEVATOR` (altitude, vertical speed) is
 refused: release it first. `msg FMS_NAV_UPDATE_STATUS` shows the targets and which are engaged. It needs the flight
 dynamics model, which the demo flies; with `--walk` the aircraft ignores its surfaces.
@@ -131,8 +131,7 @@ fmofp> do attitude disengage=1
 The flight mode's envelope limits what is held, and a tighter mode selected later limits it again. A command names only
 some axes; the others keep what they hold. A `roll_rate` or `pitch_rate` with no angle rolls or pitches to the mode's
 limit at that rate. Naming `roll` also ends a maneuver's turn rate. `disengage=1` releases the axes named, or all; a
-released surface returns to neutral, so the aircraft keeps the bank and pitch it has (the flight model does not level
-itself).
+released axis returns to level: the flight surfaces terminal levels the wings and nose when nothing commands them.
 
 The last command owns an axis: an attitude command releases the autopilot's heading (roll or yaw) or altitude and
 vertical speed (pitch), and an autopilot target releases the held attitude the same way. A held surface refuses
@@ -142,6 +141,22 @@ A maneuver is a held attitude, not an aerobatic sequence: DEFENSIVE_SPLIT_S roll
 the flight mode allows. Nothing recovers from a held dive: the ground collision alerts warn, and the flight model
 limits pitch to -15..+25 degrees. `msg FMS_ATTITUDE_STATUS` shows what is held. As with the autopilot, this needs the
 flight dynamics model.
+
+### The flight surfaces (RT 21)
+
+The surfaces terminal moves the ten surfaces at their own rates to what the flight control computer asks, and the
+flight model flies the positions they actually have. An aileron or elevator that nothing commands levels the aircraft.
+
+```
+fmofp> do surface ELEVATOR 3
+fmofp> do surface ELEVATOR 0
+fmofp> send FSF_CMD command=SET_TRIM axis=PITCH value=2
+fmofp> send FSF_CMD command=SET_FLAPS value=15
+fmofp> msg FSF_POSITIONS
+```
+
+Trim (degrees, up to 10) is added to the surfaces: nose-up, right roll or right yaw for a positive value. Flaps and the
+speedbrake follow whichever of `FSF_CMD` and the flight control computer asks for more, and slow the aircraft.
 
 ## 10.5 Engine management and fuel (RT 3)
 
@@ -186,9 +201,7 @@ only when the configuration changes, so an operator's command since then stands.
 | 26 | Crew alerting | the EICAS's alert list (chapter 8) | `CAS_MODE_CMD` |
 | 28 | Stores management | the weapon stations (chapter 8) | `SMS_CMD` |
 
-Known: the flight surfaces terminal follows the sensed attitude with laws that push the wrong way under its message's
-own sign convention, so it is not in the aircraft's loop (the FCS's commands fly the plant); closing that loop is a
-ticket (ICD README sections 2 and 12).
+Since ICD v1.36 the surfaces terminal is in the loop (see the flight surfaces above).
 
 ## 10.8 Tests
 

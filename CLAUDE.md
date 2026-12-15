@@ -104,7 +104,9 @@ person may continue it in their next session; when it is green it is rebased ont
 - **2026-12-14: finishing plan A2 done, ICD v1.34** (attitude commands and maneuvers are flown and held until released;
   167 message definitions, 57 relays). Next then: A3.
 - **2026-12-14: finishing plan A3 done, ICD v1.35** (`do autopilot route=1` flies the flight plan; 168 message
-  definitions, 58 relays). **The next ICD change takes v1.36.** Next: A4 (the flight surfaces' loop).
+  definitions, 58 relays). Next then: A4.
+- **2026-12-14: finishing plan A4 done, ICD v1.36** (the flight surfaces in the loop; 170 message definitions, 60
+  relays). **The next ICD change takes v1.37.** Next: A5 (the gear moves; the flight model becomes the normal one).
 - **Branch** `port/cpp` on `origin` = github.com/kevinanguyen/fmofp-c-port (renamed from
   `fmofp` on 2026-11-04; the old URL redirects, new clones use the new name). HEAD: see
   `git log -1`. Last milestone: `c78d4af` unit 28 scenario engine + debug CLI, ICD v1.23 (2026-11-10, section 7; CI run
@@ -4008,6 +4010,11 @@ done before this file existed are condensed from the private session notes.
 - *Lesson*: a relayed copy needs both the `<message>` with `layout_of` and a `<relay from to>` row; `icd_tool.py check` does not notice the missing row, the C++ relay count test does.
 - *Tests*: three mission and two FMS gtests, `test_route_e2e.py` (under four minutes of flight); gate as in the commit.
 
+### 2026-12-14 - finishing plan A4: the flight surfaces in the loop - ICD v1.36 - by Alee's agent
+- *What*: `FCS_SURFACE_STATUS` (with new `*_steered` bits) goes to the surfaces terminal, which mixes it with its levelling law (signs corrected) and the trim; the plant flies `FSF_POSITIONS` once received. The demo's surface events are four gentler commands.
+- *Changed behaviour to know*: an axis nothing steers or commands returns to level (an autopilot or attitude hold let go no longer leaves the bank). Without RT 21 on the bus the plant flies the commands as before.
+- *Tests*: gtests, the oracle on the mirrored attitude, `test_surfaces_loop_e2e.py`; gate as in the commit.
+
 ---
 
 ## 8. Decisions (append-only: date, who, what, why)
@@ -4383,6 +4390,8 @@ done before this file existed are condensed from the private session notes.
 - 2026-12-14, Alee ("Yes, start A2"), design by Alee's agent (either human may change it): an attitude command or maneuver is held until released; the last command owns an axis, between attitude and autopilot; a flight mode change re-limits what is held.
 
 - 2026-12-14, Alee ("Yes, start A3"), design by Alee's agent (either human may change it): the flight management computer follows the route from the mission computer's status; a waypoint is also passed abeam within the turn radius, only while the route is being followed; a heading or a roll ends following, a height command takes over the height only.
+
+- 2026-12-14, Alee ("Yes, start A4"), design by Alee's agent (either human may change it): the surfaces terminal is an actuator with a levelling law; the law has an axis only when the flight control computer neither steers nor commands it; the plant flies measured positions.
 
 ---
 

@@ -125,21 +125,21 @@ TEST(FlightSurfaces, AileronsOpposeTheRollAndElevatorsThePitch) {
     FlightSurfaces fs;
     ASSERT_EQ(Status::kOk, fs.init());
     fs.sync_from_fcc(20.0, 5.0, 2.0);
-    EXPECT_DOUBLE_EQ(10.0, cmd_of(fs, SurfaceId::AILERON_L));   // -(-20 * 0.5)
-    EXPECT_DOUBLE_EQ(-10.0, cmd_of(fs, SurfaceId::AILERON_R));  // -20 * 0.5
-    EXPECT_DOUBLE_EQ(-4.0, cmd_of(fs, SurfaceId::ELEVATOR_L));  // -5 * 0.8
-    EXPECT_DOUBLE_EQ(-4.0, cmd_of(fs, SurfaceId::ELEVATOR_R));
+    EXPECT_DOUBLE_EQ(-10.0, cmd_of(fs, SurfaceId::AILERON_L));  // a right roll raises the left aileron
+    EXPECT_DOUBLE_EQ(10.0, cmd_of(fs, SurfaceId::AILERON_R));
+    EXPECT_DOUBLE_EQ(4.0, cmd_of(fs, SurfaceId::ELEVATOR_L));  // a raised nose lowers the elevators: 5 * 0.8
+    EXPECT_DOUBLE_EQ(4.0, cmd_of(fs, SurfaceId::ELEVATOR_R));
     EXPECT_DOUBLE_EQ(0.0, cmd_of(fs, SurfaceId::RUDDER));  // the sync never touches the rudder
     EXPECT_DOUBLE_EQ(0.0, cmd_of(fs, SurfaceId::SLAT_L));
     // The clamps: a roll beyond 50 degrees and a pitch beyond 37.5 saturate the commands.
     fs.sync_from_fcc(80.0, -60.0, 2.0);
-    EXPECT_DOUBLE_EQ(25.0, cmd_of(fs, SurfaceId::AILERON_L));
-    EXPECT_DOUBLE_EQ(-25.0, cmd_of(fs, SurfaceId::AILERON_R));
-    EXPECT_DOUBLE_EQ(30.0, cmd_of(fs, SurfaceId::ELEVATOR_L));
-    fs.sync_from_fcc(-80.0, 60.0, 2.0);
     EXPECT_DOUBLE_EQ(-25.0, cmd_of(fs, SurfaceId::AILERON_L));
     EXPECT_DOUBLE_EQ(25.0, cmd_of(fs, SurfaceId::AILERON_R));
-    EXPECT_DOUBLE_EQ(-30.0, cmd_of(fs, SurfaceId::ELEVATOR_R));
+    EXPECT_DOUBLE_EQ(-30.0, cmd_of(fs, SurfaceId::ELEVATOR_L));
+    fs.sync_from_fcc(-80.0, 60.0, 2.0);
+    EXPECT_DOUBLE_EQ(25.0, cmd_of(fs, SurfaceId::AILERON_L));
+    EXPECT_DOUBLE_EQ(-25.0, cmd_of(fs, SurfaceId::AILERON_R));
+    EXPECT_DOUBLE_EQ(30.0, cmd_of(fs, SurfaceId::ELEVATOR_R));
 }
 
 TEST(FlightSurfaces, SlatsExtendAboveEightDegreesOfAngleOfAttack) {
@@ -196,7 +196,7 @@ TEST(FlightSurfaces, SpeedbrakeRudderAndTrimClamp) {
     EXPECT_DOUBLE_EQ(3.25, fs.trim(TrimAxis::ROLL));
     EXPECT_FALSE(fs.set_trim(static_cast<TrimAxis>(3), 1.0));  // set_trim('bogus', 1.0): ignored
     EXPECT_DOUBLE_EQ(0.0, fs.trim(static_cast<TrimAxis>(3)));
-    // The trim moves no surface: every command is what it was.
+    // The trim is applied with the commands, in a frame: setting it alone changes no command.
     EXPECT_DOUBLE_EQ(-30.0, cmd_of(fs, SurfaceId::RUDDER));
     EXPECT_DOUBLE_EQ(0.0, cmd_of(fs, SurfaceId::ELEVATOR_L));
 }
@@ -208,20 +208,20 @@ TEST(FlightSurfaces, AFrameSyncsAndStepsOnce) {
     fs.step(&s, 1);
     EXPECT_EQ(TerminalState::NORMAL, fs.state());
     EXPECT_TRUE(fs.status().sensors_valid);
-    EXPECT_DOUBLE_EQ(1.2, pos_of(fs, SurfaceId::AILERON_L));   // 60 deg/s x 0.02 s toward +10
-    EXPECT_DOUBLE_EQ(-1.2, pos_of(fs, SurfaceId::AILERON_R));
-    EXPECT_DOUBLE_EQ(-1.0, pos_of(fs, SurfaceId::ELEVATOR_L));  // 50 x 0.02 toward -4
+    EXPECT_DOUBLE_EQ(-1.2, pos_of(fs, SurfaceId::AILERON_L));  // 60 deg/s x 0.02 s toward -10
+    EXPECT_DOUBLE_EQ(1.2, pos_of(fs, SurfaceId::AILERON_R));
+    EXPECT_DOUBLE_EQ(1.0, pos_of(fs, SurfaceId::ELEVATOR_L));  // 50 x 0.02 toward +4
     EXPECT_DOUBLE_EQ(0.1, pos_of(fs, SurfaceId::SLAT_L));       // 5 x 0.02 toward 20
     EXPECT_TRUE(fs.status().slats_extended);
     for (std::uint32_t frame = 2; frame <= 9; ++frame) {
         fs.step(&s, frame);
     }
-    EXPECT_DOUBLE_EQ(10.0, pos_of(fs, SurfaceId::AILERON_L));
-    EXPECT_DOUBLE_EQ(-4.0, pos_of(fs, SurfaceId::ELEVATOR_R));
+    EXPECT_DOUBLE_EQ(-10.0, pos_of(fs, SurfaceId::AILERON_L));
+    EXPECT_DOUBLE_EQ(4.0, pos_of(fs, SurfaceId::ELEVATOR_R));
     EXPECT_NEAR(0.9, pos_of(fs, SurfaceId::SLAT_R), 1e-12);
-    EXPECT_DOUBLE_EQ(10.0, fs.positions().aileron_l);
-    EXPECT_DOUBLE_EQ(-10.0, fs.positions().aileron_r);
-    EXPECT_DOUBLE_EQ(-4.0, fs.positions().elevator_l);
+    EXPECT_DOUBLE_EQ(-10.0, fs.positions().aileron_l);
+    EXPECT_DOUBLE_EQ(10.0, fs.positions().aileron_r);
+    EXPECT_DOUBLE_EQ(4.0, fs.positions().elevator_l);
     EXPECT_NEAR(0.9, fs.positions().slat_l, 1e-12);
     EXPECT_EQ(Ssm::NORMAL, fs.positions().slat_l_ssm);
 }
@@ -243,8 +243,8 @@ TEST(FlightSurfaces, StateFollowsTheSensorsAndTheSurfacesKeepMoving) {
     EXPECT_FALSE(fs.status().sensors_valid);
     // The last commands stand and the surfaces still move toward them (the Python's loop kept stepping on the
     // flight control computer's last data).
-    EXPECT_DOUBLE_EQ(10.0, cmd_of(fs, SurfaceId::AILERON_L));
-    EXPECT_NEAR(1.2 * 4, pos_of(fs, SurfaceId::AILERON_L), 1e-12);
+    EXPECT_DOUBLE_EQ(-10.0, cmd_of(fs, SurfaceId::AILERON_L));
+    EXPECT_NEAR(-1.2 * 4, pos_of(fs, SurfaceId::AILERON_L), 1e-12);
     EXPECT_NEAR(0.1 * 4, pos_of(fs, SurfaceId::SLAT_L), 1e-12);
     fs.step(&s, 6);
     EXPECT_EQ(TerminalState::NORMAL, fs.state());
@@ -252,10 +252,50 @@ TEST(FlightSurfaces, StateFollowsTheSensorsAndTheSurfacesKeepMoving) {
     PlantSensors bad = sensed(-40.0, 0.0, 10.0);
     bad.roll_ssm = Ssm::FAILURE_WARNING;
     fs.step(&bad, 7);
-    EXPECT_DOUBLE_EQ(10.0, cmd_of(fs, SurfaceId::AILERON_L));
+    EXPECT_DOUBLE_EQ(-10.0, cmd_of(fs, SurfaceId::AILERON_L));
     fs.step(&bad, 8);
     fs.step(&bad, 9);
     EXPECT_EQ(TerminalState::DEGRADED, fs.state());
+}
+
+// FCS_SURFACE_STATUS (v1.36): a commanded or steered axis is the computer's, a hands-off one the levelling law's.
+TEST(FlightSurfaces, TheComputersCommandsTakeAnAxisAndTrimShiftsIt) {
+    FlightSurfaces fs;
+    ASSERT_EQ(Status::kOk, fs.init());
+    const PlantSensors s = sensed(20.0, 5.0, 2.0);
+    fmofp::icd::FcsSurfaceStatus fcs{};
+    fcs.ailerons_ssm = fcs.elevator_ssm = fcs.rudder_ssm = Ssm::NORMAL;
+    fcs.flaps_ssm = fcs.spoilers_ssm = Ssm::NORMAL;
+    fcs.ailerons = 40.0;  // roll right: left trailing edge down
+    fcs.rudder = -50.0;
+    fcs.flaps = 50.0;
+    fcs.spoilers = 100.0;
+    fs.step(&s, 1, &fcs);
+    EXPECT_DOUBLE_EQ(10.0, cmd_of(fs, SurfaceId::AILERON_L));
+    EXPECT_DOUBLE_EQ(-10.0, cmd_of(fs, SurfaceId::AILERON_R));
+    EXPECT_DOUBLE_EQ(4.0, cmd_of(fs, SurfaceId::ELEVATOR_L)) << "the elevator is hands off: the law";
+    EXPECT_DOUBLE_EQ(-15.0, cmd_of(fs, SurfaceId::RUDDER));
+    EXPECT_DOUBLE_EQ(15.0, cmd_of(fs, SurfaceId::FLAP_L));
+    EXPECT_DOUBLE_EQ(60.0, cmd_of(fs, SurfaceId::SPEEDBRAKE));
+    // Steered to 0 %: still the computer's.
+    fcs.ailerons = 0.0;
+    fcs.elevator_steered = true;
+    fs.step(&s, 2, &fcs);
+    EXPECT_DOUBLE_EQ(-10.0, cmd_of(fs, SurfaceId::AILERON_L)) << "0 % unsteered is hands off";
+    EXPECT_DOUBLE_EQ(0.0, cmd_of(fs, SurfaceId::ELEVATOR_L));
+    ASSERT_TRUE(fs.set_trim(TrimAxis::PITCH, 2.0));  // nose up: trailing edge up
+    ASSERT_TRUE(fs.set_trim(TrimAxis::ROLL, 3.0));
+    ASSERT_TRUE(fs.set_trim(TrimAxis::YAW, 1.0));
+    fs.set_rudder(5.0);
+    fs.step(&s, 3, &fcs);
+    EXPECT_DOUBLE_EQ(-2.0, cmd_of(fs, SurfaceId::ELEVATOR_R));
+    EXPECT_DOUBLE_EQ(-7.0, cmd_of(fs, SurfaceId::AILERON_L));
+    EXPECT_DOUBLE_EQ(-9.0, cmd_of(fs, SurfaceId::RUDDER));  // -15 + 5 + 1
+    // The computer not heard for three periods: the law has both axes, FSF_CMD's deflections stand.
+    fs.step(&s, 3 + fmofp::surfaces::kCommandStaleFrames);
+    EXPECT_DOUBLE_EQ(6.0, cmd_of(fs, SurfaceId::RUDDER));
+    EXPECT_DOUBLE_EQ(0.0, cmd_of(fs, SurfaceId::FLAP_L));
+    EXPECT_DOUBLE_EQ(2.0, cmd_of(fs, SurfaceId::ELEVATOR_L));  // +4 of the law, 2 of trim
 }
 
 // A non-finite value changed nothing and was still answered ACCEPTED (SET_TRIM alone refused it); all refuse it now.
@@ -352,9 +392,9 @@ TEST(FlightSurfaces, OutputsEncode) {
     ASSERT_EQ(Status::kOk, fs.positions().encode(words));
     FsfPositions back{};
     ASSERT_EQ(Status::kOk, FsfPositions::decode(words, back));
-    EXPECT_NEAR(-15.0, back.aileron_l, 0.005);
-    EXPECT_NEAR(15.0, back.aileron_r, 0.005);
-    EXPECT_NEAR(-8.0, back.elevator_l, 0.005);
+    EXPECT_NEAR(15.0, back.aileron_l, 0.005);
+    EXPECT_NEAR(-15.0, back.aileron_r, 0.005);
+    EXPECT_NEAR(8.0, back.elevator_l, 0.005);
     EXPECT_NEAR(15.0, back.flap_l, 0.005);
     EXPECT_NEAR(20.0, back.slat_r, 0.005);
     EXPECT_NEAR(60.0, back.speedbrake, 0.005);

@@ -40,6 +40,8 @@ constexpr double kSpeedbrakeDegPerPct = 0.6;      // set_speedbrake: max(0, min(
 constexpr double kSpeedbrakeLimitDeg = 60.0;
 constexpr double kRudderLimitDeg = 30.0;          // set_rudder: max(-30, min(30, deg))
 constexpr double kTrimLimitDeg = 10.0;            // set_trim: max(-10, min(10, deg))
+constexpr std::uint32_t kCommandStaleFrames = 15;  // FSF_FCS_SURFACES is 10 Hz: three periods
+constexpr double kFlapDegPerPct = 0.3;             // FCS_SURFACE_STATUS: flaps 0-100 % = 0-30 deg
 
 // The ten surfaces, in the order of the Python's _all list and of FSF_POSITIONS.
 enum class SurfaceId : std::uint8_t {
@@ -72,10 +74,12 @@ class FlightSurfaces {
 public:
     [[nodiscard]] Status init() noexcept;
 
-    // The partition's frame: `sensors` is the FSF_SENSORS received this frame, or null. One pass of the loop:
+    // The partition's frame: `sensors` and `fcs` are what arrived this frame, or null. One pass of the loop:
     // _sync_from_fcc on a fresh copy whose roll, pitch and angle of attack are NORMAL (the Python synced from the
-    // flight control computer's current data every pass), _step_all(kDt), the state bookkeeping.
-    void step(const icd::PlantSensors* sensors, std::uint32_t frame) noexcept;
+    // flight control computer's current data every pass), the commands mixed with the law and the trim,
+    // _step_all(kDt), the state bookkeeping.
+    void step(const icd::PlantSensors* sensors, std::uint32_t frame,
+              const icd::FcsSurfaceStatus* fcs = nullptr) noexcept;
 
     // The loop's two halves, public so the oracle tool can drive them with the Python's own inputs.
     void sync_from_fcc(double roll_deg, double pitch_deg, double aoa_deg) noexcept;  // _sync_from_fcc's body
@@ -110,11 +114,20 @@ public:
 
 private:
     [[nodiscard]] bool sensors_fresh(std::uint32_t frame) const noexcept;
+    // Every surface's command for this pass, trailing edge down positive (ICD README section 2, v1.36).
+    void mix_commands(std::uint32_t frame) noexcept;
     void fill_outputs(std::uint32_t frame) noexcept;
 
     std::array<Surface, kSurfaceCount> surfaces_{};
     std::array<double, kTrimAxes> trim_{};  // pitch, roll, yaw
     double flap_cmd_{0.0};
+    double rudder_set_{0.0};       // set_rudder's deflection
+    double speedbrake_set_{0.0};   // set_speedbrake's deflection
+    double law_roll_{0.0};         // the levelling law's demand, degrees, + rolls right
+    double law_pitch_{0.0};        // + raises the nose
+    icd::FcsSurfaceStatus fcs_{};
+    bool have_fcs_{false};
+    std::uint32_t fcs_frame_{0};
     bool slats_extended_{false};
     bool have_sensors_{false};
     std::uint32_t sensor_frame_{0};

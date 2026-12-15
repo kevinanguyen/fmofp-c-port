@@ -257,18 +257,15 @@ def briefing_events():
 
 def surface_events():
     """The flight control computer's surface commands the plant flies (unit 36): a climb of a few hundred feet and
-    back, a bank to the right and back. Each command holds until the next; heading and speed are held by default
+    back, a bank to the right and back. A surface let go returns the axis to level (ICD v1.36); heading and speed are held by default
     (--hold), so the bank shows as roll on the PFD while the track stays the SAR's."""
     def surface(seq, seconds, what, which, position):
         return Event(seconds, f"FCS: {what}", m.FcsSurfaceCmd(cmd_seq=seq, surface=which, position=position))
-    return [surface(201, 53.0, "elevator 10 % nose up (the PFD's pitch rises)", ControlSurface.ELEVATOR, 10.0),
-            surface(202, 54.0, "elevator neutral (the pitch holds, the aircraft climbs)", ControlSurface.ELEVATOR, 0.0),
-            surface(203, 57.0, "elevator 10 % nose down (back to level)", ControlSurface.ELEVATOR, -10.0),
-            surface(204, 58.0, "elevator neutral", ControlSurface.ELEVATOR, 0.0),
-            surface(205, 64.0, "ailerons 10 % right (a bank to the right)", ControlSurface.AILERONS, 10.0),
-            surface(206, 64.5, "ailerons neutral (the bank holds)", ControlSurface.AILERONS, 0.0),
-            surface(207, 66.0, "ailerons 10 % left (wings level)", ControlSurface.AILERONS, -10.0),
-            surface(208, 66.5, "ailerons neutral", ControlSurface.AILERONS, 0.0)]
+    return [surface(201, 53.0, "elevator 3 % nose up (the PFD's pitch rises, the aircraft climbs)",
+                    ControlSurface.ELEVATOR, 3.0),
+            surface(202, 57.0, "elevator neutral (let go: the nose returns to level)", ControlSurface.ELEVATOR, 0.0),
+            surface(203, 64.0, "ailerons 3 % right (a bank to the right)", ControlSurface.AILERONS, 3.0),
+            surface(204, 66.0, "ailerons neutral (let go: the wings return to level)", ControlSurface.AILERONS, 0.0)]
 
 
 def event_frame(event):

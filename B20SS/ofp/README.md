@@ -241,7 +241,8 @@ while the emergency mode is on, the coolant loop and the cabin move on; it takes
 (RT 8, SA 13) for the generator hold (which reaches the plant as `PLANT_GEN_CMD`) and the
 component controls, and sends `PWR_STATUS` to the EICAS by relay, where it fills the
 electrical rows. The flight surfaces terminal (RT 21) receives the plant's sensed flight
-state every frame (`PLANT_SENSORS`, heard as `BCAST_PLANT_SENSORS`) and moves its ten surfaces
+state every frame (`PLANT_SENSORS`, heard as `BCAST_PLANT_SENSORS`) and the flight control computer's
+deflections (ICD v1.36, `test_surfaces_loop_e2e.py`: the plant flies the positions) and moves its ten surfaces
 toward their commands at their slew rates: the ailerons from the roll, the elevators from
 the pitch, the slats from the angle of attack, and the flaps, speedbrake, rudder and trim
 from `FSF_CMD` (RT 21, SA 12); `FSF_POSITIONS` says where they are, `FSF_STATUS` the flap

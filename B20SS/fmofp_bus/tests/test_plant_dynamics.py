@@ -142,6 +142,35 @@ class FlightModelTest(unittest.TestCase):
         self.assertEqual({"aileron": 0.25, "elevator": 0.4, "rudder": 0.0}, model.dynamics.inputs)
 
 
+class MeasuredSurfacesTest(unittest.TestCase):
+    """FSF_POSITIONS flown in place of the commands (v1.36)."""
+
+    def test_positions_take_over_from_the_commands(self):
+        flown = PlantModel(seed=1, dynamics=True)
+        status, words = m.PlantSurfacePositions(payload=m.FsfPositions(
+            aileron_l_ssm=Ssm.NORMAL, aileron_r_ssm=Ssm.NORMAL, elevator_l_ssm=Ssm.NORMAL, elevator_r_ssm=Ssm.NORMAL,
+            rudder_ssm=Ssm.NORMAL, flap_l_ssm=Ssm.NORMAL, flap_r_ssm=Ssm.NORMAL, speedbrake_ssm=Ssm.NORMAL,
+            aileron_l=12.5, aileron_r=-12.5, elevator_l=-15.0, elevator_r=-15.0, rudder=15.0, flap_l=30.0,
+            flap_r=30.0, speedbrake=30.0)).encode()
+        self.assertEqual(Status.OK, status)
+        self.assertTrue(flown.surface_positions(words))
+        inputs = flown.dynamics.inputs
+        self.assertAlmostEqual(0.5, inputs['aileron'], places=3, msg="left down, right up: roll right")
+        self.assertAlmostEqual(-0.5, inputs['elevator'], places=3, msg="trailing edge up is nose up (the class's minus)")
+        self.assertAlmostEqual(0.5, inputs['rudder'], places=3)
+        self.assertAlmostEqual(90.0, flown.dynamics.drag_kt, places=2, msg="flaps full and half the speedbrake")
+        status, words = m.PlantFcsSurfaces(payload=surfaces(ailerons=25.0)).encode()
+        self.assertFalse(flown.surface_command(words), "once measured, the commands alone no longer fly")
+
+    def test_drag_slows_the_aircraft(self):
+        clean, dirty = PlantModel(seed=2, dynamics=True), PlantModel(seed=2, dynamics=True)
+        dirty.dynamics.drag_kt = 100.0
+        for _ in range(500):
+            clean.fly(0.02)
+            dirty.fly(0.02)
+        self.assertLess(dirty.speed, clean.speed - 20.0)
+
+
 @needs("FMOFP_BC", "FMOFP_FCS")
 class FcsFliesThePlantTest(unittest.TestCase):
     def test_a_surface_command_pitches_the_aircraft_up(self):

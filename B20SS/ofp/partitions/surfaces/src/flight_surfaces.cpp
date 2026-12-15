@@ -70,6 +70,11 @@ Status FlightSurfaces::init() noexcept {
     surfaces_[index_of(SurfaceId::SPEEDBRAKE)] = make_surface(30.0, 0.0, 60.0);
     trim_.fill(0.0);
     flap_cmd_ = 0.0;
+    rudder_set_ = speedbrake_set_ = 0.0;
+    law_roll_ = law_pitch_ = 0.0;
+    fcs_ = icd::FcsSurfaceStatus{};
+    have_fcs_ = false;
+    fcs_frame_ = 0;
     slats_extended_ = false;
     have_sensors_ = false;
     sensor_frame_ = 0;
@@ -103,13 +108,14 @@ void FlightSurfaces::sync_from_fcc(double roll_deg, double pitch_deg, double aoa
     if (!std::isfinite(roll_deg) || !std::isfinite(pitch_deg) || !std::isfinite(aoa_deg)) {
         return;
     }
-    // Aileron follows roll demand (simplified fly-by-wire): aileron_cmd = max(-25, min(25, -roll * 0.5)), the
-    // left aileron commanded to -aileron_cmd and the right to aileron_cmd.
-    const double aileron_cmd = clamp(-roll_deg * kAileronGain, -kAileronLimitDeg, kAileronLimitDeg);
-    surfaces_[index_of(SurfaceId::AILERON_L)].cmd = -aileron_cmd;
-    surfaces_[index_of(SurfaceId::AILERON_R)].cmd = aileron_cmd;
-    // Elevator follows pitch demand: elev_cmd = max(-30, min(30, -pitch * 0.8)) for both elevators.
-    const double elev_cmd = clamp(-pitch_deg * kElevatorGain, -kElevatorLimitDeg, kElevatorLimitDeg);
+    // The levelling law, the Python's gains with the signs that oppose the attitude (trailing edge down
+    // positive, so a right roll lowers the right aileron): the Python's pushed the way the aircraft already
+    // leaned (ICD README section 2).
+    law_roll_ = clamp(-roll_deg * kAileronGain, -kAileronLimitDeg, kAileronLimitDeg);
+    law_pitch_ = clamp(-pitch_deg * kElevatorGain, -kElevatorLimitDeg, kElevatorLimitDeg);
+    surfaces_[index_of(SurfaceId::AILERON_L)].cmd = law_roll_;
+    surfaces_[index_of(SurfaceId::AILERON_R)].cmd = -law_roll_;
+    const double elev_cmd = -law_pitch_;
     surfaces_[index_of(SurfaceId::ELEVATOR_L)].cmd = elev_cmd;
     surfaces_[index_of(SurfaceId::ELEVATOR_R)].cmd = elev_cmd;
     // Auto-slat: extend when AOA > 8 degrees.
@@ -128,8 +134,43 @@ void FlightSurfaces::step_all(double dt) noexcept {
     }
 }
 
-void FlightSurfaces::step(const icd::PlantSensors* sensors, std::uint32_t frame) noexcept {
+void FlightSurfaces::mix_commands(std::uint32_t frame) noexcept {
+    const bool heard = have_fcs_ && frame - fcs_frame_ < kCommandStaleFrames;
+    // A commanded share of travel, or 0 for a surface the computer is not heard on or does not vouch for.
+    const auto commanded = [heard](double pct, Ssm ssm) {
+        return heard && ssm == Ssm::NORMAL && std::isfinite(pct) ? clamp(pct, -100.0, 100.0) : 0.0;
+    };
+    const double ail = commanded(fcs_.ailerons, fcs_.ailerons_ssm);
+    const double elev = commanded(fcs_.elevator, fcs_.elevator_ssm);
+    // Hands off (not steered and not commanded) the levelling law has the axis.
+    const bool roll_taken = heard && (fcs_.ailerons_steered || std::fabs(ail) > 0.0);
+    const bool pitch_taken = heard && (fcs_.elevator_steered || std::fabs(elev) > 0.0);
+    const double roll = (roll_taken ? ail / 100.0 * kAileronLimitDeg : law_roll_) + trim_[1];
+    const double pitch = (pitch_taken ? elev / 100.0 * kElevatorLimitDeg : law_pitch_) + trim_[0];
+    surfaces_[index_of(SurfaceId::AILERON_L)].cmd = clamp(roll, -kAileronLimitDeg, kAileronLimitDeg);
+    surfaces_[index_of(SurfaceId::AILERON_R)].cmd = clamp(-roll, -kAileronLimitDeg, kAileronLimitDeg);
+    const double elevator = clamp(-pitch, -kElevatorLimitDeg, kElevatorLimitDeg);
+    surfaces_[index_of(SurfaceId::ELEVATOR_L)].cmd = elevator;
+    surfaces_[index_of(SurfaceId::ELEVATOR_R)].cmd = elevator;
+    const double rudder = commanded(fcs_.rudder, fcs_.rudder_ssm) / 100.0 * kRudderLimitDeg;
+    surfaces_[index_of(SurfaceId::RUDDER)].cmd =
+        clamp(rudder + rudder_set_ + trim_[2], -kRudderLimitDeg, kRudderLimitDeg);
+    // Flaps and speedbrake: whichever of the computer and FSF_CMD asks for more.
+    const double flaps = std::max(flap_cmd_, commanded(fcs_.flaps, fcs_.flaps_ssm) * kFlapDegPerPct);
+    surfaces_[index_of(SurfaceId::FLAP_L)].cmd = flaps;
+    surfaces_[index_of(SurfaceId::FLAP_R)].cmd = flaps;
+    surfaces_[index_of(SurfaceId::SPEEDBRAKE)].cmd =
+        std::max(speedbrake_set_, commanded(fcs_.spoilers, fcs_.spoilers_ssm) * kSpeedbrakeDegPerPct);
+}
+
+void FlightSurfaces::step(const icd::PlantSensors* sensors, std::uint32_t frame,
+                          const icd::FcsSurfaceStatus* fcs) noexcept {
     frame_ = frame;
+    if (fcs != nullptr) {
+        fcs_ = *fcs;
+        have_fcs_ = true;
+        fcs_frame_ = frame;
+    }
     if (sensors != nullptr) {
         // The plant vouches for every quantity it sends: the roll, pitch or angle of attack marked failed, frame
         // after frame, is a failed producer, not stale data (stale is DEGRADED and stays healthy).
@@ -146,6 +187,7 @@ void FlightSurfaces::step(const icd::PlantSensors* sensors, std::uint32_t frame)
         sensor_frame_ = frame;
         sync_from_fcc(sensors->roll, sensors->pitch, sensors->angle_of_attack);
     }
+    mix_commands(frame);
     step_all(kDt);
     const bool fresh = sensors_fresh(frame);
 
@@ -175,7 +217,7 @@ void FlightSurfaces::step(const icd::PlantSensors* sensors, std::uint32_t frame)
 
 bool FlightSurfaces::known_answer_test() noexcept {
     // A 20 degree right roll, 5 degrees nose up at 10 degrees angle of attack, one pass: the ailerons toward -/+10
-    // at 60 deg/s, the elevators toward -4 at 50 deg/s, the slats out at 5 deg/s; flaps 10 go to the lower of
+    // at 60 deg/s (left up, right down), the elevators toward +4 at 50 deg/s, the slats out at 5 deg/s; flaps 10 go to the lower of
     // the tied detents, 5. A wrong answer is a fault in this partition's own logic.
     FlightSurfaces t;
     (void)t.init();  // cannot fail: it only sets members
@@ -183,9 +225,9 @@ bool FlightSurfaces::known_answer_test() noexcept {
     t.step_all(kDt);
     t.set_flaps(10.0);
     const auto near = [](double a, double b) { return std::fabs(a - b) < 1e-9; };
-    return near(t.surface(SurfaceId::AILERON_L).position, 1.2) &&
-           near(t.surface(SurfaceId::AILERON_R).position, -1.2) &&
-           near(t.surface(SurfaceId::ELEVATOR_L).position, -1.0) && near(t.surface(SurfaceId::SLAT_R).position, 0.1) &&
+    return near(t.surface(SurfaceId::AILERON_L).position, -1.2) &&
+           near(t.surface(SurfaceId::AILERON_R).position, 1.2) &&
+           near(t.surface(SurfaceId::ELEVATOR_L).position, 1.0) && near(t.surface(SurfaceId::SLAT_R).position, 0.1) &&
            t.slats_extended() && near(t.flap_cmd(), 5.0);
 }
 
@@ -206,14 +248,16 @@ void FlightSurfaces::set_speedbrake(double pct) noexcept {
     if (!std::isfinite(pct)) {
         return;
     }
-    surfaces_[index_of(SurfaceId::SPEEDBRAKE)].cmd = clamp(pct * kSpeedbrakeDegPerPct, 0.0, kSpeedbrakeLimitDeg);
+    speedbrake_set_ = clamp(pct * kSpeedbrakeDegPerPct, 0.0, kSpeedbrakeLimitDeg);
+    surfaces_[index_of(SurfaceId::SPEEDBRAKE)].cmd = speedbrake_set_;
 }
 
 void FlightSurfaces::set_rudder(double deg) noexcept {
     if (!std::isfinite(deg)) {
         return;
     }
-    surfaces_[index_of(SurfaceId::RUDDER)].cmd = clamp(deg, -kRudderLimitDeg, kRudderLimitDeg);
+    rudder_set_ = clamp(deg, -kRudderLimitDeg, kRudderLimitDeg);
+    surfaces_[index_of(SurfaceId::RUDDER)].cmd = rudder_set_;
 }
 
 bool FlightSurfaces::set_trim(icd::TrimAxis axis, double deg) noexcept {

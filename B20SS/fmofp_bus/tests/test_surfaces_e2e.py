@@ -155,7 +155,7 @@ class SurfacesEndToEndTest(unittest.TestCase):
         self.assertGreaterEqual(len(self.writes_into(framed, m.BcastPlantSensors.RT, m.BcastPlantSensors.SUBADDRESS)), FRAMES - 40)
 
         # Frames 20-60: the flight state is in and the terminal is NORMAL; no command yet. The ailerons oppose the
-        # 20 degree roll (+-10, reached within nine frames at 60 deg/s), the elevators the 5 degree pitch (-4), the
+        # 20 degree roll (-+10, reached within nine frames at 60 deg/s), the elevators the 5 degree pitch (+4), the
         # slats are on their way out at 5 deg/s; the rudder, flaps and speedbrake rest at zero.
         status = self.last_in_window(framed, m.FsfStatus, 20, 60)
         self.assertEqual(TerminalState.NORMAL, status.state)
@@ -165,10 +165,10 @@ class SurfacesEndToEndTest(unittest.TestCase):
         self.assertEqual(0.0, status.flap_cmd)
         self.assertEqual((0.0, 0.0, 0.0), (status.trim_pitch, status.trim_roll, status.trim_yaw))
         positions = self.last_in_window(framed, m.FsfPositions, 20, 60)
-        self.assertAlmostEqual(10.0, positions.aileron_l, delta=LSB)
-        self.assertAlmostEqual(-10.0, positions.aileron_r, delta=LSB)
-        self.assertAlmostEqual(-4.0, positions.elevator_l, delta=LSB)
-        self.assertAlmostEqual(-4.0, positions.elevator_r, delta=LSB)
+        self.assertAlmostEqual(-10.0, positions.aileron_l, delta=LSB)
+        self.assertAlmostEqual(10.0, positions.aileron_r, delta=LSB)
+        self.assertAlmostEqual(4.0, positions.elevator_l, delta=LSB)
+        self.assertAlmostEqual(4.0, positions.elevator_r, delta=LSB)
         self.assertTrue(1.5 <= positions.slat_l <= 6.5, positions.slat_l)
         self.assertEqual(positions.slat_l, positions.slat_r)
         self.assertEqual((0.0, 0.0, 0.0, 0.0), (positions.rudder, positions.flap_l, positions.flap_r,
@@ -188,7 +188,7 @@ class SurfacesEndToEndTest(unittest.TestCase):
         self.assertAlmostEqual(10.0, positions.rudder, delta=LSB)
         self.assertAlmostEqual(20.0, positions.slat_l, delta=LSB)
         self.assertAlmostEqual(20.0, positions.slat_r, delta=LSB)
-        self.assertAlmostEqual(10.0, positions.aileron_l, delta=LSB)
+        self.assertAlmostEqual(-10.0, positions.aileron_l, delta=LSB)
         # Frames 405-420: the flaps commanded to 10 at frame 300 went to the 5 detent (a tie, the lower) and got
         # there at 5 deg/s (100 frames); the empty command at 350 was rejected; nothing else moved.
         status = self.last_in_window(framed, m.FsfStatus, 405, FRAMES)
@@ -201,7 +201,7 @@ class SurfacesEndToEndTest(unittest.TestCase):
         self.assertAlmostEqual(5.0, positions.flap_r, delta=LSB)
         self.assertAlmostEqual(30.0, positions.speedbrake, delta=LSB)
         self.assertAlmostEqual(10.0, positions.rudder, delta=LSB)
-        self.assertAlmostEqual(-4.0, positions.elevator_r, delta=LSB)
+        self.assertAlmostEqual(0.5, positions.elevator_r, delta=LSB)  # the law's +4 less 3.5 of nose-up trim
         term = self.last_in_window(framed, m.TermStatus, 300, FRAMES, rt=SURFACES_RT)
         self.assertEqual(TerminalState.NORMAL, term.state)
         self.assertTrue(term.healthy)

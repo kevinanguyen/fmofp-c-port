@@ -202,6 +202,8 @@ void FlightControl::fly_autopilot(bool sensors_valid, std::uint32_t frame) noexc
     if (yaw || steering_yaw_) {
         surfaces_.rudder = yaw ? att.rudder : 0.0;
     }
+    surfaces_.ailerons_steered = roll;
+    surfaces_.elevator_steered = pitch;
     steering_roll_ = roll;
     steering_pitch_ = pitch;
     steering_yaw_ = yaw;
