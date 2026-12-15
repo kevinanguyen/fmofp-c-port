@@ -147,6 +147,11 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "fms: cannot accept the sensor broadcast\n");
         return 1;
     }
+    // The route to follow comes with the mission computer's status (ICD v1.35).
+    if (terminal.accept_broadcast(icd::BcastMsnStatus::kSubaddress) != Status::kOk) {
+        std::fprintf(stderr, "fms: cannot accept the mission status broadcast\n");
+        return 1;
+    }
     (void)load_outputs(terminal, fm, 0, process.link_failed());
     if (!o.quiet) {
         std::printf("fms: RT %u on 127.0.0.1:%u\n", kRt, static_cast<unsigned>(o.rt.port_base + kRt));
@@ -207,8 +212,10 @@ int main(int argc, char** argv) {
         const bool have_attitude = take_fresh(terminal, attitude);
         icd::FmsNavSolution nav{};
         const bool have_nav = take_fresh(terminal, nav);
+        icd::BcastMsnStatus mission{};
+        const bool have_mission = take_fresh(terminal, mission);
         fm.step(have_sensors ? &sensors : nullptr, have_attitude ? &attitude : nullptr, have_nav ? &nav : nullptr,
-                frame);
+                frame, have_mission ? &mission : nullptr);
         terminal.set_subsystem_flag(fm.state() == icd::TerminalState::DEGRADED);
         (void)load_outputs(terminal, fm, sync, process.link_failed());
 

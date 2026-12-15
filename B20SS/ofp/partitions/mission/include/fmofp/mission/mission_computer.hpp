@@ -37,6 +37,9 @@ constexpr double kDefaultGroundSpeedKt = 450.0;  // update_position's default, a
 constexpr double kMinGroundSpeedKt = 1.0;        // max(1.0, groundspeed_kts)
 constexpr double kThreatRadiusNm = 20.0;         // deviate_from_threat's default radius
 constexpr double kDeviationGain = 1.1;
+// While the autopilot follows the route (v1.35) a waypoint is also passed abeam, within the turn radius at this bank
+// (the flight control computer's limit): closer than that the aircraft cannot turn onto it.
+constexpr double kPassBankDeg = 30.0;
 // missionControl.py MissionControl.optimise_route_for_threats: enemy units at or above this level.
 constexpr std::uint8_t kOptimiseMinThreatLevel = 2;
 // targeting.py
@@ -48,6 +51,7 @@ constexpr double kRadarMaxQuality = 1.0;
 // The service's loop ran once a second: the targeting tick, at 50 frames a second.
 constexpr std::uint32_t kTickFrames = 50;
 constexpr std::uint32_t kFlightDataStaleFrames = 15;  // BCAST_FMS_FLIGHT_DATA is 10 Hz: three periods
+constexpr std::uint32_t kAutopilotStaleFrames = 30;   // MSN_AUTOPILOT is 5 Hz: three periods
 // The plan block: thirteen segments at 10 Hz take 65 frames. Republished no sooner than kPlanMinFrames after
 // a change, and every kPlanRefreshFrames while a route is being flown (its ETEs move).
 constexpr std::uint32_t kPlanMinFrames = 75;
@@ -67,6 +71,9 @@ using NameWords = std::array<std::uint16_t, kNameWords>;
 [[nodiscard]] double haversine_nm(double lat1, double lon1, double lat2, double lon2) noexcept;
 // get_nav_data's bearing: atan2 of the longitude difference scaled by cos(latitude) over the latitude difference.
 [[nodiscard]] double bearing_deg(double lat, double lon, double to_lat, double to_lon) noexcept;
+
+// The radius of a level turn at kPassBankDeg and this ground speed, in nautical miles.
+[[nodiscard]] double turn_radius_nm(double groundspeed_kt) noexcept;
 
 // The navigation display's range scales (MSN_STATUS.nav_range, v1.31), in nautical miles.
 constexpr std::array<std::uint8_t, 5> kNavRangesNm{10U, 20U, 40U, 80U, 160U};
@@ -100,8 +107,12 @@ public:
                      std::size_t index = kAppend) noexcept;
     bool remove(std::uint8_t id) noexcept;  // remove_waypoint
     void clear() noexcept;                  // clear_route
-    // update_position: the active waypoint is reached within 0.5 nm (one per call); then the ETEs.
-    void update_position(double lat, double lon, double alt_ft, double groundspeed_kt) noexcept;
+    // update_position: the active waypoint is reached within 0.5 nm (one per call); then the ETEs. With
+    // `pass_abeam` (the autopilot follows the route) it is also reached once the aircraft, within its turn radius,
+    // is past the line through the waypoint square to the leg; the leg starts where the aircraft was when the
+    // waypoint became active.
+    void update_position(double lat, double lon, double alt_ft, double groundspeed_kt,
+                         bool pass_abeam = false) noexcept;
     // insert_target: a TGT waypoint before the nearest waypoint ahead; appended when none lies ahead.
     std::uint8_t insert_target(const Name& name, double lat, double lon, double alt_ft) noexcept;
     // deviate_from_threat: the waypoints inside the radius are pushed radially outward. Returns how many moved.
@@ -115,9 +126,12 @@ public:
     [[nodiscard]] std::size_t remaining() const noexcept { return count_ - active_; }
     [[nodiscard]] double distance_to_next_nm() const noexcept;  // 0 without a waypoint ahead
     [[nodiscard]] double bearing_to_next_deg() const noexcept;  // 0 without a waypoint ahead
+    // The altitude the autopilot flies to the active waypoint; 0 without one, or for a target's own waypoint.
+    [[nodiscard]] double altitude_to_next_ft() const noexcept;
 
 private:
     void compute_etes() noexcept;
+    [[nodiscard]] bool passed_abeam(const Waypoint& wp) noexcept;
 
     std::array<Waypoint, kMaxWaypoints> waypoints_{};
     std::size_t count_{0};
@@ -127,6 +141,9 @@ private:
     double lon_{0.0};
     double alt_ft_{0.0};
     double groundspeed_kt_{kDefaultGroundSpeedKt};
+    double leg_lat_{0.0};  // where the leg being flown started
+    double leg_lon_{0.0};
+    std::uint8_t leg_id_{0};  // the waypoint that leg leads to; 0 = no leg
 };
 
 struct Target {
@@ -263,8 +280,10 @@ class MissionComputer {
 public:
     [[nodiscard]] Status init() noexcept;
 
-    // The partition's frame: the FMS flight data heard by broadcast this frame, or null; the frame count.
-    void step(const icd::BcastFmsFlightData* flight, std::uint32_t frame) noexcept;
+    // The partition's frame: the FMS flight data heard by broadcast this frame, or null; the frame count; the
+    // autopilot status received this frame, or null.
+    void step(const icd::BcastFmsFlightData* flight, std::uint32_t frame,
+              const icd::MsnAutopilot* autopilot = nullptr) noexcept;
 
     // Commands, each applied only when its cmd_seq is new (ICD README section 5).
     void command_mode(const icd::MsnModeCmd& cmd) noexcept;
@@ -312,6 +331,8 @@ private:
     bool position_valid_{false};
     bool have_flight_{false};
     std::uint32_t last_flight_frame_{0};
+    bool route_flown_{false};  // MSN_AUTOPILOT.route_engaged
+    std::uint32_t autopilot_frame_{0};
     std::uint32_t frame_{0};
     bool plan_dirty_{true};
     bool plan_ready_{false};

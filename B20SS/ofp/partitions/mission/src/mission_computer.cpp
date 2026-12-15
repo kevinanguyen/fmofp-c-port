@@ -91,6 +91,13 @@ double bearing_deg(double lat, double lon, double to_lat, double to_lon) noexcep
     return std::fmod(degrees(std::atan2(dx, dy)) + 360.0, 360.0);
 }
 
+double turn_radius_nm(double groundspeed_kt) noexcept {
+    constexpr double kMpsPerKt = 1852.0 / 3600.0;
+    constexpr double kGravity = 9.80665;
+    const double speed = groundspeed_kt * kMpsPerKt;
+    return speed * speed / (kGravity * std::tan(radians(kPassBankDeg))) / 1852.0;
+}
+
 std::uint8_t nav_display_range(bool route_active, double distance_nm) noexcept {
     if (!route_active || !std::isfinite(distance_nm) || distance_nm < 0.0) {
         return kNavRangeNoRouteNm;
@@ -111,6 +118,7 @@ void RouteManager::init() noexcept {
     lon_ = 0.0;
     alt_ft_ = 0.0;
     groundspeed_kt_ = kDefaultGroundSpeedKt;
+    leg_id_ = 0;
 }
 
 std::uint8_t RouteManager::add(const Name& name, double lat, double lon, double alt_ft, icd::WaypointType type,
@@ -163,20 +171,42 @@ void RouteManager::clear() noexcept {
     waypoints_ = {};
     count_ = 0;
     active_ = 0;
+    leg_id_ = 0;
 }
 
-void RouteManager::update_position(double lat, double lon, double alt_ft, double groundspeed_kt) noexcept {
+void RouteManager::update_position(double lat, double lon, double alt_ft, double groundspeed_kt,
+                                   bool pass_abeam) noexcept {
     lat_ = lat;
     lon_ = lon;
     alt_ft_ = alt_ft;
     groundspeed_kt_ = std::max(kMinGroundSpeedKt, groundspeed_kt);
     if (active_ < count_) {
         const Waypoint& wp = waypoints_[active_];
-        if (haversine_nm(lat, lon, wp.lat, wp.lon) < kReachedNm) {
+        const bool abeam = pass_abeam && passed_abeam(wp);
+        if (abeam || haversine_nm(lat, lon, wp.lat, wp.lon) < kReachedNm) {
             active_ = std::min(active_ + 1, count_);
         }
     }
+    if (!pass_abeam) {
+        leg_id_ = 0;  // a leg starts when the route is taken up, not where it was last looked at
+    }
     compute_etes();
+}
+
+bool RouteManager::passed_abeam(const Waypoint& wp) noexcept {
+    if (leg_id_ != wp.id) {
+        leg_id_ = wp.id;
+        leg_lat_ = lat_;
+        leg_lon_ = lon_;
+    }
+    // Flat east-north offsets about the waypoint, the longitude difference taken the short way round.
+    const double scale = std::cos(radians(wp.lat));
+    const double east = std::remainder(lon_ - wp.lon, 360.0) * scale;
+    const double north = lat_ - wp.lat;
+    const double leg_east = std::remainder(wp.lon - leg_lon_, 360.0) * scale;
+    const double leg_north = wp.lat - leg_lat_;
+    const bool past = east * leg_east + north * leg_north > 0.0;
+    return past && haversine_nm(lat_, lon_, wp.lat, wp.lon) < turn_radius_nm(groundspeed_kt_);
 }
 
 std::uint8_t RouteManager::insert_target(const Name& name, double lat, double lon, double alt_ft) noexcept {
@@ -224,6 +254,14 @@ double RouteManager::bearing_to_next_deg() const noexcept {
         return 0.0;
     }
     return bearing_deg(lat_, lon_, waypoints_[active_].lat, waypoints_[active_].lon);
+}
+
+double RouteManager::altitude_to_next_ft() const noexcept {
+    if (active_ >= count_ || waypoints_[active_].type == icd::WaypointType::TGT) {
+        return 0.0;
+    }
+    const double alt = waypoints_[active_].alt_ft;
+    return std::isfinite(alt) && alt > 0.0 ? alt : 0.0;
 }
 
 void RouteManager::compute_etes() noexcept {
@@ -644,6 +682,8 @@ Status MissionComputer::init() noexcept {
     position_valid_ = false;
     have_flight_ = false;
     last_flight_frame_ = 0;
+    route_flown_ = false;
+    autopilot_frame_ = 0;
     frame_ = 0;
     plan_dirty_ = true;
     plan_ready_ = false;
@@ -670,8 +710,16 @@ void MissionComputer::start_self_test() noexcept {
     bit_.start();
 }
 
-void MissionComputer::step(const icd::BcastFmsFlightData* flight, std::uint32_t frame) noexcept {
+void MissionComputer::step(const icd::BcastFmsFlightData* flight, std::uint32_t frame,
+                           const icd::MsnAutopilot* autopilot) noexcept {
     frame_ = frame;
+    if (autopilot != nullptr) {
+        route_flown_ = autopilot->payload.route_engaged;
+        autopilot_frame_ = frame;
+    }
+    if (route_flown_ && frame - autopilot_frame_ >= kAutopilotStaleFrames) {
+        route_flown_ = false;
+    }
     if (flight != nullptr) {
         const icd::FmsFlightData& f = flight->payload;
         have_flight_ = true;
@@ -682,7 +730,7 @@ void MissionComputer::step(const icd::BcastFmsFlightData* flight, std::uint32_t 
                                   ? f.ground_speed
                                   : kDefaultGroundSpeedKt;
             const std::size_t before_index = route_.active_index();
-            route_.update_position(f.latitude, f.longitude, alt, gs);
+            route_.update_position(f.latitude, f.longitude, alt, gs, route_flown_);
             position_valid_ = true;
             if (route_.active_index() != before_index) {
                 changed();
@@ -918,6 +966,7 @@ void MissionComputer::fill_status() noexcept {
     status_.neutral_units = static_cast<std::uint8_t>(oob_.neutral());
     status_.distance_to_next = route_.distance_to_next_nm();
     status_.bearing_to_next = route_.bearing_to_next_deg();
+    status_.altitude_to_next = route_.altitude_to_next_ft();
     status_.objective_count = static_cast<std::uint8_t>(briefing_.objective_count());
     status_.roe_count = static_cast<std::uint8_t>(briefing_.roe_count());
     status_.intelligence_count = static_cast<std::uint8_t>(briefing_.intelligence_count());

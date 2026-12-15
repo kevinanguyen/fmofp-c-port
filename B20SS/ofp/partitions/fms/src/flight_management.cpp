@@ -262,6 +262,10 @@ Status FlightManagement::init() noexcept {
     attitude_ = icd::FcsAttitude{};
     nav_ = icd::NavSolution{};
     have_sensors_ = have_attitude_ = have_nav_ = false;
+    mission_ = icd::MsnStatus{};
+    have_mission_ = mission_fresh_ = false;
+    mission_frame_ = 0;
+    route_altitude_ = false;
     sensor_frame_ = attitude_frame_ = nav_frame_ = 0;
     sensors_fresh_ = attitude_fresh_ = nav_fresh_ = false;
     thrust_ = ThrustState{};
@@ -288,7 +292,14 @@ void FlightManagement::start_self_test() noexcept {
 }
 
 void FlightManagement::step(const icd::BcastPlantSensors* sensors, const icd::FmsAttitudeIn* attitude,
-                            const icd::FmsNavSolution* nav, std::uint32_t frame) noexcept {
+                            const icd::FmsNavSolution* nav, std::uint32_t frame,
+                            const icd::BcastMsnStatus* mission) noexcept {
+    if (mission != nullptr) {
+        mission_ = mission->payload;
+        have_mission_ = true;
+        mission_frame_ = frame;
+    }
+    mission_fresh_ = have_mission_ && frame - mission_frame_ < kMissionStaleFrames;
     if (sensors != nullptr) {
         // The plant vouches for every quantity it sends: one marked failed frame after frame is a failed producer,
         // not stale data (stale is DEGRADED and stays healthy).
@@ -335,6 +346,7 @@ void FlightManagement::step(const icd::BcastPlantSensors* sensors, const icd::Fm
     } else if (status_.state == TerminalState::DEGRADED && sensors_fresh_) {
         status_.state = TerminalState::NORMAL;
     }
+    follow_route();
     produce_outputs(frame);
     // What this partition computes (not what it copies, and not the compass rose, which has its own validity).
     bit_.check_finite(std::isfinite(flight_data_.mach) && std::isfinite(flight_data_.energy_state) &&
@@ -449,9 +461,34 @@ void FlightManagement::engage_attitude(const AttitudeRequest& request) noexcept 
     }
     if (roll || yaw) {
         nav_update_status_.heading_engaged = false;
+        nav_update_status_.route_engaged = false;
     }
     if (pitch) {
         nav_update_status_.altitude_engaged = false;
+        nav_update_status_.vertical_speed_engaged = false;
+        route_altitude_ = false;
+    }
+}
+
+bool FlightManagement::route_available() const noexcept {
+    return mission_fresh_ && mission_.route_active && mission_.position_valid &&
+           std::isfinite(mission_.bearing_to_next) && std::isfinite(mission_.altitude_to_next);
+}
+
+void FlightManagement::follow_route() noexcept {
+    if (!nav_update_status_.route_engaged) {
+        return;
+    }
+    if (!route_available()) {
+        nav_update_status_.route_engaged = false;  // flown, or no longer vouched for: hold what is in force
+        route_altitude_ = false;
+        return;
+    }
+    targets_.heading_deg = std::fmod(mission_.bearing_to_next, 360.0);
+    nav_update_status_.heading_engaged = true;
+    if (route_altitude_ && mission_.altitude_to_next > 0.0) {
+        targets_.altitude_ft = std::min(mission_.altitude_to_next, 60000.0);
+        nav_update_status_.altitude_engaged = true;
         nav_update_status_.vertical_speed_engaged = false;
     }
 }
@@ -554,13 +591,16 @@ void FlightManagement::command_nav_update(const icd::FmsNavUpdateCmd& cmd) noexc
     }
     nav_update_status_.last_cmd_seq = cmd.cmd_seq;
     const bool none = !cmd.altitude_present && !cmd.airspeed_present && !cmd.heading_present &&
-                      !cmd.vertical_speed_present;
+                      !cmd.vertical_speed_present && !cmd.route;
     if (cmd.disengage) {
         // The targets named are no longer flown; none named releases them all.
         nav_update_status_.altitude_engaged &= !(none || cmd.altitude_present);
         nav_update_status_.airspeed_engaged &= !(none || cmd.airspeed_present);
         nav_update_status_.heading_engaged &= !(none || cmd.heading_present);
         nav_update_status_.vertical_speed_engaged &= !(none || cmd.vertical_speed_present);
+        // Stopping the route keeps the heading and altitude in force; letting go of the heading ends it too.
+        nav_update_status_.route_engaged &= !(none || cmd.route || cmd.heading_present);
+        route_altitude_ &= nav_update_status_.route_engaged && !cmd.altitude_present && !cmd.vertical_speed_present;
         nav_update_status_.status = CmdStatus::COMPLETED;
         return;
     }
@@ -570,8 +610,12 @@ void FlightManagement::command_nav_update(const icd::FmsNavUpdateCmd& cmd) noexc
         return;
     }
     if (!std::isfinite(cmd.altitude) || !std::isfinite(cmd.airspeed) || !std::isfinite(cmd.heading) ||
-        !std::isfinite(cmd.vertical_speed)) {
+        !std::isfinite(cmd.vertical_speed) || (cmd.route && cmd.heading_present)) {
         nav_update_status_.status = CmdStatus::REJECTED_INVALID;
+        return;
+    }
+    if (cmd.route && !route_available()) {
+        nav_update_status_.status = CmdStatus::REJECTED_STATE;
         return;
     }
     apply_autopilot_targets(targets_, cmd);
@@ -584,6 +628,15 @@ void FlightManagement::command_nav_update(const icd::FmsNavUpdateCmd& cmd) noexc
     nav_update_status_.airspeed_engaged |= cmd.airspeed_present;
     nav_update_status_.heading_engaged |= cmd.heading_present;
     release_attitude(cmd.heading_present, cmd.altitude_present || cmd.vertical_speed_present, cmd.heading_present);
+    // A heading given ends the route; an altitude or a vertical speed takes over from the route's altitudes.
+    nav_update_status_.route_engaged &= !cmd.heading_present;
+    route_altitude_ &= !cmd.altitude_present && !cmd.vertical_speed_present;
+    if (cmd.route) {
+        nav_update_status_.route_engaged = true;
+        route_altitude_ = !cmd.altitude_present && !cmd.vertical_speed_present;
+        release_attitude(true, route_altitude_ && mission_.altitude_to_next > 0.0, true);
+        follow_route();
+    }
     nav_update_status_.status = CmdStatus::COMPLETED;
 }
 

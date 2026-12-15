@@ -88,6 +88,29 @@ While the autopilot steers, `do surface AILERON` (heading) or `do surface ELEVAT
 refused: release it first. `msg FMS_NAV_UPDATE_STATUS` shows the targets and which are engaged. It needs the flight
 dynamics model, which the demo flies; with `--walk` the aircraft ignores its surfaces.
 
+### Following the flight plan
+
+The autopilot can fly the mission computer's route, waypoint to waypoint:
+
+```
+fmofp> send MSN_CMD command=ADD_WAYPOINT latitude=0.2 longitude=0.0 altitude=12000
+fmofp> send MSN_CMD command=ADD_WAYPOINT latitude=0.2 longitude=0.3 altitude=15000
+fmofp> do autopilot route=1
+fmofp> msg MSN_STATUS
+fmofp> do autopilot route=1 disengage=1
+```
+
+It steers straight at the active waypoint and flies that waypoint's altitude (a waypoint with altitude 0, and the
+waypoint a designated target inserts, leave the altitude alone). A waypoint is passed when the aircraft comes within
+0.5 nm of it, or passes abeam of it within its turn radius (about 5 nm at 450 kt), so it never circles one. There is no
+turn anticipation and no leg intercept.
+
+`route=1` is refused when no waypoint lies ahead or the mission computer has no valid position. A `heading=`, or an
+attitude command in roll or yaw, ends route following; an `altitude=`, `vertical_speed=` or pitch command takes over the
+height and leaves the steering. At the end of the route the aircraft holds the last heading and altitude.
+`msg FMS_NAV_UPDATE_STATUS` shows `route_engaged` and the targets in force. As with the autopilot, this needs the flight
+dynamics model.
+
 ### Attitude commands and maneuvers
 
 An attitude command or a maneuver is flown, and held until it is released:

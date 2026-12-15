@@ -102,7 +102,9 @@ person may continue it in their next session; when it is green it is rebased ont
 - **2026-12-13 (later): finishing plan A1 done, ICD v1.33** (the autopilot flies heading, altitude, vertical speed and
   airspeed; 166 message definitions, 56 relays).
 - **2026-12-14: finishing plan A2 done, ICD v1.34** (attitude commands and maneuvers are flown and held until released;
-  167 message definitions, 57 relays). **The next ICD change takes v1.35.** Next: A3 (the autopilot follows the route).
+  167 message definitions, 57 relays). Next then: A3.
+- **2026-12-14: finishing plan A3 done, ICD v1.35** (`do autopilot route=1` flies the flight plan; 168 message
+  definitions, 58 relays). **The next ICD change takes v1.36.** Next: A4 (the flight surfaces' loop).
 - **Branch** `port/cpp` on `origin` = github.com/kevinanguyen/fmofp-c-port (renamed from
   `fmofp` on 2026-11-04; the old URL redirects, new clones use the new name). HEAD: see
   `git log -1`. Last milestone: `c78d4af` unit 28 scenario engine + debug CLI, ICD v1.23 (2026-11-10, section 7; CI run
@@ -4000,6 +4002,12 @@ done before this file existed are condensed from the private session notes.
 - *Not done*: maneuvers are held attitudes, not sequences; nothing recovers a held dive; no display control or indication of what is held (prompt only).
 - *Tests*: four FMS and two autopilot gtests, `test_attitude_e2e.py` (40 s of flight); gate as in the commit.
 
+### 2026-12-14 - finishing plan A3: the autopilot follows the flight plan - ICD v1.35 - by Alee's agent
+- *What*: `FMS_NAV_UPDATE_CMD` `route`: the FMS hears `BCAST_MSN_STATUS` and gives the active waypoint's bearing and altitude (new word `altitude_to_next`) as the autopilot's targets; the FCS is unchanged. The mission computer hears `route_engaged` (`MSN_AUTOPILOT`) and then also passes a waypoint abeam within the turn radius, since the Python's 0.5 nm rule would leave the aircraft circling.
+- *Not done*: straight at the waypoint (no turn anticipation or leg intercept); no display shows or engages it.
+- *Lesson*: a relayed copy needs both the `<message>` with `layout_of` and a `<relay from to>` row; `icd_tool.py check` does not notice the missing row, the C++ relay count test does.
+- *Tests*: three mission and two FMS gtests, `test_route_e2e.py` (under four minutes of flight); gate as in the commit.
+
 ---
 
 ## 8. Decisions (append-only: date, who, what, why)
@@ -4373,6 +4381,8 @@ done before this file existed are condensed from the private session notes.
 - 2026-12-13, Alee: "Production means a finished product with fully functioning code based on the user manual and anything else applicable to a Flight Management Operating Flight Program." So section 4.5 (keep the Python's quirks, they are future tickets) no longer holds for faults that stop a function working: they are fixed, as departures recorded in the ICD README section 2. The work list is `FINISHING_PLAN.md`. Kevin has not been asked; the intern tickets drawn from kept faults are affected, the planted-fault SSTRs are not. The frozen Python stays unedited unless the humans say otherwise.
 - 2026-12-13, Alee ("change the license to something appropriate", "update the release number"), choices by Alee's agent: GPL-3.0-or-later, because the displays are built on PyQt6 (GPL v3); release 2.0.0, after the application's 1.2.0. Kevin and Derek have code here and have not yet agreed to the licence.
 - 2026-12-14, Alee ("Yes, start A2"), design by Alee's agent (either human may change it): an attitude command or maneuver is held until released; the last command owns an axis, between attitude and autopilot; a flight mode change re-limits what is held.
+
+- 2026-12-14, Alee ("Yes, start A3"), design by Alee's agent (either human may change it): the flight management computer follows the route from the mission computer's status; a waypoint is also passed abeam within the turn radius, only while the route is being followed; a heading or a roll ends following, a height command takes over the height only.
 
 ---
 

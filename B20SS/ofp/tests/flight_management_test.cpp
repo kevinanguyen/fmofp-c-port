@@ -789,3 +789,118 @@ TEST(FlightManagement, ATargetGivenIsFlownUntilDisengaged) {
     EXPECT_FALSE(fm.nav_update_status().airspeed_engaged);
     EXPECT_FALSE(fm.nav_update_status().vertical_speed_engaged);
 }
+
+TEST(FlightManagement, TheRouteIsFollowedUntilItEndsOrIsTakenOver) {
+    FlightManagement fm;
+    ASSERT_EQ(fmofp::Status::kOk, fm.init());
+    const fmofp::icd::BcastPlantSensors s = sensors();
+    fmofp::icd::BcastMsnStatus msn{};
+    msn.payload.route_active = true;
+    msn.payload.position_valid = true;
+    msn.payload.bearing_to_next = 90.0;
+    msn.payload.altitude_to_next = 24000.0;
+
+    fmofp::icd::FmsNavUpdateCmd c{};
+    c.cmd_seq = 1;
+    c.route = true;
+    fm.command_nav_update(c);
+    EXPECT_EQ(fmofp::icd::CmdStatus::REJECTED_STATE, fm.nav_update_status().status) << "no mission computer heard";
+    EXPECT_FALSE(fm.nav_update_status().route_engaged);
+
+    fm.step(&s, nullptr, nullptr, 1, &msn);
+    c.cmd_seq = 2;
+    c.heading_present = true;
+    fm.command_nav_update(c);
+    EXPECT_EQ(fmofp::icd::CmdStatus::REJECTED_INVALID, fm.nav_update_status().status) << "a heading and the route";
+
+    c.cmd_seq = 3;
+    c.heading_present = false;
+    fm.command_nav_update(c);
+    EXPECT_EQ(fmofp::icd::CmdStatus::COMPLETED, fm.nav_update_status().status);
+    EXPECT_TRUE(fm.nav_update_status().route_engaged);
+    EXPECT_TRUE(fm.nav_update_status().heading_engaged);
+    EXPECT_TRUE(fm.nav_update_status().altitude_engaged);
+    msn.payload.bearing_to_next = 135.0;
+    msn.payload.altitude_to_next = 26000.0;
+    fm.step(&s, nullptr, nullptr, 2, &msn);
+    EXPECT_DOUBLE_EQ(135.0, fm.nav_update_status().heading);
+    EXPECT_DOUBLE_EQ(26000.0, fm.nav_update_status().altitude);
+
+    // An altitude given takes over from the route's; the heading stays on the route.
+    c = fmofp::icd::FmsNavUpdateCmd{};
+    c.cmd_seq = 4;
+    c.altitude_present = true;
+    c.altitude = 15000.0;
+    fm.command_nav_update(c);
+    msn.payload.bearing_to_next = 180.0;
+    fm.step(&s, nullptr, nullptr, 3, &msn);
+    EXPECT_TRUE(fm.nav_update_status().route_engaged);
+    EXPECT_DOUBLE_EQ(180.0, fm.nav_update_status().heading);
+    EXPECT_DOUBLE_EQ(15000.0, fm.nav_update_status().altitude);
+
+    // The route flown to its end: the last heading and altitude are held.
+    msn.payload.route_active = false;
+    msn.payload.bearing_to_next = 0.0;
+    fm.step(&s, nullptr, nullptr, 4, &msn);
+    EXPECT_FALSE(fm.nav_update_status().route_engaged);
+    EXPECT_TRUE(fm.nav_update_status().heading_engaged);
+    EXPECT_DOUBLE_EQ(180.0, fm.nav_update_status().heading);
+
+    // Taken up again, then lost with the mission computer.
+    msn.payload.route_active = true;
+    fm.step(&s, nullptr, nullptr, 5, &msn);
+    c = fmofp::icd::FmsNavUpdateCmd{};
+    c.cmd_seq = 5;
+    c.route = true;
+    fm.command_nav_update(c);
+    EXPECT_TRUE(fm.nav_update_status().route_engaged);
+    fm.step(&s, nullptr, nullptr, 5 + fmofp::fms::kMissionStaleFrames);
+    EXPECT_FALSE(fm.nav_update_status().route_engaged);
+    EXPECT_TRUE(fm.nav_update_status().heading_engaged);
+}
+
+TEST(FlightManagement, AHeadingOrARollEndsTheRouteAndDisengageStopsIt) {
+    FlightManagement fm;
+    ASSERT_EQ(fmofp::Status::kOk, fm.init());
+    const fmofp::icd::BcastPlantSensors s = sensors();
+    fmofp::icd::BcastMsnStatus msn{};
+    msn.payload.route_active = true;
+    msn.payload.position_valid = true;
+    msn.payload.bearing_to_next = 90.0;
+    fm.step(&s, nullptr, nullptr, 1, &msn);
+    std::uint8_t seq = 0;
+    const auto engage = [&fm, &seq]() {
+        fmofp::icd::FmsNavUpdateCmd c{};
+        c.cmd_seq = ++seq;
+        c.route = true;
+        fm.command_nav_update(c);
+        return fm.nav_update_status().route_engaged;
+    };
+    ASSERT_TRUE(engage());
+    EXPECT_FALSE(fm.nav_update_status().altitude_engaged) << "a waypoint without an altitude leaves it alone";
+
+    fmofp::icd::FmsNavUpdateCmd c{};
+    c.cmd_seq = ++seq;
+    c.heading_present = true;
+    c.heading = 10.0;
+    fm.command_nav_update(c);
+    EXPECT_FALSE(fm.nav_update_status().route_engaged);
+
+    ASSERT_TRUE(engage());
+    fmofp::icd::FmsAttitudeCmd a{};
+    a.cmd_seq = 1;
+    a.roll_present = true;
+    a.roll = 10.0;
+    fm.command_attitude(a);
+    EXPECT_FALSE(fm.nav_update_status().route_engaged);
+
+    ASSERT_TRUE(engage());
+    EXPECT_FALSE(fm.attitude_status().roll_engaged) << "the route takes the axis back";
+    c = fmofp::icd::FmsNavUpdateCmd{};
+    c.cmd_seq = ++seq;
+    c.disengage = true;
+    c.route = true;
+    fm.command_nav_update(c);
+    EXPECT_FALSE(fm.nav_update_status().route_engaged);
+    EXPECT_TRUE(fm.nav_update_status().heading_engaged) << "the heading in force is held";
+}

@@ -67,7 +67,7 @@ v1.29, 25 terminals).
 | `tgt-lock TRACK` | the targeting radar to TARGET_TRACK on that track |
 | `aewc MODE`, `aewc-sector START END [elevation]` | the AEWC radar's mode and sector scan |
 | `attitude roll= pitch= yaw= roll_rate= pitch_rate= yaw_rate= [disengage=1]` | the attitude flown and held until released (chapter 10) |
-| `nav ...`, `autopilot altitude= airspeed= heading= vertical_speed= [disengage=1]` | the autopilot's targets, flown until disengaged (chapter 10) |
+| `nav ...`, `autopilot altitude= airspeed= heading= vertical_speed= [route=1] [disengage=1]` | the autopilot's targets, flown until disengaged; `route=1` follows the flight plan (chapter 10) |
 | `maneuver NAME [dive_angle]` | the FMS's maneuver, flown and held until released (chapter 10) |
 | `flight-mode MODE` | the FMS's flight mode |
 | `surface SURFACE PERCENT` | the FCS's surface command (it flies the plant under `--dynamics`) |

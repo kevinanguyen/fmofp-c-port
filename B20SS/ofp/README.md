@@ -216,7 +216,8 @@ computer (RT 6) hears the FMS flight data broadcast for the route's progress and
 takes `MSN_CMD` (RT 6, SA 11): waypoints, the phase, designated targets and their
 engagement, units of the order of battle, a route optimisation around the enemy
 ones; its `MSN_STATUS` and `MSN_PLAN` block go to the MFD and the TSD by
-broadcast. The communications terminal (RT 2) measures the plant's RF
+broadcast. With `FMS_NAV_UPDATE_CMD` `route` the autopilot flies that route
+(`test_route_e2e.py`). The communications terminal (RT 2) measures the plant's RF
 environment (`PLANT_RF`, relayed as `COM_RF`: the field strength, a satellite
 that comes into view by chance, the link's traffic) and takes `COM_CMD` (RT 2,
 SA 12): the radio's frequency and mode, a satellite acquisition, transmissions on

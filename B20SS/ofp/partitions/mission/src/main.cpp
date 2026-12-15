@@ -218,7 +218,9 @@ int main(int argc, char** argv) {
         }
         icd::BcastFmsFlightData flight{};
         const bool have_flight = take_fresh(terminal, flight);
-        g_mission.step(have_flight ? &flight : nullptr, frame);
+        icd::MsnAutopilot autopilot{};
+        const bool have_autopilot = take_fresh(terminal, autopilot);
+        g_mission.step(have_flight ? &flight : nullptr, frame, have_autopilot ? &autopilot : nullptr);
         if (g_mission.take_plan_update()) {
             publish_plan(terminal, plan_block);
             ++plans;

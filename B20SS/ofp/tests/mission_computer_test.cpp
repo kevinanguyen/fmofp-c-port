@@ -539,4 +539,74 @@ TEST(MissionComputerTest, StaleFlightDataDegradesButStaysHealthy) {
     EXPECT_FALSE(mc.bit().failed);
 }
 
+
+TEST(MissionRoute, TheTurnRadiusGrowsWithTheSquareOfTheSpeed) {
+    EXPECT_NEAR(5.11, fmofp::mission::turn_radius_nm(450.0), 0.01);
+    EXPECT_NEAR(fmofp::mission::turn_radius_nm(450.0) * 4.0, fmofp::mission::turn_radius_nm(900.0), 1e-9);
+}
+
+TEST(MissionRoute, AFollowedRoutePassesAWaypointAbeamWithinTheTurnRadius) {
+    // North along the meridian to WP1 at 1 degree (60 nm), flying 2 nm east of the leg.
+    const double offset = 2.0 / 60.04;
+    fmofp::mission::RouteManager flown;
+    fmofp::mission::RouteManager watched;
+    for (auto* r : {&flown, &watched}) {
+        r->init();
+        ASSERT_NE(0, r->add(fmofp::mission::make_name("WP1"), 1.0, 0.0, 20000.0, fmofp::icd::WaypointType::NAV, true));
+        ASSERT_NE(0, r->add(fmofp::mission::make_name("WP2"), 2.0, 0.0, 25000.0, fmofp::icd::WaypointType::TGT, true));
+    }
+    flown.update_position(0.5, offset, 20000.0, 450.0, true);
+    watched.update_position(0.5, offset, 20000.0, 450.0);
+    EXPECT_DOUBLE_EQ(20000.0, flown.altitude_to_next_ft());
+    flown.update_position(0.99, offset, 20000.0, 450.0, true);
+    EXPECT_EQ(0U, flown.active_index()) << "not yet abeam";
+    flown.update_position(1.01, offset, 20000.0, 450.0, true);
+    watched.update_position(1.01, offset, 20000.0, 450.0);
+    EXPECT_EQ(1U, flown.active_index());
+    EXPECT_EQ(0U, watched.active_index()) << "a route that is only watched keeps the half-mile rule";
+    EXPECT_DOUBLE_EQ(0.0, flown.altitude_to_next_ft()) << "a target's altitude is not flown to";
+}
+
+TEST(MissionRoute, AWaypointBehindOrFarAbeamIsNotPassed) {
+    fmofp::mission::RouteManager r;
+    r.init();
+    ASSERT_NE(0, r.add(fmofp::mission::make_name("WP1"), 1.0, 0.0, 0.0, fmofp::icd::WaypointType::NAV, true));
+    // Taken up 3 nm past it, heading away: the leg runs back to the waypoint, so it is still ahead.
+    r.update_position(1.05, 0.0, 20000.0, 450.0, true);
+    r.update_position(1.06, 0.0, 20000.0, 450.0, true);
+    EXPECT_EQ(0U, r.active_index());
+    // Past the line through it, but 30 nm off: still to be flown to.
+    r.update_position(0.99, 0.5, 20000.0, 450.0, true);
+    EXPECT_EQ(0U, r.active_index());
+    r.update_position(0.99, 0.02, 20000.0, 450.0, true);
+    EXPECT_EQ(1U, r.active_index());
+}
+
+TEST(MissionComputerTest, TheStatusGivesTheNextWaypointsAltitudeAndHearsTheAutopilot) {
+    MissionComputer mc;
+    ASSERT_EQ(fmofp::Status::kOk, mc.init());
+    fmofp::icd::MsnCmd add{};
+    add.cmd_seq = 1;
+    add.command = fmofp::icd::MissionCommand::ADD_WAYPOINT;
+    add.latitude = 1.0;
+    add.longitude = 0.0;
+    add.altitude = 18000.0;
+    mc.command(add);
+    fmofp::icd::BcastFmsFlightData flight{};
+    flight.payload.position_ssm = fmofp::icd::Ssm::NORMAL;
+    flight.payload.latitude = 1.001;
+    flight.payload.longitude = 2.0 / 60.04;
+    fmofp::icd::MsnAutopilot ap{};
+    ap.payload.route_engaged = true;
+    flight.payload.latitude = 0.5;
+    mc.step(&flight, 1, &ap);
+    EXPECT_DOUBLE_EQ(18000.0, mc.status().altitude_to_next);
+    // The autopilot not heard for three periods: the abeam rule is off again.
+    flight.payload.latitude = 1.001;
+    mc.step(&flight, 1 + fmofp::mission::kAutopilotStaleFrames);
+    EXPECT_EQ(0, mc.status().active_index);
+    mc.step(&flight, 2 + fmofp::mission::kAutopilotStaleFrames, &ap);
+    EXPECT_EQ(0, mc.status().active_index) << "a leg taken up past the waypoint leads back to it";
+}
+
 }  // namespace

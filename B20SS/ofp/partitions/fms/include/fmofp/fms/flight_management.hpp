@@ -126,6 +126,7 @@ EnergyMetrics energy_maneuverability(double altitude_ft, double airspeed_kt, dou
 
 constexpr std::uint32_t kSensorStaleFrames = 3;  // 50 Hz inputs: ICD README section 4
 constexpr std::uint32_t kNavStaleFrames = 15;    // NAV_SOLUTION is 10 Hz: three periods
+constexpr std::uint32_t kMissionStaleFrames = 30;  // BCAST_MSN_STATUS is 5 Hz: three periods
 
 class FlightManagement {
 public:
@@ -133,7 +134,8 @@ public:
 
     // The partition's frame; each input is the message received this frame or null.
     void step(const icd::BcastPlantSensors* sensors, const icd::FmsAttitudeIn* attitude,
-              const icd::FmsNavSolution* nav, std::uint32_t frame) noexcept;
+              const icd::FmsNavSolution* nav, std::uint32_t frame,
+              const icd::BcastMsnStatus* mission = nullptr) noexcept;
 
     // Commands, each applied only when its cmd_seq is new (ICD README section 5).
     void command_mode(const icd::FmsModeCmd& cmd) noexcept;
@@ -173,6 +175,10 @@ private:
     void engage_attitude(const AttitudeRequest& request) noexcept;
     void release_attitude(bool roll, bool pitch, bool yaw) noexcept;
     void produce_outputs(std::uint32_t frame) noexcept;
+    // Following the flight plan (v1.35). available: the mission computer vouches for an active waypoint. follow: the
+    // heading and altitude targets are that waypoint's, or following ends and they stay as they are.
+    [[nodiscard]] bool route_available() const noexcept;
+    void follow_route() noexcept;
     void fill_compass_rose(icd::FmsFlightData& d) const noexcept;
 
     icd::FmsStatus status_{};
@@ -185,6 +191,11 @@ private:
     icd::PlantSensors sensors_{};
     icd::FcsAttitude attitude_{};
     icd::NavSolution nav_{};
+    icd::MsnStatus mission_{};
+    bool have_mission_{false};
+    std::uint32_t mission_frame_{0};
+    bool mission_fresh_{false};
+    bool route_altitude_{false};  // the altitude is taken from the route, not commanded
     bool have_sensors_{false};
     bool have_attitude_{false};
     bool have_nav_{false};
