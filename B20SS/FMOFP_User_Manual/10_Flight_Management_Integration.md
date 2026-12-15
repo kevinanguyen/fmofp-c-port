@@ -19,14 +19,18 @@ electrical system, the cabin, hydraulic pressures and airframe gauges. Each part
 
 The aircraft's flight state is flown one of two ways:
 
-- **Flight dynamics** (`--dynamics`, the demo's default since unit 36): upstream's `FlightDynamicsProcessor` driven by
+- **Flight dynamics** (the normal aircraft, the default since ICD v1.37): upstream's `FlightDynamicsProcessor` driven by
   the flight control computer's commanded surface deflections (`FCS_SURFACE_STATUS`, relayed to the plant). Each
   axis' rate follows the command (roll 120, pitch 60, yaw 30 deg/s at full deflection) with a damping time constant;
   the attitude integrates the rates. The plant adds what the class left out: a banked aircraft turns (g tan(roll)/V),
   a pitched one climbs (V sin(pitch)), and the speed follows the engines' thrust (150 kt at idle plus 5 kt a percent).
   With no command it flies straight and level.
-- **The random walk** (the plant's default, and every test's; `py -m fmofp_demo --walk`): the original flight control
+- **The random walk** (`--walk`, of the plant or the demo): the original flight control
   computer's walk of altitude, speed, heading and attitude at 10 Hz.
+
+The landing gear is the plant's too: `send FMS_CONTROL_CMD gear_present=1 gear=DOWN` (or `AFR_CMD`) moves it in eight
+seconds, `msg AFR_STATUS` shows the command (`gear_state`) and where it is (`gear_position`), and lowered gear slows
+the aircraft.
 
 `--hold name=value,...` freezes quantities (`heading=0,speed=450` is the demo's, so the SAR's ground stays abeam).
 

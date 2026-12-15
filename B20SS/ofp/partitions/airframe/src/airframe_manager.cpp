@@ -21,6 +21,8 @@ Status AirframeManager::init() noexcept {
     gear_state_ = icd::GearState::UNKNOWN;  // UNKNOWN until something commands it
     fms_gear_ = icd::GearPosition::UNKNOWN;
     have_fms_gear_ = false;
+    sensed_gear_ = icd::GearPosition::UNKNOWN;
+    sensed_frame_ = 0;
     cmd_status_ = icd::CmdStatus::NONE;
     status_ = icd::AfrStatus{};
     status_.state = TerminalState::INITIALIZING;
@@ -67,7 +69,11 @@ void AirframeManager::follow_fms_gear(const icd::FmsControlStatus* fms) noexcept
 }
 
 void AirframeManager::step(const icd::PlantAirframe* sensors, const icd::FmsControlStatus* fms,
-                           std::uint32_t frame) noexcept {
+                           std::uint32_t frame, const icd::PlantSensors* flight) noexcept {
+    if (flight != nullptr) {
+        sensed_gear_ = flight->gear;
+        sensed_frame_ = frame;
+    }
     if (sensors != nullptr && sensors->epoch != 0) {
         const bool new_reading = !have_reading_ || sensors->epoch != reading_.epoch;
         reading_ = *sensors;
@@ -155,6 +161,8 @@ void AirframeManager::command(const icd::AfrCmd& cmd, std::uint32_t frame) noexc
 
 void AirframeManager::fill_status(std::uint32_t frame) noexcept {
     status_.gear_state = gear_state_;
+    const bool sensed = frame >= sensed_frame_ && frame - sensed_frame_ < kGearStaleFrames;
+    status_.gear_position = sensed ? sensed_gear_ : icd::GearPosition::UNKNOWN;
     status_.afr_cmd_status = cmd_status_;
     status_.sensors_valid = sensors_fresh(frame);
     status_.healthy = !bit_.failed();

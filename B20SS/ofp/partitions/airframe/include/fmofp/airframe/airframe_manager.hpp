@@ -24,6 +24,7 @@
 namespace fmofp::airframe {
 
 constexpr std::uint32_t kSensorStaleFrames = 150;  // PLANT_AIRFRAME is a 1 Hz reading: three periods
+constexpr std::uint32_t kGearStaleFrames = 10;     // PLANT_SENSORS is 50 Hz
 constexpr std::uint32_t kFmsStaleFrames = 30;      // FMS_CONTROL_STATUS is 5 Hz
 constexpr std::uint32_t kSelfTestFrames = 10;
 constexpr std::size_t kSensorCount = 3;
@@ -47,8 +48,9 @@ public:
 
     // The partition's frame: the sensor readings and the FMS control status received this frame, each null if
     // none arrived. A reading with a new epoch is monitor_airframe's pass; an FMS gear field that changed is a
-    // gear command.
-    void step(const icd::PlantAirframe* sensors, const icd::FmsControlStatus* fms, std::uint32_t frame) noexcept;
+    // gear command. The flight state carries the gear as sensed, which the status reports beside the command.
+    void step(const icd::PlantAirframe* sensors, const icd::FmsControlStatus* fms, std::uint32_t frame,
+              const icd::PlantSensors* flight = nullptr) noexcept;
 
     // control_landing_gear: idempotent, records the commanded state, returns it. Public for the oracle tool.
     icd::GearState control_landing_gear(GearCommand what) noexcept;
@@ -84,6 +86,8 @@ private:
     icd::GearState gear_state_{icd::GearState::UNKNOWN};
     icd::GearPosition fms_gear_{icd::GearPosition::UNKNOWN};
     bool have_fms_gear_{false};
+    icd::GearPosition sensed_gear_{icd::GearPosition::UNKNOWN};
+    std::uint32_t sensed_frame_{0};
     icd::CmdStatus cmd_status_{icd::CmdStatus::NONE};
     icd::AfrStatus status_{};
     std::uint32_t self_test_started_{0};

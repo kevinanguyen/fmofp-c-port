@@ -135,6 +135,11 @@ int main(int argc, char** argv) {
         return 1;
     }
     bus::RemoteTerminal& terminal = process.terminal();
+    // The sensed gear is in the flight state, which comes by broadcast.
+    if (terminal.accept_broadcast(icd::BcastPlantSensors::kSubaddress) != Status::kOk) {
+        std::fprintf(stderr, "airframe: cannot accept the sensor broadcast\n");
+        return 1;
+    }
     (void)load_outputs(terminal, g_airframe, 0, process.link_failed());
     if (!o.quiet) {
         std::printf("airframe: RT %u on 127.0.0.1:%u\n", kRt, static_cast<unsigned>(o.rt.port_base + kRt));
@@ -181,7 +186,10 @@ int main(int argc, char** argv) {
         }
         icd::AfrFmsControl fms{};
         const bool have_fms = take_fresh(terminal, fms);
-        g_airframe.step(have_sensors ? &sensors.payload : nullptr, have_fms ? &fms.payload : nullptr, frame);
+        icd::BcastPlantSensors flight{};
+        const bool have_flight = take_fresh(terminal, flight);
+        g_airframe.step(have_sensors ? &sensors.payload : nullptr, have_fms ? &fms.payload : nullptr, frame,
+                        have_flight ? &flight.payload : nullptr);
         terminal.set_subsystem_flag(g_airframe.state() == icd::TerminalState::DEGRADED);
         (void)load_outputs(terminal, g_airframe, sync, process.link_failed());
 
@@ -193,7 +201,7 @@ int main(int argc, char** argv) {
             std::printf("airframe: major frame %u, state %s, strain %.0f/%.0f ue, leading edge %.1f C, gear %s%s, "
                         "readings %u\n",
                         major, icd::to_string(g_airframe.state()), st.wing_root_strain, st.fuselage_strain,
-                        st.leading_edge_temp, icd::to_string(st.gear_state), st.sensors_valid ? "" : " NO READINGS",
+                        st.leading_edge_temp, icd::to_string(st.gear_position), st.sensors_valid ? "" : " NO READINGS",
                         readings);
         }
         if (o.syncs != 0 && syncs >= o.syncs) {

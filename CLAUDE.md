@@ -106,7 +106,10 @@ person may continue it in their next session; when it is green it is rebased ont
 - **2026-12-14: finishing plan A3 done, ICD v1.35** (`do autopilot route=1` flies the flight plan; 168 message
   definitions, 58 relays). Next then: A4.
 - **2026-12-14: finishing plan A4 done, ICD v1.36** (the flight surfaces in the loop; 170 message definitions, 60
-  relays). **The next ICD change takes v1.37.** Next: A5 (the gear moves; the flight model becomes the normal one).
+  relays). Next then: A5.
+- **2026-12-14: finishing plan A5 done, ICD v1.37** (the gear travels and is sensed; the plant flies its dynamics
+  unless `--walk`; 171 message definitions, 61 relays). Group A is complete. **The next ICD change takes v1.38.**
+  Next: group B (tell Kevin first: it changes faults kept for intern tickets).
 - **Branch** `port/cpp` on `origin` = github.com/kevinanguyen/fmofp-c-port (renamed from
   `fmofp` on 2026-11-04; the old URL redirects, new clones use the new name). HEAD: see
   `git log -1`. Last milestone: `c78d4af` unit 28 scenario engine + debug CLI, ICD v1.23 (2026-11-10, section 7; CI run
@@ -4015,6 +4018,11 @@ done before this file existed are condensed from the private session notes.
 - *Changed behaviour to know*: an axis nothing steers or commands returns to level (an autopilot or attitude hold let go no longer leaves the bank). Without RT 21 on the bus the plant flies the commands as before.
 - *Tests*: gtests, the oracle on the mirrored attitude, `test_surfaces_loop_e2e.py`; gate as in the commit.
 
+### 2026-12-14 - finishing plan A5: the gear moves; the flight model is the normal aircraft - ICD v1.37 - by Alee's agent
+- *What*: `AFR_STATUS` is relayed to the plant, which moves the gear in 8 s (30 kt of drag) and senses it in `PLANT_SENSORS`; the airframe terminal reports `gear_position`. `PlantModel` and `py -m fmofp_plant` default to the dynamics model (`--walk` for the random walk). The demo's gear-up moved from 78 to 82 s so the gear gets down first.
+- *Only one test leaned on the walk as the default* (`test_plant_dynamics`), so none needed holds added.
+- *Tests*: a gtest, a plant test, `test_gear_e2e.py`; gate as in the commit.
+
 ---
 
 ## 8. Decisions (append-only: date, who, what, why)
@@ -4392,6 +4400,8 @@ done before this file existed are condensed from the private session notes.
 - 2026-12-14, Alee ("Yes, start A3"), design by Alee's agent (either human may change it): the flight management computer follows the route from the mission computer's status; a waypoint is also passed abeam within the turn radius, only while the route is being followed; a heading or a roll ends following, a height command takes over the height only.
 
 - 2026-12-14, Alee ("Yes, start A4"), design by Alee's agent (either human may change it): the surfaces terminal is an actuator with a levelling law; the law has an axis only when the flight control computer neither steers nor commands it; the plant flies measured positions.
+
+- 2026-12-14, Alee ("Yes, start A5"), design by Alee's agent (either human may change it): the gear travels in 8 s in the plant and is sensed back; `gear_state` stays the command; the dynamics model is the plant's default.
 
 ---
 

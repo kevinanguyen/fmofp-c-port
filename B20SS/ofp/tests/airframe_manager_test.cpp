@@ -172,3 +172,20 @@ TEST(AirframeManagerBuiltInTest, StaleInputDegradesButStaysHealthy) {
 }
 
 }  // namespace
+
+// PLANT_SENSORS' gear (v1.37): reported beside the commanded state, UNKNOWN when the flight state stops.
+TEST(AirframeManager, TheSensedGearIsReportedBesideTheCommand) {
+    AirframeManager afr;
+    ASSERT_EQ(Status::kOk, afr.init());
+    EXPECT_EQ(GearPosition::UNKNOWN, afr.status().gear_position);
+    PlantSensors flight{};
+    flight.gear = GearPosition::IN_TRANSIT;
+    (void)afr.control_landing_gear(GearCommand::DEPLOY);
+    afr.step(nullptr, nullptr, 1, &flight);
+    EXPECT_EQ(GearState::DEPLOYED, afr.status().gear_state);
+    EXPECT_EQ(GearPosition::IN_TRANSIT, afr.status().gear_position);
+    afr.step(nullptr, nullptr, kGearStaleFrames);
+    EXPECT_EQ(GearPosition::IN_TRANSIT, afr.status().gear_position);
+    afr.step(nullptr, nullptr, 1 + kGearStaleFrames);
+    EXPECT_EQ(GearPosition::UNKNOWN, afr.status().gear_position);
+}

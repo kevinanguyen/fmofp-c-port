@@ -34,7 +34,7 @@ has not been certified and must not be used to fly anything.
   section 2.
 - **Known limitations** are listed in the ICD README's section 12 (the backlog) and in chapter 13: among them, the MFD's
   holographic weather
-  page is not fed, the plant's random walk is the default aircraft for the tests.
+  page is not fed.
 
 ---
 

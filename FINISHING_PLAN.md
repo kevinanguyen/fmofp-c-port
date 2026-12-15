@@ -18,7 +18,7 @@ sections 2 (faults kept) and 12 (backlog), and the code.
 | A2 | ~~Attitude commands and maneuvers change the FMS's own numbers; the aircraft does not move~~ | **Done 2026-12-14** (ICD v1.34): held and flown by the flight control computer until released | 1 |
 | A3 | ~~The route is only measured (distance, time to go)~~ | **Done 2026-12-14** (ICD v1.35): the autopilot flies it waypoint to waypoint, with their altitudes | 1.5 |
 | A4 | ~~The flight surfaces terminal's control laws push the wrong way and nothing flies its positions~~ | **Done 2026-12-14** (ICD v1.36): signs corrected, the plant flies the measured surfaces, trim moves them | 1.5 |
-| A5 | The gear is commanded but never moves; the flight model is opt-in (`--dynamics`) | Gear transits and is sensed; the flight model is the normal aircraft | 1 |
+| A5 | ~~The gear is commanded but never moves; the flight model is opt-in (`--dynamics`)~~ | **Done 2026-12-14** (ICD v1.37): the gear travels and is sensed; the plant flies its dynamics unless `--walk` | 1 |
 
 ## B. Results that are wrong today (faults kept from the Python)
 

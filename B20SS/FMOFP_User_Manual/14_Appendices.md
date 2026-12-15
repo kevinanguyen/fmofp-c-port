@@ -70,7 +70,7 @@ v1.29, 25 terminals).
 | `nav ...`, `autopilot altitude= airspeed= heading= vertical_speed= [route=1] [disengage=1]` | the autopilot's targets, flown until disengaged; `route=1` follows the flight plan (chapter 10) |
 | `maneuver NAME [dive_angle]` | the FMS's maneuver, flown and held until released (chapter 10) |
 | `flight-mode MODE` | the FMS's flight mode |
-| `surface SURFACE PERCENT` | the FCS's surface command (it flies the plant under `--dynamics`) |
+| `surface SURFACE PERCENT` | the FCS's surface command (it flies the plant, unless started with `--walk`) |
 | `objective TEXT`, `roe TEXT`, `intel KEY TEXT` | the mission briefing |
 | `clear-objectives`, `clear-roe`, `clear-intel` | the briefing's lists emptied |
 | `precipitation`, `vil`, `echo-top`, `elevation`, `imagery`, `tracks` | readings of the messages that carry those products |

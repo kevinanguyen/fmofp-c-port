@@ -451,9 +451,9 @@ writes them into `logs/recorder/`; `py -m fmofp_cli -c tables` and `-c "table fc
 methods, 300 random briefings to the frozen MissionControl through `fmofp_mission_tool` (`brief_objective`,
 `brief_roe`, `brief_intel`, `brief_clear_*`, `brief_dump`), and over the bus the mission phase putting the real radar
 computer's five radars en route and back, with the briefing counted in `MSN_STATUS`.
-`test_plant_dynamics.py` holds the plant's flight dynamics (unit 36, `py -m fmofp_plant --dynamics`, the demo's
+`test_plant_dynamics.py` holds the plant's flight dynamics (unit 36, `py -m fmofp_plant`, the demo's
 default): upstream's `FlightDynamicsProcessor` response against the frozen class, the turn, climb and speed the
-plant adds, the walk unchanged without `--dynamics`, and the real FCS's `FCS_SURFACE_CMD` pitching the plant's
+plant adds, the walk unchanged with `--walk`, and the real FCS's `FCS_SURFACE_CMD` pitching the plant's
 aircraft up over the bus (`do surface ELEVATOR 20` from the prompt does the same beside the demo).
 `test_cli_shortcuts.py` holds the prompt's unit 35 commands: `do NAME` (upstream's canned messages by name, each
 an ICD command: `do wx SURVEILLANCE 150`, `do tgt-lock 3`, `do attitude roll=10`; `do` lists them), `mode

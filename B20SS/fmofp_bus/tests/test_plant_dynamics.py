@@ -126,7 +126,7 @@ class FlightModelTest(unittest.TestCase):
 
     def test_without_dynamics_the_walk_is_unchanged(self):
         walked = PlantModel(seed=9, weather=False, traffic=False, ground=False)
-        flown = PlantModel(seed=9, weather=False, traffic=False, ground=False)
+        flown = PlantModel(seed=9, weather=False, traffic=False, ground=False, dynamics=False)
         for _ in range(50):
             walked.adjust()
             flown.fly(0.1)
@@ -169,6 +169,21 @@ class MeasuredSurfacesTest(unittest.TestCase):
             clean.fly(0.02)
             dirty.fly(0.02)
         self.assertLess(dirty.speed, clean.speed - 20.0)
+
+
+class GearTest(unittest.TestCase):
+    def test_the_gear_travels_and_drags(self):
+        clean, dirty = PlantModel(seed=2), PlantModel(seed=2)
+        dirty.gear_target = 1
+        dirty.fly(4.0)
+        clean.fly(4.0)
+        self.assertEqual("transit", dirty.landing_gear)
+        self.assertAlmostEqual(0.5, dirty.gear_down)
+        for _ in range(500):
+            clean.fly(0.02)
+            dirty.fly(0.02)
+        self.assertEqual("down", dirty.landing_gear)
+        self.assertLess(dirty.speed, clean.speed - 10.0)
 
 
 @needs("FMOFP_BC", "FMOFP_FCS")

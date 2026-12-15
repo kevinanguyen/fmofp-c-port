@@ -46,9 +46,9 @@ import sys
 
 from fmofp_bus.block import BlockPublisher
 from fmofp_bus.icd.blocks import PlantGround, PlantSensorScan, PlantTerrain, PlantTraffic
-from fmofp_bus.icd.enums import GearPosition, Ssm, TerminalState
+from fmofp_bus.icd.enums import GearPosition, GearState, Ssm, TerminalState
 from fmofp_bus.icd.messages import ICD_MAJOR, ICD_MINOR, TermStatus
-from fmofp_bus.icd.messages import (PlantAirframe, PlantCabin, PlantElectrical, PlantEsm, PlantFcsSurfaces, PlantSurfacePositions,
+from fmofp_bus.icd.messages import (PlantAirframe, PlantCabin, PlantElectrical, PlantEsm, PlantFcsSurfaces, PlantGearCmd, PlantSurfacePositions,
                                     PlantGenCmd, PlantGps,
                                     PlantHydraulics, PlantInjectContact, PlantInjectWeather, PlantRf, PlantSensors,
                                     PlantThrustCmd, PlantWeather)
@@ -170,13 +170,18 @@ def elevation_deg(receiver, satellite):
     return math.degrees(math.asin(max(-1.0, min(1.0, cos_el))))
 
 
+GEAR_TRAVEL_S = 8.0   # a full extension or retraction
+GEAR_DRAG_KT = 30.0   # speed the thrust cannot hold with the gear down
+GEAR_POSITIONS = {"up": GearPosition.UP, "down": GearPosition.DOWN, "transit": GearPosition.IN_TRANSIT}
+
+
 class PlantModel:
     """FlightControlComputer._adjust(), including its clamps and starting state, plus position and GPS."""
 
     def __init__(self, seed=None, terrain=None, latitude=HOME_LATITUDE, longitude=HOME_LONGITUDE,
                  gps_noise_m=3.0, gps_clock_bias_us=1.0, gps_outage=False, weather=True, traffic=True,
                  ground=True, rf=True, satellite_after_s=None, esm=True, scan_sensors=True, electrical=True,
-                 utilities=True, dynamics=False):
+                 utilities=True, dynamics=True):
         self.rng = random.Random(seed)
         # With dynamics the aircraft flies the FCS's commanded deflections (unit 36, fmofp_plant.dynamics) instead of
         # the FCC's random walk; the walk's generator is then not drawn from, the other worlds' are unchanged.
@@ -220,7 +225,9 @@ class PlantModel:
         self.angle_of_attack = 2.0    # degrees
         self.g_force = 1.0
         self.flaps = 0.0              # degrees
-        self.landing_gear = "up"
+        self.landing_gear = "up"       # "up", "down" or "transit"
+        self.gear_down = 0.0          # 0 up and locked, 1 down and locked
+        self.gear_target = None       # where it has been commanded; None: not commanded
         self.latitude = float(latitude)    # degrees, WGS-84
         self.longitude = float(longitude)
         self.home_latitude = float(latitude)   # the origin of the traffic's east-north-up frame
@@ -262,12 +269,35 @@ class PlantModel:
         self.angle_of_attack = min(25, self.angle_of_attack)
 
     def fly(self, dt):
-        """One step of the flight state: the dynamics model with --dynamics, the FCC's random walk otherwise."""
+        """One step of the flight state: the dynamics model, or with --walk the FCC's random walk."""
+        self.move_gear(dt)
         if self.dynamics is None:
             self.adjust()
             return
         engines = self.engines.engines
         self.dynamics.step(self, dt, sum(e.thrust for e in engines) / len(engines))
+
+    def move_gear(self, dt):
+        """The gear travels toward the commanded end in GEAR_TRAVEL_S seconds."""
+        if self.gear_target is None:
+            return
+        step = dt / GEAR_TRAVEL_S
+        self.gear_down += max(-step, min(step, self.gear_target - self.gear_down))
+        if abs(self.gear_target - self.gear_down) < 1e-9:
+            self.gear_down = float(self.gear_target)
+            self.landing_gear = "down" if self.gear_target else "up"
+        else:
+            self.landing_gear = "transit"
+        if self.dynamics is not None:
+            self.dynamics.gear_drag_kt = GEAR_DRAG_KT * self.gear_down
+
+    def gear_command(self, words):
+        """A PLANT_GEAR_CMD (AFR_STATUS) received: the airframe terminal's commanded gear. True when applied."""
+        status, message = PlantGearCmd.decode(words)
+        if status != Status.OK or message.payload.gear_state == GearState.UNKNOWN:
+            return False
+        self.gear_target = 1 if message.payload.gear_state == GearState.DEPLOYED else 0
+        return True
 
     def surface_command(self, words):
         """A PLANT_FCS_SURFACES received: the deflections the dynamics model flies. True when applied."""
@@ -320,7 +350,7 @@ class PlantModel:
         for ssm in ("altitude_ssm", "airspeed_ssm", "pitch_ssm", "roll_ssm", "heading_ssm", "vertical_speed_ssm",
                     "aoa_ssm", "g_ssm", "flaps_ssm"):
             setattr(s, ssm, Ssm.NORMAL)
-        s.gear = GearPosition.DOWN if self.landing_gear == "down" else GearPosition.UP
+        s.gear = GEAR_POSITIONS[self.landing_gear]
         s.altitude = self.value("altitude")
         s.airspeed = self.value("speed")
         s.vertical_speed = self.value("vertical_speed")
@@ -567,6 +597,12 @@ class PlantTerminal:
         if status == Status.OK and fresh:
             self.model.surface_positions(words)
 
+    def take_gear_command(self):
+        """Applies a PLANT_GEAR_CMD that arrived since the last frame."""
+        status, words, fresh = self.process.terminal.get_received(PlantGearCmd.SUBADDRESS)
+        if status == Status.OK and fresh:
+            self.model.gear_command(words)
+
     def publish_terrain(self):
         status, words = self.model.terrain_message().encode()
         if status not in (Status.OK, Status.CLAMPED):
@@ -674,6 +710,7 @@ class PlantTerminal:
         self.publish_term_status(sync_word)
         self.take_thrust_command()
         self.take_surface_command()
+        self.take_gear_command()
         self.take_generator_command()
         self.take_injections()
         if self.syncs % SYNCS_PER_ECU_STEP == 0:
@@ -760,9 +797,9 @@ def main(argv=None):
     parser.add_argument("--satellite-after", type=float, default=None,
                         help="a satellite comes into view after this many seconds instead of by chance")
     parser.add_argument("--hold", type=parse_hold, default={}, help="name=value,... held constant")
-    parser.add_argument("--dynamics", action="store_true",
-                        help="fly the flight control computer's commanded deflections (PLANT_FCS_SURFACES) with the "
-                             "flight dynamics model instead of the random walk")
+    parser.add_argument("--walk", action="store_true",
+                        help="a random walk instead of the flight dynamics model the flight surfaces fly")
+    parser.add_argument("--dynamics", action="store_true", help="the default since v1.37; kept for old commands")
     parser.add_argument("--quiet", action="store_true")
     args = parser.parse_args(argv)
 
@@ -772,7 +809,7 @@ def main(argv=None):
                        gps_outage=args.gps_outage, weather=not args.no_weather, traffic=not args.no_traffic,
                        ground=not args.no_ground, rf=not args.no_rf, satellite_after_s=args.satellite_after,
                        esm=not args.no_esm, scan_sensors=not args.no_sensors, electrical=not args.no_electrical,
-                       utilities=not args.no_utilities, dynamics=args.dynamics)
+                       utilities=not args.no_utilities, dynamics=not args.walk)
     model.hold = args.hold
     plant = PlantTerminal(model, args.port_base)
     status = plant.init()

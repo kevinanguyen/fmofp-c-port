@@ -230,7 +230,7 @@ def default_events():
               m.FmsControlCmd(cmd_seq=202, gear_present=True, gear=GearPosition.DOWN)),
         Event(75.0, "both engines back to 70 %",
               m.EngCmd(cmd_seq=205, command=EngineCommand.SET_THRUST, engine=EngineSelect.ALL, thrust=70.0)),
-        Event(78.0, "FMS: landing gear up",
+        Event(82.0, "FMS: landing gear up (it takes eight seconds each way)",
               m.FmsControlCmd(cmd_seq=203, gear_present=True, gear=GearPosition.UP)),
         Event(80.0, "power: emergency power on (the emergency battery carries the critical load; EMERG on the PWR line)",
               m.PwrCmd(cmd_seq=203, command=PowerCommand.EMERGENCY_POWER_ON)),
@@ -684,7 +684,7 @@ class Dashboard:
         if ecs is not None and ecs.sensors_valid:
             bits.append(f"ECS {ecs.temperature:.1f}C {ecs.pressure:.1f}kPa O2 {ecs.oxygen_level:.1f}%")
         if afr is not None:
-            bits.append(f"gear {afr.gear_state.name}")
+            bits.append(f"gear {afr.gear_state.name} ({afr.gear_position.name})")
         if fdm is not None:
             bits.append(f"FDR {fdm.records:.0f} rec" + ("" if fdm.slot_2_present else " CVR card out"))
         if bits:

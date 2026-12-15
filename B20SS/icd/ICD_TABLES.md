@@ -1,6 +1,6 @@
 # FMOFP 1553B ICD — tables
 
-> Generated from `fmofp_icd.xml` by `tools/icd_tool.py render`. **Do not edit by hand.** ICD version 1.36 (DRAFT, 2026-12-14). Conventions, timing and transport are in [README.md](README.md).
+> Generated from `fmofp_icd.xml` by `tools/icd_tool.py render`. **Do not edit by hand.** ICD version 1.37 (DRAFT, 2026-12-14). Conventions, timing and transport are in [README.md](README.md).
 
 ## Terminals
 
@@ -190,6 +190,7 @@ RT 31 is broadcast. Unused: 24, 25, 29, 30.
 | [`PLANT_INJECT_WEATHER`](#plant_inject_weather) | 27 | 22 | R | 6 | aperiodic | A storm cell injected into the plant's weather | DRAFT |
 | [`PLANT_FCS_SURFACES`](#plant_fcs_surfaces) | 27 | 23 | R | 7 | 10 | Commanded control surfaces as received by the plant | DRAFT |
 | [`PLANT_SURFACE_POSITIONS`](#plant_surface_positions) | 27 | 24 | R | 12 | 10 | Surface positions as received by the plant | DRAFT |
+| [`PLANT_GEAR_CMD`](#plant_gear_cmd) | 27 | 25 | R | 5 | 1 | Landing gear command, as received by the plant | DRAFT |
 | [`SMS_MODE_CMD`](#sms_mode_cmd) | 28 | 10 | R | 1 | aperiodic | Stores management mode command | DRAFT |
 | [`SMS_STATUS`](#sms_status) | 28 | 10 | T | 16 | 5 | Stores management status | DRAFT |
 | [`SMS_CMD`](#sms_cmd) | 28 | 11 | R | 2 | aperiodic | Stores management command | DRAFT |
@@ -251,7 +252,8 @@ A relay between two block streams forwards the descriptor and each segment the s
 
 | From | To | Words | Rate (Hz) |
 |---|---|---|---|
-| [`PLANT_SENSORS`](#plant_sensors) | [`BCAST_PLANT_SENSORS`](#bcast_plant_sensors) (broadcast, heard by RT 5, 7, 9, 12, 21) | 11 | 50 |
+| [`PLANT_SENSORS`](#plant_sensors) | [`BCAST_PLANT_SENSORS`](#bcast_plant_sensors) (broadcast, heard by RT 5, 7, 9, 12, 20, 21) | 11 | 50 |
+| [`AFR_STATUS`](#afr_status) | [`PLANT_GEAR_CMD`](#plant_gear_cmd) | 5 | 1 |
 | [`PLANT_GPS`](#plant_gps) | [`NAV_GPS`](#nav_gps) | 25 | 1 |
 | [`PLANT_WEATHER`](#plant_weather) | [`RDR_WX_WEATHER`](#rdr_wx_weather) | 32 | 1 |
 | [`FCS_ATTITUDE`](#fcs_attitude) | [`FMS_ATTITUDE_IN`](#fms_attitude_in) | 4 | 50 |
@@ -3533,6 +3535,14 @@ ACTIVATE_BACKUP is HydraulicSystemController.activate_backup(), which nothing in
 | 0 | 11-8 | `spare_0` | spare |  |  |
 | 0 | 7-0 | `cmd_seq` | uint | raw counts | Incremented by the sender for each new command |
 
+### PLANT_GEAR_CMD
+
+**Landing gear command, as received by the plant** — RT 27 · SA 25 · receive (bus to terminal) · 5 words · 1 Hz
+
+AFR_STATUS relayed: gear_state is what the airframe terminal commands (DEPLOYED or RETRACTED; UNKNOWN commands nothing). The plant moves the gear there over some seconds and reports it in PLANT_SENSORS (v1.37).
+
+Same layout as [`AFR_STATUS`](#afr_status).
+
 ### AFR_STATUS
 
 **Airframe systems status** — RT 20 · SA 10 · transmit (terminal to bus) · 5 words · 1 Hz
@@ -3549,7 +3559,8 @@ The terminal's state and command handling, plus AirframeSystemManager.get_status
 | 1 | 13-12 | `gear_state` | enum | enum `gear_state` | AirframeSystemManager.gear_state |
 | 1 | 11-8 | `afr_cmd_status` | enum | enum `cmd_status` | Outcome of the last AFR_CMD |
 | 1 | 7 | `sensors_valid` | bool |  | 1 = AFR_SENSORS arrived within the last 150 frames |
-| 1 | 6-1 | `spare_1` | spare |  |  |
+| 1 | 6-5 | `gear_position` | enum | enum `gear_position` | The gear as sensed (PLANT_SENSORS gear, v1.37); UNKNOWN when the flight state is stale |
+| 1 | 4-1 | `spare_1` | spare |  |  |
 | 1 | 0 | `healthy` | bool |  | 1 = healthy (legacy health_status, bit 0) |
 | 2 | 15-0 | `wing_root_strain` | uint | LSB 1 ue, range 0 to 65535 | Sensor 1, the last reading |
 | 3 | 15-0 | `fuselage_strain` | uint | LSB 1 ue, range 0 to 65535 | Sensor 2 |

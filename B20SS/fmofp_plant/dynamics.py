@@ -110,6 +110,7 @@ class FlightDynamics:
         self.beta = 0.0
         self.commands = 0
         self.drag_kt = 0.0
+        self.gear_drag_kt = 0.0  # set by the plant from the gear's position
         self.measured = False  # surface positions have been received: the commands alone no longer fly
 
     def command(self, surfaces):
@@ -154,7 +155,7 @@ class FlightDynamics:
         turn_dps = math.degrees(G * math.tan(math.radians(max(-80.0, min(80.0, model.roll)))) / speed_mps)
         model.heading = (new['yaw'] + turn_dps * dt) % 360
         along = -G * math.sin(math.radians(model.pitch)) / MPS_PER_KT  # kt/s the weight takes off a climb
-        held = thrust_speed_kt(thrust_pct) - self.drag_kt
+        held = thrust_speed_kt(thrust_pct) - self.drag_kt - self.gear_drag_kt
         model.speed += ((held - model.speed) / SPEED_TIME_CONSTANT_S + along) * dt
         model.speed = max(MIN_SPEED_KT, min(MAX_SPEED_KT, model.speed))
         model.vertical_speed = model.speed * math.sin(math.radians(model.pitch)) * FT_PER_MIN_PER_KT
