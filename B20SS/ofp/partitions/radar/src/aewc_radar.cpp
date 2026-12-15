@@ -57,7 +57,7 @@ double aewc_snr_db(double rcs_m2, double range_m) noexcept {
         return 0.0;
     }
     const double received_db = 10.0 * std::log10(received_w);
-    return std::fmax(0.0, received_db - kAewcNoiseFloorDbm);
+    return std::fmax(0.0, received_db + kAewcWattsToMilliwattsDb - kAewcNoiseFloorDbm);
 }
 
 std::size_t aewc_sector_of(const std::array<double, 3>& p) noexcept {
@@ -201,9 +201,9 @@ void AewcRadar::run_self_test(std::uint32_t frame) noexcept {
 }
 
 bool AewcRadar::known_answer_test() noexcept {
-    // The radar equation as written (dBW and dBm mixed, aewc_radar_test) and the sector arithmetic.
-    return std::fabs(aewc_snr_db(10.0, 5000.0) - 38.61) < 0.01 && std::fabs(aewc_snr_db(10.0, 20000.0) - 14.53) < 0.01 &&
-           aewc_snr_db(10.0, 100000.0) <= 0.0 && aewc_sector_of({0.0, 1000.0, 0.0}) == 2U &&
+    // The radar equation (watts taken to dBm, aewc_radar_test) and the sector arithmetic.
+    return std::fabs(aewc_snr_db(10.0, 5000.0) - 68.61) < 0.01 && std::fabs(aewc_snr_db(10.0, 20000.0) - 44.53) < 0.01 &&
+           aewc_snr_db(10.0, 400000.0) <= 0.0 && aewc_sector_of({0.0, 1000.0, 0.0}) == 2U &&
            aewc_sector_of({-1000.0, 0.0, 0.0}) == 4U;
 }
 

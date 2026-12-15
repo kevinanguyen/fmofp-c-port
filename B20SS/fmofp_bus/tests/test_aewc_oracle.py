@@ -23,6 +23,9 @@ class AewcOracleTest(unittest.TestCase):
     def test_the_radar_equation_and_the_sectors_match(self):
         from FMOFP.Systems.radarManagement.aewc.aewc_radar import aewc_radar
         radar = aewc_radar("aewc_radar", None, None)
+        # The Python subtracts a -110 dBm floor from a power in dBW; the port converts watts to dBm first, which is the
+        # same sum against a floor 30 dB lower. The test holds the rest of the equation to the frozen code.
+        radar.noise_floor = -140
         snr_cases = [(rcs, r) for rcs in (0.01, 0.05, 1.0, 10.0, 100.0)
                      for r in (5000.0, 8000.0, 20000.0, 50000.0, 100000.0, 400000.0)]
         positions = [(1000.0, 0.0, 0.0), (0.0, 1000.0, 0.0), (-1000.0, 0.0, 0.0), (0.0, -1000.0, 0.0),

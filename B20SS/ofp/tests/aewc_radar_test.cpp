@@ -61,14 +61,15 @@ icd::RdrAewcModeCmd command(std::uint8_t seq, TerminalState state, AewcMode mode
     return c;
 }
 
-TEST(AewcProcessing, TheRadarEquationReadAsThePythonReadIt) {
-    // 100 kW, 40 dB gain squared, a 3 cm wavelength, 10 m2 at 5 km: 7.26e-8 W, which the Python took for -71.4 dBm
-    // against its -110 dBm floor.
-    EXPECT_NEAR(38.61, radar::aewc_snr_db(10.0, 5000.0), 0.01);
-    EXPECT_NEAR(14.53, radar::aewc_snr_db(10.0, 20000.0), 0.01);
-    EXPECT_DOUBLE_EQ(0.0, radar::aewc_snr_db(10.0, 100000.0)) << "negative SNRs are clipped to 0: most of the picture";
+TEST(AewcProcessing, TheRadarEquationTakesWattsToDbm) {
+    // 100 kW, 40 dB gain squared, a 3 cm wavelength, 10 m2 at 5 km: 7.26e-8 W, which is -41.4 dBm, 68.6 dB above
+    // the -110 dBm floor (the Python subtracted the floor from the number in dBW and read 38.6).
+    EXPECT_NEAR(68.61, radar::aewc_snr_db(10.0, 5000.0), 0.01);
+    EXPECT_NEAR(44.53, radar::aewc_snr_db(10.0, 20000.0), 0.01);
+    EXPECT_NEAR(16.6, radar::aewc_snr_db(10.0, 100000.0), 0.1) << "the 100 km the Python could not see";
+    EXPECT_DOUBLE_EQ(0.0, radar::aewc_snr_db(10.0, 400000.0)) << "negative SNRs are still clipped to 0";
     EXPECT_DOUBLE_EQ(0.0, radar::aewc_snr_db(0.0, 5000.0)) << "no cross-section, no echo";
-    EXPECT_NEAR(15.6, radar::aewc_snr_db(0.05, 5000.0), 0.1) << "a stealth aircraft close in";
+    EXPECT_NEAR(45.6, radar::aewc_snr_db(0.05, 5000.0), 0.1) << "a stealth aircraft close in";
 }
 
 TEST(AewcProcessing, SectorsCountFromEastCounterClockwiseWithinTheElevationBand) {
@@ -182,17 +183,17 @@ TEST_F(AewcRadarTest, SearchTracksEverythingWithinFourHundredKilometres) {
     ASSERT_NE(nullptr, two);
     ASSERT_NE(nullptr, three);
     EXPECT_NEAR(20000.0, one->position[0], 0.5);
-    EXPECT_NEAR(14.53, one->snr_db, 0.02);
-    EXPECT_NEAR(14.53 / 30.0, one->confidence, 0.001);
+    EXPECT_NEAR(44.53, one->snr_db, 0.02);
+    EXPECT_DOUBLE_EQ(1.0, one->confidence) << "confidence saturates at 30 dB";
     EXPECT_EQ(TargetClass::FIGHTER, one->classification);
     EXPECT_TRUE(one->detected);
     EXPECT_EQ(1U, one->sector) << "due east";
     EXPECT_EQ(TargetClass::HIGH_ALT, two->classification);
-    EXPECT_DOUBLE_EQ(0.0, two->snr_db) << "300 km away: no echo in the Python's arithmetic";
+    EXPECT_NEAR(4.35, two->snr_db, 0.05) << "300 km away, 50 m2: faint now that the units are right";
     EXPECT_EQ(2U, two->sector) << "due north, 6.7 degrees up";
     EXPECT_TRUE(three->stealth);
     EXPECT_EQ(TargetClass::STEALTH, three->classification);
-    EXPECT_NEAR(15.6, three->snr_db, 0.1);
+    EXPECT_NEAR(45.6, three->snr_db, 0.1);
     EXPECT_EQ(three->detected, three->sector != 0) << "a missed stealth detection leaves the sector counts";
     EXPECT_EQ(icd::Threat::HOSTILE, three->threat) << "small and faster than 200 m/s is the fusion's hostile";
     EXPECT_EQ(3U, radar_.status().track_count);
@@ -207,7 +208,7 @@ TEST_F(AewcRadarTest, SearchTracksEverythingWithinFourHundredKilometres) {
     EXPECT_DOUBLE_EQ(60.0, block.scan_azimuth_end);
     EXPECT_DOUBLE_EQ(0.0, block.sector[0].azimuth_start);
     EXPECT_DOUBLE_EQ(300.0, block.sector[5].azimuth_start);
-    EXPECT_EQ(1U, block.sector[0].active_tracks);
+    EXPECT_EQ(1U + (three->detected ? 1U : 0U), block.sector[0].active_tracks) << "the stealth track, 5 km east, counts when seen";
     EXPECT_EQ(1U, block.sector[1].active_tracks);
     EXPECT_GT(block.sector[0].priority_score, block.sector[2].priority_score) << "a sector with tracks ranks higher";
     EXPECT_GE(block.sector[2].dwell_fraction, 0.05);

@@ -18,11 +18,12 @@ aircraft and copes with jamming. It lives in the radar computer (RT 9, `ofp/part
 | Outputs | `RDR_AEWC_STATUS` (broadcast), the `RDR_AEWC_TRACKS` block (to the MFD) with the six sectors; its tracks join the fusion (weight 0.7) |
 | Command | `RDR_AEWC_MODE_CMD`: state, mode, sector start and end azimuth, elevation |
 
-## 6.2 Detection, as the Python had it
+## 6.2 Detection
 
-The radar equation is the frozen Python's, kept as written: it mixes dBW and dBm, so the signal-to-noise ratio falls
-to zero beyond about 40 km and the far aircraft are held as undetected tracks. This is a documented quirk (ICD
-README section 2) and a future intern ticket. The stealth detector, the ECM assessment (jam type, mitigation,
+The radar equation is the frozen Python's with its unit mix repaired: the Python took the received power in dBW
+against a floor in dBm, which put the signal-to-noise ratio 30 dB low and zeroed it beyond about 40 km. The port
+converts watts to dBm first (ICD README section 2), so a 10 m2 aircraft has an SNR of 68.6 dB at 5 km, 16.6 dB at
+100 km and none past about 250 km. The stealth detector, the ECM assessment (jam type, mitigation,
 severity per sector) and the sector priorities are ported step for step.
 
 ## 6.3 Operating it
@@ -49,5 +50,5 @@ it in AEWC_SEARCH, COMPLETE stands it by.
 
 | Symptom | Check |
 |---|---|
-| Distant aircraft never detected | the radar equation's dBW/dBm mix (6.2): expected |
+| Distant aircraft never detected | beyond about 250 km (less for a small cross-section) the SNR is zero (6.2): expected |
 | `jammed_sectors` set | the ECM assessment found jamming in those sectors; `RDR_AEWC_TRACKS`' sector records say which kind |

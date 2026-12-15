@@ -113,6 +113,8 @@ person may continue it in their next session; when it is green it is rebased ont
 - **2026-12-15: finishing plan B1 done, no ICD change (still v1.37)**: the SAR change detector has guard cells and
   reports a moving ship. Alee said to start group B on 2026-12-15; **Kevin has not been told** (the plan asks that he be
   before B starts). **The next ICD change takes v1.38.** Next: B2 to B6.
+- **2026-12-15 (later): finishing plan B2 done, no ICD change (still v1.37)**: the AEWC radar's range equation takes
+  watts to dBm (30 dB), so aircraft out to about 250 km are detected, not 40. Kevin still has not been told. Next: B3 to B6.
 - **Branch** `port/cpp` on `origin` = github.com/kevinanguyen/fmofp-c-port (renamed from
   `fmofp` on 2026-11-04; the old URL redirects, new clones use the new name). HEAD: see
   `git log -1`. Last milestone: `c78d4af` unit 28 scenario engine + debug CLI, ICD v1.23 (2026-11-10, section 7; CI run
@@ -4041,6 +4043,17 @@ done before this file existed are condensed from the private session notes.
 - *Not done*: the picture the MFD draws is unchanged; the ship's two regions reach the bus in `RDR_SAR_IMAGE`'s change records but no display marks them (finishing plan C4).
 - *Tests*: three gtests replace the old self-masking one (block, ship, unchanged ground); oracle tests for the block and the ship; the gate as in the commit.
 
+### 2026-12-15 - finishing plan B2: the AEWC radar's range equation takes watts to dBm - no ICD change - by Alee's agent
+- *What*: `aewc_snr_db` adds 30 dB (watts to milliwatts) to `10 log10(received_w)` before subtracting the -110 dBm floor; the
+  Python subtracted a floor in dBm from a power in dBW and so was 30 dB low, zeroing every track beyond about 40 km. Now a
+  10 m2 aircraft reads 68.6 dB at 5 km, 16.6 dB at 100 km and 0 from about 250 km. Confidence (snr / 30, at most 1) saturates
+  for near tracks; a stealth aircraft near by is detected more often (0.2 x snr / 30). `kAewcWattsToMilliwattsDb`, the known-
+  answer test of the AEWC's built-in test (68.61 / 44.53 / 0 at 400 km) and the radar's gtests follow.
+- *How*: `test_aewc_oracle` still runs the frozen `_calculate_snr` over 30 cases, with the frozen radar's `noise_floor` set to
+  -140 (the same sum). ICD README section 2's row and the manual's 6.2 and 6.5 are rewritten.
+- *Not done*: the targeting radar's own equation (`30 - 20 log10(range)`) was not touched; the plant's traffic is unchanged.
+- *Tests*: radar gtests (479 in all) pass; the gate is run before the push, see the commit.
+
 ---
 
 ## 8. Decisions (append-only: date, who, what, why)
@@ -4422,6 +4435,9 @@ done before this file existed are condensed from the private session notes.
 - 2026-12-14, Alee ("Yes, start A5"), design by Alee's agent (either human may change it): the gear travels in 8 s in the plant and is sensed back; `gear_state` stays the command; the dynamics model is the plant's default.
 
 - 2026-12-15, Alee ("Start B1 now", after the question of whether Kevin should hear first): group B begins. Kevin has not been told that the faults kept for intern tickets are being repaired; B1's ticket value is gone (the SAR detector is no longer a kept-fault ticket). Design by Alee's agent: guard cells 21 x 21 inside a 31 x 31 window.
+
+- 2026-12-15, Alee ("B2 AEWC range"), design by Alee's agent (either human may change it): the AEWC radar equation converts watts to dBm
+  (+30 dB) and keeps the -110 dBm floor and every other constant; B2's ticket value is gone as B1's is. Kevin has not been told.
 
 ---
 

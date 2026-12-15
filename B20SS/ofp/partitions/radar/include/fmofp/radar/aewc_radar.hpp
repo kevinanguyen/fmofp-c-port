@@ -33,7 +33,8 @@ constexpr double kAewcSnrReferenceDb = 30.0;         // confidence = snr / 30; s
 constexpr double kAewcTxPowerW = 100000.0;           // _calculate_snr: 100 kW
 constexpr double kAewcAntennaGain = 10000.0;         // 40 dB
 constexpr double kAewcWavelengthM = 0.03;            // 10 GHz
-constexpr double kAewcNoiseFloorDbm = -110.0;        // noise_floor (the Python subtracts dBm from dBW: kept)
+constexpr double kAewcNoiseFloorDbm = -110.0;        // noise_floor, in dBm
+constexpr double kAewcWattsToMilliwattsDb = 30.0;    // the received power is in watts: 10 log10(1000) to dBm
 constexpr double kAewcFighterSpeedMps = 400.0;       // _generate_target's classification rule
 constexpr double kAewcHighAltitudeM = 30000.0;
 constexpr std::size_t kAewcSectorCount = 6;          // _initialize_sectors
@@ -68,8 +69,8 @@ constexpr double kEcmBeamNotchSeverity = 0.4;
 constexpr double kEcmPowerSeverity = 0.7;
 constexpr double kEcmSkipSeverity = 0.9;
 
-// aewc_radar._calculate_snr: the radar equation in watts, read as dBm against
-// the -110 dBm floor as the Python read it, never negative.
+// aewc_radar._calculate_snr: the radar equation in watts, taken to dBm (the Python
+// read dBW as dBm and was 30 dB low) against the -110 dBm floor, never negative.
 [[nodiscard]] double aewc_snr_db(double rcs_m2, double range_m) noexcept;
 
 // aewc_radar._get_target_sector: 1..6 by azimuth measured counter-clockwise
