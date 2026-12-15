@@ -28,10 +28,13 @@ what lies in its strip.
 ## 4.3 Change detection
 
 Each image is compared with the reference taken at the same place (`detector_` in the code, the frozen
-`ChangeDetector` step for step): log ratio, an 11 by 11 box filter, a threshold of the mean plus three standard
-deviations, erosion and dilation, four-connected regions. Two quirks are kept and documented (ICD README section 2):
-the detector has no guard cells, so a compact change masks itself (the moving ship is never reported), and the box
-filter's running sum leaves a residue that reports unchanged ground as CHANGE. Both are future intern tickets.
+`ChangeDetector` step for step, with one statistic changed): log ratio, a threshold of the mean plus three standard
+deviations, erosion and dilation, four-connected regions. The mean and the deviation are taken over the ring
+between a 21 by 21 guard and a 31 by 31 window, so an object up to the size of the ship (19 pixels) is not part of
+its own threshold: a ship that has moved is reported as two regions, the water it left (a REMOVAL) and the water it
+covers now (an ADDITION). The frozen detector used an 11 by 11 window with no guard, never reported such a change,
+and reported unchanged ground beside it instead through the rounding of its running sum; both are repaired (ICD
+README section 2). A change wider than the guard is still reported smaller than it is.
 
 ## 4.4 Operating it
 

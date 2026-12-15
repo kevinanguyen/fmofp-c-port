@@ -22,7 +22,6 @@ constexpr double kPictureCentre = static_cast<double>(kSarImageSize) / 2.0;  // 
 constexpr double kMinCosLatitude = 1e-6;
 constexpr std::size_t kMaxPlaced = icd::PlantGround::kMaxArea + icd::PlantGround::kMaxLine + icd::PlantGround::kMaxPoint;
 constexpr std::uint32_t kImageSeedStride = 0x9E3779B9U;  // a new speckle for every image
-constexpr std::size_t kCfarHalfWindow = kCfarWindow / 2;
 constexpr std::uint16_t kMaxArea = 4095;  // RDR_SAR_IMAGE change.area is 12 bits
 
 bool commandable(TerminalState s) noexcept {
@@ -218,15 +217,16 @@ void ChangeDetector::init() noexcept {
     regions_ = 0;
 }
 
-// scipy's NI_UniformFilter1D: a running sum over the line extended by five
-// reflected samples at each end (mode 'reflect': d c b a | a b c d | d c b a).
+// scipy's NI_UniformFilter1D: a running sum over the line extended by half a
+// window of reflected samples at each end (mode 'reflect': d c b a | a b c d | d c b a).
 void ChangeDetector::uniform_line(const double* in, std::size_t stride, std::size_t n, double* out,
-                                  std::size_t out_stride) noexcept {
+                                  std::size_t out_stride, std::size_t window) noexcept {
     if (n == 0) {
         return;
     }
-    const auto extended = [in, stride, n](std::size_t k) -> double {
-        long i = static_cast<long>(k) - static_cast<long>(kCfarHalfWindow);
+    const std::size_t half = window / 2;
+    const auto extended = [in, stride, n, half](std::size_t k) -> double {
+        long i = static_cast<long>(k) - static_cast<long>(half);
         if (i < 0) {
             i = -i - 1;
         }
@@ -236,22 +236,36 @@ void ChangeDetector::uniform_line(const double* in, std::size_t stride, std::siz
         return in[static_cast<std::size_t>(i) * stride];
     };
     double tmp = 0.0;
-    for (std::size_t k = 0; k < kCfarWindow; ++k) {
+    for (std::size_t k = 0; k < window; ++k) {
         tmp += extended(k);
     }
-    out[0] = tmp / static_cast<double>(kCfarWindow);
+    out[0] = tmp / static_cast<double>(window);
     for (std::size_t i = 1; i < n; ++i) {
-        tmp += extended(i + kCfarWindow - 1) - extended(i - 1);
-        out[i * out_stride] = tmp / static_cast<double>(kCfarWindow);
+        tmp += extended(i + window - 1) - extended(i - 1);
+        out[i * out_stride] = tmp / static_cast<double>(window);
     }
 }
 
-void ChangeDetector::uniform_filter(const Plane& in, Plane& out, Plane& scratch) noexcept {
+void ChangeDetector::uniform_filter(const Plane& in, Plane& out, Plane& scratch, std::size_t window) noexcept {
     for (std::size_t c = 0; c < kSarImageSize; ++c) {  // axis 0: down each column
-        uniform_line(&in[c], kSarImageSize, kSarImageSize, &scratch[c], kSarImageSize);
+        uniform_line(&in[c], kSarImageSize, kSarImageSize, &scratch[c], kSarImageSize, window);
     }
     for (std::size_t r = 0; r < kSarImageSize; ++r) {  // axis 1: along each row of the result
-        uniform_line(&scratch[r * kSarImageSize], 1, kSarImageSize, &out[r * kSarImageSize], 1);
+        uniform_line(&scratch[r * kSarImageSize], 1, kSarImageSize, &out[r * kSarImageSize], 1, window);
+    }
+}
+
+// The cells of the training window outside the guard window, averaged: the
+// window's sum less the guard's, over the number of cells between them. The
+// test cell and everything near it, a change's own pixels among them, never
+// enter its own threshold (cell-averaging CFAR with guard cells).
+void ChangeDetector::ring_mean(const Plane& in, Plane& out, Plane& guard, Plane& scratch) noexcept {
+    uniform_filter(in, out, scratch, kCfarWindow);
+    uniform_filter(in, guard, scratch, kCfarGuard);
+    constexpr double kWindowCells = static_cast<double>(kCfarWindow * kCfarWindow);
+    constexpr double kGuardCells = static_cast<double>(kCfarGuard * kCfarGuard);
+    for (std::size_t i = 0; i < kSarPixels; ++i) {
+        out[i] = (out[i] * kWindowCells - guard[i] * kGuardCells) / (kWindowCells - kGuardCells);
     }
 }
 
@@ -328,11 +342,13 @@ std::size_t ChangeDetector::process(const SarImage& image, ChangeEvent* out, std
         log_abs_[i] = std::fabs(log_ratio_[i]);
         square_[i] = log_abs_[i] * log_abs_[i];
     }
-    uniform_filter(log_abs_, mean_, scratch_);
-    uniform_filter(square_, variance_, scratch_);
+    ring_mean(log_abs_, mean_, guard_, scratch_);
+    ring_mean(square_, variance_, guard_, scratch_);
     for (std::size_t i = 0; i < kSarPixels; ++i) {
         const double sd = std::sqrt(std::fmax(0.0, variance_[i] - mean_[i] * mean_[i]));
-        mask_[i] = log_abs_[i] > mean_[i] + kCfarK * sd ? 1U : 0U;
+        // A pixel that did not change is never a change, whatever the rounding
+        // of the sums leaves in its threshold.
+        mask_[i] = log_abs_[i] > kChangeMinLogRatio && log_abs_[i] > mean_[i] + kCfarK * sd ? 1U : 0U;
     }
     erode(mask_, tmp_);   // binary_opening
     dilate(tmp_, mask_);

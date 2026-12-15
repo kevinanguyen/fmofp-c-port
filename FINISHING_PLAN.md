@@ -24,7 +24,7 @@ sections 2 (faults kept) and 12 (backlog), and the code.
 
 | # | Fault | Size |
 |---|---|---|
-| B1 | SAR change detector masks what it should report (no guard cells) | 0.5 |
+| B1 | ~~SAR change detector masks what it should report (no guard cells)~~ **Done 2026-12-15**: a 21 x 21 guard inside a 31 x 31 window; a ship that moved is reported as two edges | 0.5 |
 | B2 | AEWC radar range equation mixes dBW and dBm: nothing beyond about 40 km is detected | 0.5 |
 | B3 | Fitness check is an equality: 99 % load reads OK | 0.25 |
 | B4 | Infrared and LIDAR points: LIDAR has no bearing and never merges with a track | 0.25 |

@@ -110,6 +110,9 @@ person may continue it in their next session; when it is green it is rebased ont
 - **2026-12-14: finishing plan A5 done, ICD v1.37** (the gear travels and is sensed; the plant flies its dynamics
   unless `--walk`; 171 message definitions, 61 relays). Group A is complete. **The next ICD change takes v1.38.**
   Next: group B (tell Kevin first: it changes faults kept for intern tickets).
+- **2026-12-15: finishing plan B1 done, no ICD change (still v1.37)**: the SAR change detector has guard cells and
+  reports a moving ship. Alee said to start group B on 2026-12-15; **Kevin has not been told** (the plan asks that he be
+  before B starts). **The next ICD change takes v1.38.** Next: B2 to B6.
 - **Branch** `port/cpp` on `origin` = github.com/kevinanguyen/fmofp-c-port (renamed from
   `fmofp` on 2026-11-04; the old URL redirects, new clones use the new name). HEAD: see
   `git log -1`. Last milestone: `c78d4af` unit 28 scenario engine + debug CLI, ICD v1.23 (2026-11-10, section 7; CI run
@@ -4030,6 +4033,13 @@ done before this file existed are condensed from the private session notes.
 - *Files*: `B20SS/ofp/docs/B20SS_GAP_REPORT.md`, `B20SS/ofp/docs/USER_CONTROL_INPUT_GAP_REPORT.md`, this file.
 - *Tests and numbers*: `verify.sh icd` (documents only). Meter unchanged, 37.5 / 37.5 = 100 %.
 
+### 2026-12-15 - finishing plan B1: the SAR change detector has guard cells - no ICD change - by Alee's agent
+- *What*: the detector's statistics (mean and standard deviation of the log-ratio) are taken over the ring between a 21 x 21 guard and a 31 x 31 window, direct from the running sums of both box filters, not over the 11 x 11 window that held the pixel's own neighbourhood. A 19-pixel ship, or a 10 x 10 block, lies inside the guard of each of its own pixels, so it no longer raises its own threshold. A pixel whose log-ratio is under 1e-6 is never a change, which ends the rounding residue that reported unchanged ground as CHANGE. A ship that moved three pixels is two regions, an ADDITION and a REMOVAL, 53 pixels each (three rows of nineteen less the four corners the opening takes); a 10 x 10 block is one region of 96.
+- *How*: `ChangeDetector::ring_mean` (window sum less guard sum, over the 520 cells between them); `uniform_line` and `uniform_filter` take the window. `test_sar_oracle.py` runs the frozen `ChangeDetector` with only its `ndimage.uniform_filter` replaced by the ring's direct-sum mean (`guard_cell_filter`), so the log-ratio, threshold formula, morphology, labelling and every event field are still compared with the Python, and it asserts what the unpatched frozen detector does (no block, no ship).
+- *Departure*: ICD README section 2's row for the change detector, rewritten. Still true: a change wider than the guard raises its own threshold at its edges and is reported smaller than it is.
+- *Not done*: the picture the MFD draws is unchanged; the ship's two regions reach the bus in `RDR_SAR_IMAGE`'s change records but no display marks them (finishing plan C4).
+- *Tests*: three gtests replace the old self-masking one (block, ship, unchanged ground); oracle tests for the block and the ship; the gate as in the commit.
+
 ---
 
 ## 8. Decisions (append-only: date, who, what, why)
@@ -4409,6 +4419,8 @@ done before this file existed are condensed from the private session notes.
 - 2026-12-14, Alee ("Yes, start A4"), design by Alee's agent (either human may change it): the surfaces terminal is an actuator with a levelling law; the law has an axis only when the flight control computer neither steers nor commands it; the plant flies measured positions.
 
 - 2026-12-14, Alee ("Yes, start A5"), design by Alee's agent (either human may change it): the gear travels in 8 s in the plant and is sensed back; `gear_state` stays the command; the dynamics model is the plant's default.
+
+- 2026-12-15, Alee ("Start B1 now", after the question of whether Kevin should hear first): group B begins. Kevin has not been told that the faults kept for intern tickets are being repaired; B1's ticket value is gone (the SAR detector is no longer a kept-fault ticket). Design by Alee's agent: guard cells 21 x 21 inside a 31 x 31 window.
 
 ---
 

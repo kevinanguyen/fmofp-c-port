@@ -212,7 +212,7 @@ TEST(SarRadar, TheChangeDetectorReportsACompactChangeOfTenPixels) {
     a.fill(60);
     radar::SarImage b = a;
     // Two crosses sharing a row: the smallest shape that survives the opening and
-    // the closing with ten pixels, and few enough for the CFAR window not to mask it.
+    // the closing with ten pixels.
     const std::array<std::array<std::size_t, 2>, 10> pixels{
         {{30, 30}, {29, 30}, {31, 30}, {30, 29}, {30, 31}, {30, 33}, {29, 33}, {31, 33}, {30, 32}, {30, 34}}};
     for (const auto& p : pixels) {
@@ -236,15 +236,13 @@ TEST(SarRadar, TheChangeDetectorReportsACompactChangeOfTenPixels) {
     EXPECT_EQ(icd::ChangeType::REMOVAL, events[0].type);
 }
 
-TEST(SarRadar, AUniformBlockOfChangeMasksItselfInTheCfarWindow) {
-    // sar_processor's CFAR takes its statistics from the window around each pixel,
-    // the pixel's own block included: a 10 x 10 change raises the threshold above
-    // itself and is never reported. What is reported is unchanged ground: the
-    // running-sum box filter leaves a rounding residue of a few ulps where its
-    // window has passed the block, so a threshold a hair below zero lets a
-    // log-ratio of exactly zero through. scipy's filter does the same and the
-    // Python reports the same region (test_sar_oracle.py). Kept as written
-    // (ICD README section 2).
+TEST(SarRadar, AUniformBlockOfChangeIsReportedAndUnchangedGroundIsNot) {
+    // The frozen detector took its statistics over an 11 x 11 window around each
+    // pixel, the pixel's own block included: a 10 x 10 change raised the threshold
+    // above itself, was never reported, and the running sum's rounding residue
+    // reported the unchanged ground beside it instead. The port takes them over the
+    // ring between a 21 x 21 guard and a 31 x 31 window, so the block lies inside
+    // the guard of each of its pixels (ICD README section 2, finishing plan B1).
     auto d = std::make_unique<radar::ChangeDetector>();
     d->init();
     radar::SarImage a{};
@@ -257,11 +255,58 @@ TEST(SarRadar, AUniformBlockOfChangeMasksItselfInTheCfarWindow) {
     }
     std::array<radar::ChangeEvent, radar::kChangeMaxEvents> events{};
     EXPECT_EQ(0U, d->process(a, events.data(), events.size()));
+    ASSERT_EQ(1U, d->process(b, events.data(), events.size())) << "the block, and nothing beside it";
+    EXPECT_EQ(96U, events[0].area) << "the opening takes the four corner pixels";
+    EXPECT_EQ(24U, events[0].row);
+    EXPECT_EQ(24U, events[0].col);
+    EXPECT_NEAR(std::log(255.0 / 60.0), events[0].log_ratio_mean, 1e-12);
+    EXPECT_EQ(icd::ChangeType::ADDITION, events[0].type);
+    EXPECT_TRUE(events[0].significant);
+}
+
+TEST(SarRadar, AShipThatMovedIsReportedAsItsLeadingAndTrailingEdges) {
+    auto d = std::make_unique<radar::ChangeDetector>();
+    d->init();
+    radar::SarImage a{};
+    a.fill(60);
+    radar::SarImage b = a;
+    for (std::size_t c = 20; c < 39; ++c) {
+        for (std::size_t r = 20; r < 39; ++r) {
+            a[r * radar::kSarImageSize + c] = 255;  // the ship, 19 pixels square
+        }
+        for (std::size_t r = 23; r < 42; ++r) {
+            b[r * radar::kSarImageSize + c] = 255;  // three pixels further down
+        }
+    }
+    std::array<radar::ChangeEvent, radar::kChangeMaxEvents> events{};
+    EXPECT_EQ(0U, d->process(a, events.data(), events.size()));
+    ASSERT_EQ(2U, d->process(b, events.data(), events.size()));
+    EXPECT_EQ(icd::ChangeType::REMOVAL, events[0].type) << "regions are numbered in raster order: the stern first";
+    EXPECT_EQ(icd::ChangeType::ADDITION, events[1].type);
+    for (std::size_t i = 0; i < 2; ++i) {
+        EXPECT_EQ(53U, events[i].area) << "three rows of nineteen, less the corners the opening takes";
+        EXPECT_TRUE(events[i].significant);
+    }
+}
+
+TEST(SarRadar, UnchangedGroundIsNeverAChange) {
+    auto d = std::make_unique<radar::ChangeDetector>();
+    d->init();
+    radar::SarImage a{};
+    a.fill(60);
+    radar::SarImage b = a;
+    for (std::size_t r = 10; r < 14; ++r) {
+        for (std::size_t c = 40; c < 44; ++c) {
+            b[r * radar::kSarImageSize + c] = 200;
+        }
+    }
+    std::array<radar::ChangeEvent, radar::kChangeMaxEvents> events{};
+    EXPECT_EQ(0U, d->process(a, events.data(), events.size()));
     const std::size_t n = d->process(b, events.data(), events.size());
     for (std::size_t i = 0; i < n; ++i) {
-        EXPECT_NEAR(0.0, events[i].log_ratio_mean, 1e-9) << "not the block: unchanged ground beside it";
-        EXPECT_EQ(icd::ChangeType::CHANGE, events[i].type);
+        EXPECT_GT(std::fabs(events[i].log_ratio_mean), 1.0) << "no region of ground that did not change";
     }
+    EXPECT_EQ(1U, n);
 }
 
 TEST(SarRadar, ImagesEveryHundredAndFiftyFramesOnceItHasASceneAndAFix) {

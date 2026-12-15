@@ -48,7 +48,12 @@ constexpr std::size_t kSarMaxBlockChanges = icd::RdrSarImage::kMaxChange;
 constexpr std::uint8_t kSarMaxReportedChanges = 15;               // the header's `changes` saturates
 // sar_processor.ChangeDetector
 constexpr double kCfarK = 3.0;                                    // CFAR_K
-constexpr std::size_t kCfarWindow = 11;                           // CFAR_WINDOW
+// The training window and its guard (finishing plan B1; the Python's window was 11 x 11 with no guard). An
+// object of up to 19 pixels (the ship) lies inside the guard of its middle, so its pixels stay out of its
+// own threshold.
+constexpr std::size_t kCfarWindow = 31;
+constexpr std::size_t kCfarGuard = 21;
+constexpr double kChangeMinLogRatio = 1e-6;                       // below this a pixel did not change
 constexpr std::size_t kChangeMinAreaPx = 10;                      // MIN_AREA_PX
 constexpr double kChangeLogFloor = 1.0;                           // LOG_FLOOR
 constexpr std::size_t kChangeMaxEvents = 32;                      // MAX_EVENTS
@@ -108,7 +113,7 @@ struct ChangeEvent {
 };
 
 // sar_processor.ChangeDetector: the log-ratio of two images, a CFAR threshold
-// over an 11 x 11 window, a morphological opening and closing, 4-connected
+// over the ring between a 21 x 21 guard and a 31 x 31 window, a morphological opening and closing, 4-connected
 // regions of at least ten pixels reported with their centroid, area, mean
 // log-ratio, type and confidence. Big (its working planes): a member of a
 // static object, never on the stack.
@@ -131,8 +136,9 @@ private:
     using Mask = std::array<std::uint8_t, kSarPixels>;
 
     static void uniform_line(const double* in, std::size_t stride, std::size_t n, double* out,
-                             std::size_t out_stride) noexcept;
-    static void uniform_filter(const Plane& in, Plane& out, Plane& scratch) noexcept;
+                             std::size_t out_stride, std::size_t window) noexcept;
+    static void uniform_filter(const Plane& in, Plane& out, Plane& scratch, std::size_t window) noexcept;
+    static void ring_mean(const Plane& in, Plane& out, Plane& guard, Plane& scratch) noexcept;
     static void erode(const Mask& in, Mask& out) noexcept;
     static void dilate(const Mask& in, Mask& out) noexcept;
     [[nodiscard]] std::size_t label(const Mask& mask) noexcept;
@@ -147,6 +153,7 @@ private:
     Plane square_{};
     Plane variance_{};
     Plane scratch_{};
+    Plane guard_{};
     Mask mask_{};
     Mask tmp_{};
     std::array<std::uint16_t, kSarPixels> labels_{};
