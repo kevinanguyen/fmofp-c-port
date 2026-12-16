@@ -25,7 +25,8 @@ tracks and the AEWC radar's are fused into one picture.
 2. Each detection is analysed (`target_processing`): the signature analyser's class (FIGHTER, BOMBER, HIGH_ALT,
    MISSILE, HELICOPTER, DRONE, STEALTH) from speed, altitude and radar cross-section; the stealth detector's
    probability; the threat rule (HOSTILE when the cross-section is under 3 m2 and the speed over 200 m/s, else
-   UNKNOWN; there is no IFF, so no track is ever FRIENDLY by identity).
+   UNKNOWN). Since ICD v1.38 each track's identity is the transponder reply of the aircraft detected (FRIENDLY, NEUTRAL, or
+   UNKNOWN for no reply), and a FRIENDLY track's threat is FRIENDLY whatever its size and speed.
 3. The track table continues, starts and drops tracks; a lock is held on one track.
 4. Every 25 frames the fusion clusters the targeting and AEWC tracks within 500 m into fused tracks, each with a
    confidence of 1 minus the product of 1 minus each report's weight.
@@ -76,4 +77,4 @@ COMPLETE stands it by (chapter 10).
 |---|---|
 | No tracks | `msg RDR_TGT_STATUS`: state NORMAL, mode TARGET_SEARCH or TARGET_TRACK? Is the plant flying its traffic (`status plant`, `PLANT_TRAFFIC`)? |
 | A lock is not taken | the mode must be TARGET_TRACK and the track id one the radar holds (`do tracks`) |
-| Every target is UNKNOWN | expected: no IFF interrogator exists (ICD README section 12) |
+| Every target is UNKNOWN | the aircraft are not answering: about three in ten generated aircraft answer as friendly and one in ten as neutral (ICD README section 2, "Identity is the transponder's reply"); a scenario's HOSTILE or UNKNOWN contact never answers |

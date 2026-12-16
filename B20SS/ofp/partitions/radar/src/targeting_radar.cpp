@@ -293,6 +293,7 @@ void TargetingRadar::update_tracks(const icd::PlantTraffic& traffic, std::uint32
         track.position = position;
         track.velocity = {d.velocity_east, d.velocity_north, d.velocity_up};
         track.rcs = d.rcs;
+        track.identity = d.transponder;  // the IFF interrogator's answer (ICD v1.38); no reply is UNKNOWN
         track.snr_db = snr_for(range_m);
         track.last_seen_frame = frame;
         matched[s] = true;

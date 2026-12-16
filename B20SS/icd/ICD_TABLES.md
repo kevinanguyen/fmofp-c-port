@@ -1,6 +1,6 @@
 # FMOFP 1553B ICD — tables
 
-> Generated from `fmofp_icd.xml` by `tools/icd_tool.py render`. **Do not edit by hand.** ICD version 1.37 (DRAFT, 2026-12-14). Conventions, timing and transport are in [README.md](README.md).
+> Generated from `fmofp_icd.xml` by `tools/icd_tool.py render`. **Do not edit by hand.** ICD version 1.38 (DRAFT, 2026-12-15). Conventions, timing and transport are in [README.md](README.md).
 
 ## Terminals
 
@@ -4441,7 +4441,7 @@ What the terrain-following radar's antenna would measure: the terrain elevation 
 
 **Air traffic around the aircraft, from the plant** — RT 27 · descriptor SA 8 · segment SA 9 · 25 Hz · payload at most 99 words
 
-What the targeting and AEWC radars' antennas would measure of the other aircraft (v1.10): for each, the slant range, true azimuth and elevation from the aircraft, its velocity relative to the aircraft, and its radar cross-section. The traffic itself (fmofp_plant.traffic) is targeting_radar._generate_target's five aircraft and aewc_radar._generate_target's seven, moved by their own velocities and accelerations as _update_targets did and replaced when they leave their generator's range (100 km, 400 km); the aircraft's own motion is subtracted, which the Python never did because its targets lived in a frame glued to the aircraft. Nothing here says what an aircraft is: no class, no stealth flag, no identity; the radars assess that from what they measure. Published five times a second; the four segments take four frames at 25 Hz.
+What the targeting and AEWC radars' antennas would measure of the other aircraft (v1.10): for each, the slant range, true azimuth and elevation from the aircraft, its velocity relative to the aircraft, and its radar cross-section. The traffic itself (fmofp_plant.traffic) is targeting_radar._generate_target's five aircraft and aewc_radar._generate_target's seven, moved by their own velocities and accelerations as _update_targets did and replaced when they leave their generator's range (100 km, 400 km); the aircraft's own motion is subtracted, which the Python never did because its targets lived in a frame glued to the aircraft. Nothing here says what an aircraft is: no class, no stealth flag; the radars assess that from what they measure. Since v1.38 each aircraft also carries its transponder reply, which the radars' IFF interrogators read for the track's identity. Published five times a second; the four segments take four frames at 25 Hz.
 
 **Header (2 words)**, followed by one count word per section in the order below.
 
@@ -4456,7 +4456,8 @@ What the targeting and AEWC radars' antennas would measure of the other aircraft
 | Word | Bits | Field | Type | Scaling | Notes |
 |---|---|---|---|---|---|
 | 0 | 15-8 | `target_id` | uint | raw counts | The plant's number for the aircraft, for the tests; a radar associates by position, as it would in the air |
-| 0 | 7-0 | `spare_0` | spare |  |  |
+| 0 | 7-2 | `spare_0` | spare |  |  |
+| 0 | 1-0 | `transponder` | enum | enum `iff_identity` | What the aircraft answers when a radar's IFF interrogator asks (v1.38): FRIENDLY for a valid military reply, NEUTRAL for a civil one, UNKNOWN for no reply. An aircraft that does not answer is not thereby hostile: no reply is all an interrogator can say of it |
 | 1 | 15-0 | `azimuth` | uint | LSB 360/65536 deg, range 0 to 359.9945 | True bearing from the aircraft |
 | 2 | 15-0 | `range` | uint | LSB 1/64 km, range 0 to 1023.98 | Slant range |
 | 3 | 15-0 | `elevation` | sint | LSB 180/32768 deg, range -90 to 90 | Elevation angle from the aircraft |

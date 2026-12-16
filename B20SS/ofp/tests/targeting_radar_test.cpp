@@ -213,6 +213,30 @@ TEST_F(TargetingRadarTest, TheFilterSelectsWhatTheBlockReportsByThreat) {
     EXPECT_EQ(3U, radar_.status().track_count);
 }
 
+TEST_F(TargetingRadarTest, ATransponderReplyIsTheTracksIdentityAndAFriendIsNotAThreat) {
+    radar_.command_mode(command(1, TerminalState::NORMAL, TargetingMode::TARGET_SEARCH));
+    icd::PlantTraffic t = traffic_of({{10000.0, 0.0, 0.0, 0.0, 300.0, 0.0, 2.0},    // small and fast: the heuristic's hostile
+                                      {0.0, 10000.0, 0.0, 0.0, 300.0, 0.0, 2.0},    // the same, answering as friendly
+                                      {0.0, -10000.0, 0.0, 0.0, 100.0, 0.0, 40.0}});  // answering as a civil aircraft
+    t.target[1].transponder = icd::IffIdentity::FRIENDLY;
+    t.target[2].transponder = icd::IffIdentity::NEUTRAL;
+    run(1, &t);
+    ASSERT_TRUE(radar_.take_tracks_update());
+    ASSERT_EQ(3U, radar_.tracks_block().track_count);
+    EXPECT_EQ(icd::IffIdentity::UNKNOWN, radar_.tracks_block().track[0].identity) << "no reply is no identity";
+    EXPECT_EQ(Threat::HOSTILE, radar_.tracks_block().track[0].threat);
+    EXPECT_EQ(icd::IffIdentity::FRIENDLY, radar_.tracks_block().track[1].identity);
+    EXPECT_EQ(Threat::FRIENDLY, radar_.tracks_block().track[1].threat) << "a friend is not the heuristic's hostile";
+    EXPECT_EQ(icd::IffIdentity::NEUTRAL, radar_.tracks_block().track[2].identity);
+    // The reply is read at every detection: an aircraft that stops answering is unknown again.
+    t.target[1].transponder = icd::IffIdentity::UNKNOWN;
+    t.traffic_seq = 2;
+    run(15, &t);
+    ASSERT_TRUE(radar_.take_tracks_update());
+    EXPECT_EQ(icd::IffIdentity::UNKNOWN, radar_.tracks_block().track[1].identity);
+    EXPECT_EQ(Threat::HOSTILE, radar_.tracks_block().track[1].threat);
+}
+
 TEST_F(TargetingRadarTest, TheBlockIsRepublishedNoMoreOftenThanEveryFifteenFrames) {
     radar_.command_mode(command(1, TerminalState::NORMAL, TargetingMode::TARGET_SEARCH));
     icd::PlantTraffic t = traffic_of({{10000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2.0}});

@@ -35,7 +35,7 @@ sections 2 (faults kept) and 12 (backlog), and the code.
 
 | # | Missing | Size |
 |---|---|---|
-| C1 | IFF: every track is UNKNOWN, so nothing is ever friendly | 1 |
+| C1 | ~~IFF: every track is UNKNOWN, so nothing is ever friendly~~ **Done 2026-12-15** (ICD v1.38): the plant's aircraft carry a transponder reply and the radars take a track's identity from it | 1 |
 | C2 | Environmental control regulates nothing; the airframe judges no limit | 1 |
 | C3 | Wind; an electrical load that depends on what is switched on; engine spool-up; afterburner fuel | 1.5 |
 | C4 | Displays for data that has none: holographic weather page, autopilot bugs on the PFD, mission briefing texts, LRU table, recorder dump | 2 |

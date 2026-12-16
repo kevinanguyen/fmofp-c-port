@@ -18,14 +18,19 @@ written, the radars do not care, and the pictures draw east and north only.
 """
 
 import math
+import random
 
 from fmofp_bus.icd.blocks import PlantTraffic, PlantTrafficTarget
+from fmofp_bus.icd.enums import IffIdentity
 
 EARTH_RADIUS_M = 6_371_000.0
 M_PER_FT = 0.3048
 MPS_PER_KT = 0.514444
 MPS_PER_FPM = 0.3048 / 60.0
 MAX_TARGETS = PlantTraffic.MAX_TARGET  # 12
+# What answers an IFF interrogation among the generated aircraft (v1.38).
+FRIENDLY_FRACTION = 0.3
+NEUTRAL_FRACTION = 0.1
 
 
 class Population:
@@ -60,9 +65,11 @@ class Target:
     """One aircraft: metres east, north and up of the plant's home, m/s, m/s2."""
 
     __slots__ = ("target_id", "population", "position", "velocity", "acceleration", "rcs", "stealth",
-                 "injected_id")
+                 "injected_id", "transponder")
 
-    def __init__(self, target_id, population, position, velocity, acceleration, rcs, stealth, injected_id=None):
+    def __init__(self, target_id, population, position, velocity, acceleration, rcs, stealth, injected_id=None,
+                 transponder=IffIdentity.UNKNOWN):
+        self.transponder = transponder  # what it answers to an IFF interrogation (v1.38); UNKNOWN is no reply
         self.injected_id = injected_id  # the scenario engine's contact id, None for a generated aircraft
         self.target_id = target_id
         self.population = population
@@ -90,8 +97,11 @@ def ownship_velocity(speed_kt, heading_deg, vertical_speed_fpm):
 class TrafficWorld:
     """The traffic: populate() around the aircraft, update() every walk step, message() for the radars."""
 
-    def __init__(self, rng, populations=(TARGETING, AEWC)):
+    def __init__(self, rng, populations=(TARGETING, AEWC), iff_rng=None):
         self.rng = rng
+        # The transponders are drawn from a generator of their own, so a seeded flight's aircraft are the same
+        # aircraft they were before the IFF (v1.38).
+        self.iff_rng = iff_rng if iff_rng is not None else random.Random(0x494646)
         self.populations = tuple(populations)
         self.targets = []
         self.next_id = 1
@@ -115,9 +125,20 @@ class TrafficWorld:
         stealth = population.stealth_fraction > 0.0 and self.rng.random() < population.stealth_fraction
         rcs = u(*population.stealth_rcs_range) if stealth else u(*population.rcs_range)
         target = Target(self.next_id, population, [o + d for o, d in zip(ownship, offset)], velocity, acceleration,
-                        rcs, stealth)
+                        rcs, stealth, transponder=self.draw_transponder())
         self.next_id = self.next_id % 255 + 1  # PLANT_TRAFFIC's target_id is a byte
         return target
+
+    def draw_transponder(self):
+        """A generated aircraft's reply to an interrogation: three in ten answer as friendly (a military code), one in
+        ten as a civil aircraft, the rest do not answer. A hostile aircraft is one that does not answer; the plant
+        does not say which of those are."""
+        u = self.iff_rng.random()
+        if u < FRIENDLY_FRACTION:
+            return IffIdentity.FRIENDLY
+        if u < FRIENDLY_FRACTION + NEUTRAL_FRACTION:
+            return IffIdentity.NEUTRAL
+        return IffIdentity.UNKNOWN
 
     def populate(self, ownship):
         """Every population's count of aircraft, around the aircraft."""
@@ -146,7 +167,8 @@ class TrafficWorld:
             if self.range_m(target, ownship) > target.population.max_range_m:
                 self.targets[i] = self.spawn(target.population, ownship)
 
-    def inject(self, contact_id, ownship, east_km, north_km, alt_ft, velocity, rcs, stealth):
+    def inject(self, contact_id, ownship, east_km, north_km, alt_ft, velocity, rcs, stealth,
+               identity=IffIdentity.UNKNOWN):
         """PLANT_INJECT_CONTACT (v1.23): an aircraft placed east and north of the aircraft now, flying at
         `velocity` (m/s east, north, up), with no acceleration. The same contact id moves the aircraft injected
         before; a new one replaces the farthest generated aircraft when the table is full. Returns the target."""
@@ -157,9 +179,10 @@ class TrafficWorld:
                 target.velocity = list(velocity)
                 target.rcs = rcs
                 target.stealth = stealth
+                target.transponder = self.reply_for(identity)
                 return target
         target = Target(self.next_id, INJECTED, position, list(velocity), [0.0, 0.0, 0.0], rcs, stealth,
-                        injected_id=contact_id)
+                        injected_id=contact_id, transponder=self.reply_for(identity))
         self.next_id = self.next_id % 255 + 1
         if len(self.targets) >= MAX_TARGETS:
             generated = [t for t in self.targets if t.injected_id is None]
@@ -168,6 +191,12 @@ class TrafficWorld:
         else:
             self.targets.append(target)
         return target
+
+    @staticmethod
+    def reply_for(identity):
+        """The scenario's injected identity as the aircraft would answer: a friendly or a neutral one answers as such;
+        anything else (a hostile aircraft, one of unknown identity) does not answer."""
+        return identity if identity in (IffIdentity.FRIENDLY, IffIdentity.NEUTRAL) else IffIdentity.UNKNOWN
 
     def message(self, ownship, ownship_velocity):
         """PLANT_TRAFFIC: each aircraft as the antennas would measure it from the aircraft."""
@@ -185,6 +214,7 @@ class TrafficWorld:
                 velocity_east=target.velocity[0] - ownship_velocity[0],
                 velocity_north=target.velocity[1] - ownship_velocity[1],
                 velocity_up=target.velocity[2] - ownship_velocity[2],
-                rcs=target.rcs))
+                rcs=target.rcs,
+                transponder=target.transponder))
         block.target = records
         return block

@@ -214,6 +214,22 @@ TEST_F(AewcRadarTest, SearchTracksEverythingWithinFourHundredKilometres) {
     EXPECT_GE(block.sector[2].dwell_fraction, 0.05);
 }
 
+TEST_F(AewcRadarTest, ATransponderReplyIsTheTracksIdentityAndAFriendIsNotAThreat) {
+    radar_.command_mode(command(1, TerminalState::NORMAL, AewcMode::AEWC_SEARCH, -30.0, 60.0));
+    icd::PlantTraffic t = traffic_of({{20000.0, 0.0, 0.0, 0.0, 420.0, 0.0, 2.0},     // small and fast: the heuristic's hostile
+                                      {0.0, 20000.0, 0.0, 0.0, 420.0, 0.0, 2.0}});   // the same, answering as friendly
+    t.target[1].transponder = icd::IffIdentity::FRIENDLY;
+    run(1, &t);
+    const radar::AewcTrack* unanswered = radar_.find(1);
+    const radar::AewcTrack* friendly = radar_.find(2);
+    ASSERT_NE(nullptr, unanswered);
+    ASSERT_NE(nullptr, friendly);
+    EXPECT_EQ(icd::IffIdentity::UNKNOWN, unanswered->identity);
+    EXPECT_EQ(icd::Threat::HOSTILE, unanswered->threat);
+    EXPECT_EQ(icd::IffIdentity::FRIENDLY, friendly->identity);
+    EXPECT_EQ(icd::Threat::FRIENDLY, friendly->threat);
+}
+
 TEST_F(AewcRadarTest, TheScanProgressAdvancesATenthASecondAndStandbyClearsEverything) {
     radar_.command_mode(command(1, TerminalState::NORMAL, AewcMode::AEWC_SURVEILLANCE));
     const icd::PlantTraffic t = traffic_of({{20000.0, 0.0, 0.0, 0.0, 100.0, 0.0, 10.0}});

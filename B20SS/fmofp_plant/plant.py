@@ -194,7 +194,8 @@ class PlantModel:
         # The engines draw from their own generator too, for the same reason.
         self.engines = EngineWorld(random.Random(None if seed is None else seed ^ 0x454E47))
         # And the traffic from its own.
-        self.traffic = TrafficWorld(random.Random(None if seed is None else seed ^ 0x545246)) if traffic else None
+        self.traffic = TrafficWorld(random.Random(None if seed is None else seed ^ 0x545246),
+                                     iff_rng=random.Random(None if seed is None else seed ^ 0x494646)) if traffic else None
         self.traffic_seq = 0
         # And the ground scene: fixed, laid out around home (a GroundScene of the caller's, True for the default).
         if isinstance(ground, GroundScene):
@@ -446,7 +447,7 @@ class PlantModel:
         if status != Status.OK or self.traffic is None or cmd.contact_id == 0:
             return False
         self.traffic.inject(cmd.contact_id, self.ownship_enu(), cmd.x_km, cmd.y_km, cmd.alt_ft,
-                            (cmd.velocity_east, cmd.velocity_north, cmd.velocity_up), cmd.rcs, cmd.is_stealth)
+                            (cmd.velocity_east, cmd.velocity_north, cmd.velocity_up), cmd.rcs, cmd.is_stealth, cmd.identity)
         return True
 
     def inject_weather(self, words):

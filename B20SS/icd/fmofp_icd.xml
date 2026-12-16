@@ -8,7 +8,7 @@
   bits="11-8" means (word >> 8) & 0xF. A field may span two consecutive words
   (word="3-4" bits="31-0", most significant word first) for one 32-bit value.
 -->
-<icd name="FMOFP MIL-STD-1553B Bus ICD" version_major="1" version_minor="37" status="DRAFT" date="2026-12-14">
+<icd name="FMOFP MIL-STD-1553B Bus ICD" version_major="1" version_minor="38" status="DRAFT" date="2026-12-15">
   <revision version="1.0-draft" date="2026-10-04" owner="Alee (TubAleeLo)" author="Claude, for Kevin Nguyen">First draft, derived from FMOFP/rtAddressConfig.xml and FMOFP/MIL_STD_1553B/message_schemas.py.</revision>
   <revision version="1.0-draft.2" date="2026-10-10" owner="Alee (TubAleeLo)" author="Claude, for Kevin Nguyen">Alee's answers 1-3: display addresses accepted; BIT merged into avionics (RT 1), FM fitness and SW configuration folded in as well; bus controller confirmed as its own process. RT 24-26 freed.</revision>
   <revision version="1.0-draft.3" date="2026-10-10" owner="Alee (TubAleeLo)" author="Claude, for Kevin Nguyen">Alee's answers 4-10: UDP transport accepted; legacy WEATHER mode dropped as unnecessary; every TBD value defined from the code that uses it; heading and yaw are true. Command parameters nothing consumed were removed.</revision>
@@ -27,6 +27,7 @@
     <revision version="1.35-draft" date="2026-12-14" owner="Kevin Nguyen" author="Claude, for Alee">The autopilot follows the flight plan: FMS_NAV_UPDATE_CMD gains route, FMS_NAV_UPDATE_STATUS route_engaged, MSN_STATUS altitude_to_next; RT 12 hears BCAST_MSN_STATUS; MSN_AUTOPILOT (6/12).</revision>
     <revision version="1.36-draft" date="2026-12-14" owner="Kevin Nguyen" author="Claude, for Alee">The flight surfaces in the loop: FCS_SURFACE_STATUS to the surfaces terminal (21/11) with ailerons_steered and elevator_steered, FSF_POSITIONS to the plant (27/24).</revision>
     <revision version="1.37-draft" date="2026-12-14" owner="Kevin Nguyen" author="Claude, for Alee">The gear moves and is sensed: PLANT_GEAR_CMD (27/25), AFR_STATUS.gear_position.</revision>
+    <revision version="1.38-draft" date="2026-12-15" owner="Kevin Nguyen" author="Claude, for Alee">IFF: the traffic block carries each aircraft's transponder reply (PLANT_TRAFFIC target.transponder); the radars take a track's identity from it.</revision>
   <bus word_bits="16" byte_order="big-endian" bit_numbering="15=MSB" bit_rate_mbps="1"
        minor_frame_ms="20" minor_frames_per_major="50" rates_hz="50 10 5 1"
        broadcast_rt="31" status_sa="29" wraparound_sa="30" max_bus_load_percent="50"
@@ -2787,7 +2788,7 @@
       <doc>The relayed PLANT_TERRAIN: the bus controller writes the plant's descriptor and segments here in the frames it polls them, and the radar reassembles the profile.</doc>
     </block>
     <block id="PLANT_TRAFFIC" rt="27" desc_sa="8" seg_sa="9" rate="25" title="Air traffic around the aircraft, from the plant">
-      <doc>What the targeting and AEWC radars' antennas would measure of the other aircraft (v1.10): for each, the slant range, true azimuth and elevation from the aircraft, its velocity relative to the aircraft, and its radar cross-section. The traffic itself (fmofp_plant.traffic) is targeting_radar._generate_target's five aircraft and aewc_radar._generate_target's seven, moved by their own velocities and accelerations as _update_targets did and replaced when they leave their generator's range (100 km, 400 km); the aircraft's own motion is subtracted, which the Python never did because its targets lived in a frame glued to the aircraft. Nothing here says what an aircraft is: no class, no stealth flag, no identity; the radars assess that from what they measure. Published five times a second; the four segments take four frames at 25 Hz.</doc>
+      <doc>What the targeting and AEWC radars' antennas would measure of the other aircraft (v1.10): for each, the slant range, true azimuth and elevation from the aircraft, its velocity relative to the aircraft, and its radar cross-section. The traffic itself (fmofp_plant.traffic) is targeting_radar._generate_target's five aircraft and aewc_radar._generate_target's seven, moved by their own velocities and accelerations as _update_targets did and replaced when they leave their generator's range (100 km, 400 km); the aircraft's own motion is subtracted, which the Python never did because its targets lived in a frame glued to the aircraft. Nothing here says what an aircraft is: no class, no stealth flag; the radars assess that from what they measure. Since v1.38 each aircraft also carries its transponder reply, which the radars' IFF interrogators read for the track's identity. Published five times a second; the four segments take four frames at 25 Hz.</doc>
       <header words="2">
         <field name="traffic_seq" word="0" bits="15-8" type="uint" doc="Increments (mod 256) with every publication"/>
         <field name="spare_0" word="0" bits="7-0" type="spare"/>
@@ -2795,7 +2796,8 @@
       </header>
       <section id="target" words="8" max="12" title="Targets" doc="One per aircraft in the plant's traffic, in the plant's order">
         <field name="target_id" word="0" bits="15-8" type="uint" doc="The plant's number for the aircraft, for the tests; a radar associates by position, as it would in the air"/>
-        <field name="spare_0" word="0" bits="7-0" type="spare"/>
+        <field name="spare_0" word="0" bits="7-2" type="spare"/>
+        <field name="transponder" word="0" bits="1-0" type="enum" enum="iff_identity" doc="What the aircraft answers when a radar's IFF interrogator asks (v1.38): FRIENDLY for a valid military reply, NEUTRAL for a civil one, UNKNOWN for no reply. An aircraft that does not answer is not thereby hostile: no reply is all an interrogator can say of it"/>
         <field name="azimuth" word="1" bits="15-0" type="uint" lsb="360/65536" units="deg" min="0" max="359.9945" doc="True bearing from the aircraft"/>
         <field name="range" word="2" bits="15-0" type="uint" lsb="1/64" units="km" min="0" max="1023.98" doc="Slant range"/>
         <field name="elevation" word="3" bits="15-0" type="sint" lsb="180/32768" units="deg" min="-90" max="90" doc="Elevation angle from the aircraft"/>

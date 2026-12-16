@@ -96,6 +96,40 @@ class TrafficWorldTest(unittest.TestCase):
         self.world.seq = 255
         self.assertEqual(0, self.world.message(self.ownship, (0.0, 0.0, 0.0)).traffic_seq)
 
+    def test_every_aircraft_carries_its_transponder_reply(self):
+        """IFF (ICD v1.38): three in ten generated aircraft answer as friendly, one in ten as neutral, the rest do not
+        answer; the replies come from their own generator, so the aircraft themselves are the ones seeded before."""
+        from fmofp_bus.icd.enums import IffIdentity
+        replies = {IffIdentity.FRIENDLY: 0, IffIdentity.NEUTRAL: 0, IffIdentity.UNKNOWN: 0}
+        for _ in range(400):
+            replies[self.world.draw_transponder()] += 1
+        self.assertAlmostEqual(0.3, replies[IffIdentity.FRIENDLY] / 400.0, delta=0.08)
+        self.assertAlmostEqual(0.1, replies[IffIdentity.NEUTRAL] / 400.0, delta=0.06)
+        self.assertGreater(replies[IffIdentity.UNKNOWN], 150)
+        a = TrafficWorld(random.Random(7), iff_rng=random.Random(1))
+        b = TrafficWorld(random.Random(7), iff_rng=random.Random(2))
+        for ta, tb in zip(a.populate(self.ownship), b.populate(self.ownship)):
+            self.assertEqual(ta.position, tb.position, "another reply generator moves no aircraft")
+            self.assertEqual(ta.velocity, tb.velocity)
+            self.assertEqual(ta.rcs, tb.rcs)
+        block = a.message(self.ownship, (0.0, 0.0, 0.0))
+        self.assertEqual([t.transponder for t in a.targets], [t.transponder for t in block.target],
+                         "the traffic block carries each aircraft's reply")
+        self.assertTrue(any(t.transponder != IffIdentity.UNKNOWN for t in block.target))
+
+    def test_an_injected_aircraft_answers_as_its_identity_says_it_can(self):
+        from fmofp_bus.icd.enums import IffIdentity
+        world = TrafficWorld(random.Random(3))
+        for contact_id, identity, expected in ((1, IffIdentity.FRIENDLY, IffIdentity.FRIENDLY),
+                                               (2, IffIdentity.NEUTRAL, IffIdentity.NEUTRAL),
+                                               (3, IffIdentity.HOSTILE, IffIdentity.UNKNOWN),
+                                               (4, IffIdentity.UNKNOWN, IffIdentity.UNKNOWN)):
+            target = world.inject(contact_id, self.ownship, 10.0, 10.0, 20000.0, (0.0, 0.0, 0.0), 5.0, False,
+                                  identity)
+            self.assertEqual(expected, target.transponder, identity.name)
+        moved = world.inject(3, self.ownship, 11.0, 10.0, 20000.0, (0.0, 0.0, 0.0), 5.0, False, IffIdentity.FRIENDLY)
+        self.assertEqual(IffIdentity.FRIENDLY, moved.transponder, "the same contact, told it is a friend")
+
     def test_the_aircrafts_own_frame(self):
         east, north, up = ownship_enu(0.001, 0.002, 10000.0)
         self.assertAlmostEqual(math.radians(0.002) * 6371000.0, east, places=6)

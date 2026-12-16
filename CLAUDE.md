@@ -127,6 +127,9 @@ person may continue it in their next session; when it is green it is rebased ont
   repaired from the port's side (`fmofp_display/display_repairs.py`): the MFD's ENGINE page is in the menu, the terrain page's health
   is NORMAL not the clearance level, the TSD's metrics panel is no longer flooded red, the PFD's Mach number is beside the speed box.
   **Kevin still has not been told group B was done.** Next: group C, one item at a time.
+- **2026-12-15 (later): finishing plan C1 done, ICD v1.38** (IFF: the plant's aircraft carry a transponder reply and the radars
+  take a track's identity from it; no message added; 171 message definitions, 61 relays). **The next ICD change takes v1.39.**
+  Next: C2 to C5.
 - **Branch** `port/cpp` on `origin` = github.com/kevinanguyen/fmofp-c-port (renamed from
   `fmofp` on 2026-11-04; the old URL redirects, new clones use the new name). HEAD: see
   `git log -1`. Last milestone: `c78d4af` unit 28 scenario engine + debug CLI, ICD v1.23 (2026-11-10, section 7; CI run
@@ -4112,6 +4115,20 @@ done before this file existed are condensed from the private session notes.
   theme) are untouched; a picture of the MFD ENGINE page was not taken.
 - *Tests*: the display tests pass; the gate is run before the push, see the commit.
 
+### 2026-12-15 - finishing plan C1: IFF - ICD v1.38 - by Alee's agent
+- *What*: `PLANT_TRAFFIC`'s target record carries `transponder` (two bits of the spare byte of word 0, enum `iff_identity`): what an
+  aircraft would answer to an interrogation. The plant draws three in ten generated aircraft as FRIENDLY and one in ten as NEUTRAL
+  from a generator of its own (`seed ^ 0x494646`, so a seeded flight's aircraft do not change); an injected scenario contact answers as
+  its `identity` says (FRIENDLY and NEUTRAL answer, HOSTILE and UNKNOWN do not). The targeting and AEWC radars set a track's identity
+  to the reply at every detection; the threat rule's FRIENDLY branch, never reachable in the Python, now fires.
+- *Decided by the agent, either human may change it*: an aircraft that does not answer is UNKNOWN, never HOSTILE (an interrogator
+  cannot tell a foe from a silent friend); the heuristic hostile rule still applies to it. The interrogation range is each radar's own.
+- *Tests*: plant traffic tests (the fractions, the separate generator, the message, injected identities), a targeting and an AEWC
+  gtest (identity from the reply, FRIENDLY threat, a reply that stops); the count tests follow v1.38.
+- *Not done*: no display marks a friendly differently beyond what the feeds already did with the identity and threat fields; the
+  fusion keeps its first report's identity as before.
+- *Tests and numbers*: see the commit.
+
 ---
 
 ## 8. Decisions (append-only: date, who, what, why)
@@ -4509,6 +4526,9 @@ done before this file existed are condensed from the private session notes.
 - 2026-12-15, Alee ("Start B6"), design by Alee's agent (either human may change it): the display faults are repaired in subclasses and
   a painter wrapper in `fmofp_display`, never in the frozen display files; the terrain page's health is NORMAL whenever a clearance is
   reported; the Mach number moves beside the speed box. Kevin has not been told.
+
+- 2026-12-15, Alee ("address C1-C5"), design by Alee's agent (either human may change it): C1 gives the plant's aircraft a transponder
+  reply in the traffic block (ICD v1.38) and the radars interrogate it; silence is UNKNOWN, never HOSTILE. Kevin has not been told.
 
 ---
 

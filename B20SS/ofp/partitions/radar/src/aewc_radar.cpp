@@ -375,6 +375,7 @@ void AewcRadar::update_tracks(const icd::PlantTraffic& traffic, std::uint32_t fr
         track.position = position;
         track.velocity = {d.velocity_east, d.velocity_north, d.velocity_up};
         track.rcs = d.rcs;
+        track.identity = d.transponder;  // the IFF interrogator's answer (ICD v1.38); no reply is UNKNOWN
         track.last_seen_frame = frame;
         matched[s] = true;
         process_track(track, range_m);

@@ -23,7 +23,7 @@ import unittest
 from fmofp_bus.block import blocks_from_records
 from fmofp_bus.icd import blocks as b
 from fmofp_bus.icd import messages as m
-from fmofp_bus.icd.enums import AewcMode, LockStatus, TargetClass, TargetingMode, TerminalState, Threat, TrackFilter
+from fmofp_bus.icd.enums import AewcMode, IffIdentity, LockStatus, TargetClass, TargetingMode, TerminalState, Threat, TrackFilter
 from fmofp_bus.monitor import Monitor
 from fmofp_bus.status import Status
 from fmofp_bus.tests._support import STRICT, binary_env, free_port_base, needs
@@ -223,7 +223,10 @@ class TargetingEndToEndTest(unittest.TestCase):
                 self.assertLess(nearest, 60.0, "a track sits on one of the plant's aircraft (within the words' resolution)")
                 self.assertAlmostEqual(confidence_of(tr.x, tr.y, tr.z), tr.confidence, delta=0.011)
                 speed = math.sqrt(tr.velocity_east ** 2 + tr.velocity_north ** 2 + tr.velocity_up ** 2)
-                self.assertEqual(Threat.UNKNOWN if speed <= 200.0 else tr.threat, tr.threat)
+                if tr.identity == IffIdentity.FRIENDLY:  # answered the interrogation (ICD v1.38)
+                    self.assertEqual(Threat.FRIENDLY, tr.threat)
+                else:
+                    self.assertEqual(Threat.UNKNOWN if speed <= 200.0 else tr.threat, tr.threat)
                 self.assertFalse(tr.locked)
                 checked += 1
         self.assertGreaterEqual(checked, 3)
