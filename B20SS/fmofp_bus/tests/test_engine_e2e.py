@@ -155,19 +155,21 @@ class EngineEndToEndTest(unittest.TestCase):
                          (cmd.thrust_1, cmd.thrust_2, cmd.commands_valid, cmd.autothrottle_engaged,
                           cmd.asymmetric_thrust, cmd.asymmetry))
         plant = self.last_in_window(framed, m.PlantEngine, 70, 100)
-        self.assertEqual((80.0, 80.0), (plant.thrust_1, plant.thrust_2), "the plant's engines run the command")
+        self.assertAlmostEqual(80.0, plant.thrust_1, delta=4.0, msg="the plant's engines spool toward the command (v1.41)")
+        self.assertAlmostEqual(80.0, plant.thrust_2, delta=4.0)
         engines = self.last_in_window(framed, m.EngEngineStatus, 70, 100)
         self.assertEqual((Ssm.NORMAL, Ssm.NORMAL), (engines.engine_1_ssm, engines.engine_2_ssm))
-        self.assertAlmostEqual(80.0, engines.thrust_1, delta=0.01)
-        self.assertAlmostEqual(0.80 * 80 + 18, engines.n1_1, delta=0.6, msg="N1 with the ECU's 0.1 sigma noise")
-        self.assertAlmostEqual(350 + 80 * 4.5, engines.egt_2, delta=5.0)
-        self.assertAlmostEqual(80 * 42, engines.fuel_flow_1, delta=25.0)
-        self.assertAlmostEqual(2 * 80 * 42, engines.total_fuel_flow, delta=50.0)
+        self.assertAlmostEqual(80.0, engines.thrust_1, delta=4.0)
+        # The measurements follow the thrust the engines have reached (they spool, v1.41), not the one commanded.
+        self.assertAlmostEqual(0.80 * engines.thrust_1 + 18, engines.n1_1, delta=0.6, msg="N1 with the ECU's 0.1 sigma noise")
+        self.assertAlmostEqual(350 + engines.thrust_2 * 4.5, engines.egt_2, delta=5.0)
+        self.assertAlmostEqual(engines.thrust_1 * 42, engines.fuel_flow_1, delta=25.0)
+        self.assertAlmostEqual((engines.thrust_1 + engines.thrust_2) * 42, engines.total_fuel_flow, delta=50.0)
         self.assertFalse(engines.overspeed_1 or engines.oil_low_1 or engines.oil_hot_1 or engines.vibration_high_1)
         # The flight computer heard the engine status by broadcast: fuel efficiency = airspeed / (flow / 60).
         perf = self.last_in_window(framed, m.FcsPerfStatus, 70, 120)
         self.assertEqual(Ssm.NORMAL, perf.fuel_ssm)
-        self.assertAlmostEqual(AIRSPEED_KT / (2 * 80 * 42 / 60.0), perf.fuel_efficiency, delta=0.05)
+        self.assertAlmostEqual(AIRSPEED_KT / (engines.total_fuel_flow / 60.0), perf.fuel_efficiency, delta=0.12)
 
         # Frame 100: engine 2 alone to 40 %: asymmetric thrust.
         cmd = self.last_in_window(framed, m.EngThrustCmd, 130, 160)
@@ -186,7 +188,7 @@ class EngineEndToEndTest(unittest.TestCase):
         status = self.last_in_window(framed, m.EngStatus, 210, 260)
         self.assertEqual((True, 500.0), (status.autothrottle_engaged, status.autothrottle_target))
         engines = self.last_in_window(framed, m.EngEngineStatus, 250, 260)
-        self.assertAlmostEqual(cmd.thrust_1, engines.thrust_1, delta=1.6)
+        self.assertAlmostEqual(cmd.thrust_1, engines.thrust_1, delta=6.0)  # the engines spool behind a ramping command (v1.41)
         self.assertAlmostEqual(0.80 * engines.thrust_2 + 18, engines.n1_2, delta=0.6)
 
         # Frame 260: 1000 kg from the Center to Main Left, which has burned only a few kg: that much moves.

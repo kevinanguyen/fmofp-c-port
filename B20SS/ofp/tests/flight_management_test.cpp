@@ -904,3 +904,25 @@ TEST(FlightManagement, AHeadingOrARollEndsTheRouteAndDisengageStopsIt) {
     EXPECT_FALSE(fm.nav_update_status().route_engaged);
     EXPECT_TRUE(fm.nav_update_status().heading_engaged) << "the heading in force is held";
 }
+
+// ICD v1.41: the ground speed and the track are the sensed ones when the plant sends them.
+TEST(FlightManagement, GroundSpeedAndTrackAreTheSensedOnesWhenThePlantSendsThem) {
+    FlightManagement fm;
+    ASSERT_EQ(Status::kOk, fm.init());
+    BcastPlantSensors s = sensors();
+    s.payload.ground_speed_ssm = Ssm::NORMAL;
+    s.payload.track_ssm = Ssm::NORMAL;
+    s.payload.ground_speed = 433.5;
+    s.payload.track = 94.25;
+    const FmsAttitudeIn a = attitude(0.0, 0.0, -90.0);
+    const FmsNavSolution n = nav(0.01, 0.02, 29950.0);
+    fm.step(&s, &a, &n, 1);
+    EXPECT_DOUBLE_EQ(433.5, fm.flight_data().ground_speed);
+    EXPECT_EQ(Ssm::NORMAL, fm.flight_data().track_ssm);
+    EXPECT_NEAR(94.25, fm.flight_data().track, 0.01);
+    s.payload.ground_speed_ssm = Ssm::FAILURE_WARNING;  // a plant that sends none: the airspeed stands in, no track
+    s.payload.track_ssm = Ssm::FAILURE_WARNING;
+    fm.step(&s, &a, &n, 2);
+    EXPECT_DOUBLE_EQ(450.0, fm.flight_data().ground_speed);
+    EXPECT_EQ(Ssm::NO_COMPUTED_DATA, fm.flight_data().track_ssm);
+}

@@ -29,6 +29,10 @@ INITIAL = dict(thrust=70.0, n1=78.5, n2=84.2, egt=665.0, fuel_flow=2400.0, oil_p
                oil_temperature=92.0, vibration=0.3, compressor_efficiency=88.0)
 
 # The PLANT_ENGINE field suffixes, in the order the message carries them.
+SPOOL_TAU_S = 1.5              # the engines' thrust follows its command with this time constant (v1.41)
+AFTERBURNER_KGH_PER_PCT = 160.0  # extra fuel flow per percent of thrust above 90 with the afterburner lit (v1.41)
+AFTERBURNER_FROM_PCT = 90.0
+
 FIELDS = ("thrust", "n1", "n2", "egt", "fuel_flow", "oil_pressure", "oil_temperature", "vibration",
           "compressor_efficiency")
 
@@ -50,7 +54,7 @@ class EngineState:
         return {key: round(getattr(self, name), digits) for key, name, digits in SNAPSHOT}
 
 
-def ecu_step(engine, thrust_pct, t, rng):
+def ecu_step(engine, thrust_pct, t, rng, afterburner=False):
     """EngineControlUnit._adjust() for one engine, the thrust commanded instead of walked.
 
     The draws come in the Python's order: gauss for N1, N2, EGT, fuel flow, oil
@@ -62,6 +66,8 @@ def ecu_step(engine, thrust_pct, t, rng):
     engine.n2 = 0.75 * engine.thrust + 22 + rng.gauss(0, 0.1)
     engine.egt = 350 + engine.thrust * 4.5 + rng.gauss(0, 1)
     engine.fuel_flow = engine.thrust * 42 + rng.gauss(0, 5)
+    if afterburner:
+        engine.fuel_flow += AFTERBURNER_KGH_PER_PCT * max(0.0, engine.thrust - AFTERBURNER_FROM_PCT)
     engine.oil_pressure = 60 + 4 * math.sin(t * 0.1) + rng.gauss(0, 0.2)
     engine.oil_temperature = 92 + 8 * math.sin(t * 0.05 + 1) + rng.gauss(0, 0.1)
     engine.vibration = 0.2 + 0.15 * abs(math.sin(t * 0.3)) + rng.gauss(0, 0.01)
@@ -77,12 +83,14 @@ class EngineWorld:
         self.engines = [EngineState() for _ in range(ENGINES)]
         self.commanded = None  # [pct per engine] once a command with commands_valid arrived
         self.commands = 0
+        self.afterburner = False
 
     def command(self, thrust_cmd):
         """An ENG_THRUST_CMD (the payload of PLANT_THRUST_CMD): taken while commands_valid is set."""
         if not thrust_cmd.commands_valid:
             return False
         self.commanded = [float(thrust_cmd.thrust_1), float(thrust_cmd.thrust_2)]
+        self.afterburner = bool(thrust_cmd.afterburner)
         self.commands += 1
         return True
 
@@ -90,8 +98,11 @@ class EngineWorld:
         """One ECU pass for both engines."""
         self.time_s += dt
         for i, engine in enumerate(self.engines):
-            thrust = engine.thrust if self.commanded is None else self.commanded[i]
-            ecu_step(engine, thrust, self.time_s, self.rng)
+            thrust = engine.thrust
+            if self.commanded is not None:
+                # Spool-up (v1.41): the thrust approaches the command, it does not jump to it.
+                thrust += (self.commanded[i] - thrust) * (1.0 - math.exp(-dt / SPOOL_TAU_S))
+            ecu_step(engine, thrust, self.time_s, self.rng, self.afterburner)
 
     def message(self):
         """PLANT_ENGINE for the present measurements, both engines NORMAL.

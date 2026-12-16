@@ -132,6 +132,7 @@ person may continue it in their next session; when it is green it is rebased ont
   Next: C2 to C5.
 - **2026-12-15 (later): finishing plan C5 done, ICD v1.39** (the plant's utility hydraulic system and oxygen bottle fill the EICAS's SYS C and OXY PSI rows; 171 message definitions, 61 relays). **The next ICD change takes v1.40.** Next: C2 to C4.
 - **2026-12-16: finishing plan C2 done, ICD v1.40** (the ECS regulates the plant's cabin, the ECS and the airframe judge limits; 172 message definitions, 62 relays). **The next ICD change takes v1.41.** Next: C3, C4.
+- **2026-12-16 (later): finishing plan C3 done, ICD v1.41** (the plant flies in a wind and `PLANT_SENSORS` carries the ground speed and track; its engines spool up and burn afterburner fuel; its electrical loads follow what is switched on; 172 message definitions, 62 relays). **The next ICD change takes v1.42.** Next: C4.
 - **Branch** `port/cpp` on `origin` = github.com/kevinanguyen/fmofp-c-port (renamed from
   `fmofp` on 2026-11-04; the old URL redirects, new clones use the new name). HEAD: see
   `git log -1`. Last milestone: `c78d4af` unit 28 scenario engine + debug CLI, ICD v1.23 (2026-11-10, section 7; CI run
@@ -4141,6 +4142,12 @@ done before this file existed are condensed from the private session notes.
 - *Not done*: no display or crew alert reads the new bits; the power terminal's HVAC cabin model is still a second, unconnected cabin; the airframe's health does not change on an overstress.
 - *Tests*: ECS and airframe gtests, plant cabin regulation tests; gate as in the commit.
 
+### 2026-12-16 - finishing plan C3: wind, spool-up, afterburner fuel, loads - ICD v1.41 - by Alee's agent
+- *What*: `PLANT_SENSORS` and its broadcast carry `ground_speed` and `track`; the plant flies in a 15 kt wind from 270 that drifts (own generator, `seed ^ 0x57494E`) and its position follows the ground velocity; the FMS's ground speed and track and the nav's dead reckoning use them (fallback to the airspeed when the SSMs read FAILURE_WARNING). The engines' thrust approaches the command with a 1.5 s time constant; with the afterburner commanded, thrust above 90 % burns 160 kg/h more per percent; the electrical consumption adds 0.15 kW per percent of the ECS efforts and 12 kW while the gear is in transit.
+- *Changed behaviour to know*: tests that read the plant's engine thrust right after a command now wait or allow for the lag; `test_fms_e2e` holds the wind at zero (it tests the FMS's passthrough). The wind is on by default in `PlantModel` and the demo; `--hold wind_speed=0` removes it.
+- *Not done*: wind is not in the weather radar's storm motion (the weather world has its own wind); the afterburner adds no thrust or EGT; the avionics and displays show no wind.
+- *Tests*: FMS gtest, plant wind, spool, afterburner and load tests; gate as in the commit.
+
 ---
 
 ## 8. Decisions (append-only: date, who, what, why)
@@ -4545,6 +4552,8 @@ done before this file existed are condensed from the private session notes.
 - 2026-12-15, Alee ("address C1-C5"), design by Alee's agent (either human may change it): C5 adds the utility system and the oxygen bottle as plant readings reported and not judged; the row colours the frozen EICAS already applies (red below 2000 psi, 500 psi) are the only judgement. Kevin has not been told.
 
 - 2026-12-16, Alee ("address C1-C5"), design by Alee's agent (either human may change it): C2's regulation is a proportional effort, the cabin's unregulated state is heat-soaked, thin and stale, and the airframe's limits (1500 and 900 microstrain, -60 to 120 C) are the port's own. Kevin has not been told.
+
+- 2026-12-16, Alee ("address C1-C5"), design by Alee's agent (either human may change it): C3's wind is a steady 15 kt from the west with a slow drift, on by default; the engines spool with a 1.5 s time constant; the afterburner burns 160 kg/h per percent above 90; the extra loads are the ECS efforts and the gear actuators. Kevin has not been told.
 
 ---
 

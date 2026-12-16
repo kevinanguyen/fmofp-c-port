@@ -95,7 +95,7 @@ SYNCS_PER_CABIN = SYNC_HZ // CABIN_HZ
 UTILITIES_HZ = 1  # PLANT_HYDRAULICS and PLANT_AIRFRAME: their controllers' loops ran once a second
 SYNCS_PER_UTILITIES = SYNC_HZ // UTILITIES_HZ
 
-HOLDABLE = ("cabin_temperature", "cabin_pressure", "cabin_air_quality", "primary_psi", "backup_psi", "utility_psi", "oxygen_psi",
+HOLDABLE = ("wind_speed", "wind_from", "cabin_temperature", "cabin_pressure", "cabin_air_quality", "primary_psi", "backup_psi", "utility_psi", "oxygen_psi",
             "wing_root_strain", "fuselage_strain", "leading_edge_temp",
             "altitude", "speed", "heading", "pitch", "roll", "vertical_speed", "angle_of_attack", "g_force",
             "flaps", "latitude", "longitude")
@@ -171,6 +171,13 @@ def elevation_deg(receiver, satellite):
 
 
 GEAR_TRAVEL_S = 8.0   # a full extension or retraction
+ECS_KW_PER_PCT = 0.15        # kW of electrical load per percent of cabin regulation effort (v1.41)
+GEAR_ACTUATOR_KW = 12.0
+WIND_SPEED_KT = 15.0     # the wind the aircraft flies in (v1.41): from the west, drifting slowly
+WIND_FROM_DEG = 270.0
+WIND_MAX_KT = 60.0
+WIND_SPEED_WALK_KT_S = 0.2
+WIND_DIRECTION_WALK_DEG_S = 1.0
 GEAR_DRAG_KT = 30.0   # speed the thrust cannot hold with the gear down
 GEAR_POSITIONS = {"up": GearPosition.UP, "down": GearPosition.DOWN, "transit": GearPosition.IN_TRANSIT}
 
@@ -242,6 +249,9 @@ class PlantModel:
         self.gps_epoch = 0
         self.gps_noise = None  # per satellite, drawn by new_gps_epoch()
         self.hold = {}
+        self.wind_rng = random.Random(None if seed is None else seed ^ 0x57494E)
+        self.wind_speed = WIND_SPEED_KT       # knots, steady with a slow drift (v1.41)
+        self.wind_from = WIND_FROM_DEG        # degrees true, the direction it blows from
         self.ecs_effort = (0.0, 0.0, False)   # temperature %, pressure %, purification (PLANT_ECS_CMD)
         if self.traffic is not None:
             self.traffic.populate(self.ownship_enu())
@@ -339,12 +349,14 @@ class PlantModel:
         derived (knots to feet per second to degrees per second), so the
         navigation terminal's prediction between fixes matches the motion.
         """
-        gs_kts = self.value("speed")
-        heading_rad = math.radians(self.value("heading"))
-        gs_dps_lat = (gs_kts * 1.68781) / (111_000 / 0.3048)
-        gs_dps_lon = gs_dps_lat / max(0.001, math.cos(math.radians(self.latitude)))
-        self.latitude += gs_dps_lat * math.cos(heading_rad) * dt
-        self.longitude += gs_dps_lon * math.sin(heading_rad) * dt
+        # The wind drifts slowly (a generator of its own), and carries the aircraft with it (v1.41).
+        self.wind_speed = max(0.0, min(WIND_MAX_KT, self.wind_speed + self.wind_rng.uniform(-1.0, 1.0) * WIND_SPEED_WALK_KT_S * dt))
+        self.wind_from = (self.wind_from + self.wind_rng.uniform(-1.0, 1.0) * WIND_DIRECTION_WALK_DEG_S * dt) % 360.0
+        east_kt, north_kt = self.ground_velocity()
+        east_dps = (east_kt * 1.68781) / (111_000 / 0.3048)
+        north_dps = (north_kt * 1.68781) / (111_000 / 0.3048)
+        self.latitude += north_dps * dt
+        self.longitude += east_dps / max(0.001, math.cos(math.radians(self.latitude))) * dt
         self.latitude = max(-90.0, min(90.0, self.latitude))
         self.longitude = (self.longitude + 180.0) % 360.0 - 180.0
         if self.weather is not None:
@@ -356,6 +368,16 @@ class PlantModel:
 
     def value(self, name):
         return self.hold.get(name, getattr(self, name))
+
+    def ground_velocity(self):
+        """(east, north) knots over the ground: the airspeed along the heading plus the wind, which blows toward
+        the direction opposite its 'from' (v1.41)."""
+        heading = math.radians(self.value("heading"))
+        speed = self.value("speed")
+        wind = self.value("wind_speed")
+        wind_from = math.radians(self.value("wind_from"))
+        return (speed * math.sin(heading) - wind * math.sin(wind_from),
+                speed * math.cos(heading) - wind * math.cos(wind_from))
 
     def sensors(self):
         """PLANT_SENSORS for the current state, every quantity NORMAL."""
@@ -373,6 +395,11 @@ class PlantModel:
         s.angle_of_attack = self.value("angle_of_attack")
         s.g_force = self.value("g_force")
         s.flaps = self.value("flaps")
+        east, north = self.ground_velocity()
+        s.ground_speed_ssm = Ssm.NORMAL
+        s.track_ssm = Ssm.NORMAL
+        s.ground_speed = math.hypot(east, north)
+        s.track = math.degrees(math.atan2(east, north)) % 360.0
         return s
 
     def terrain_message(self):
@@ -443,6 +470,15 @@ class PlantModel:
             self.hydraulics.step()
         if others and self.airframe is not None:
             self.airframe.step(self.value("g_force"), self.value("altitude"))
+
+    def electrical_extra_kw(self):
+        """What is switched on beyond the Python's baseline draw (v1.41): the cabin's heating and pressurisation efforts the
+        ECS asks of the plant, and the gear actuators while the gear is in transit."""
+        temperature, pressure, _ = self.ecs_effort
+        extra = ECS_KW_PER_PCT * (abs(temperature) + abs(pressure))
+        if self.landing_gear == "transit":
+            extra += GEAR_ACTUATOR_KW
+        return extra
 
     def generator_command(self, words):
         """A PLANT_GEN_CMD received: the generator held where the power management terminal asks. True when the
@@ -765,7 +801,7 @@ class PlantTerminal:
             self.publish_sensors()
         if self.syncs % SYNCS_PER_ELECTRICAL == 0:
             if self.model.electrical is not None:
-                self.model.electrical.step()
+                self.model.electrical.step(self.model.electrical_extra_kw())
             self.publish_electrical()
         if self.syncs % SYNCS_PER_CABIN == 0 or self.syncs % SYNCS_PER_UTILITIES == 0:
             self.model.step_utilities(cabin=self.syncs % SYNCS_PER_CABIN == 0,

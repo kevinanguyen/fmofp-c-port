@@ -193,7 +193,10 @@ void Navigation::step(const icd::BcastPlantSensors* sensors, const icd::NavGps* 
     const icd::PlantSensors& s = last_sensors_;
     DeadReckoningRates rates{};
     if (fresh && usable(s.airspeed_ssm) && usable(s.heading_ssm) && usable(s.vertical_speed_ssm)) {
-        rates = dead_reckoning_rates(s.airspeed, s.heading, s.vertical_speed, fusion_.latitude());
+        // Over the ground when the plant senses it (wind, ICD v1.41), else the airspeed along the heading as before.
+        const bool over_ground = usable(s.ground_speed_ssm) && usable(s.track_ssm);
+        rates = dead_reckoning_rates(over_ground ? s.ground_speed : s.airspeed, over_ground ? s.track : s.heading,
+                                     s.vertical_speed, fusion_.latitude());
     }
     fusion_.predict(kFrameSeconds, rates.lat_dps, rates.lon_dps, rates.alt_fps);
 

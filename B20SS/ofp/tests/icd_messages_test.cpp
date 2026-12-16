@@ -16,7 +16,7 @@ using namespace fmofp::icd;  // NOLINT: test
 
 TEST(IcdVersion, MatchesTheDocument) {
     EXPECT_EQ(1, kIcdMajor);
-    EXPECT_EQ(40, kIcdMinor);
+    EXPECT_EQ(41, kIcdMinor);
 }
 
 TEST(FcsAttitude, ConstantsMatchTheIcd) {

@@ -92,19 +92,23 @@ class EngineWorldTest(unittest.TestCase):
         cmd.commands_valid = True
         self.assertTrue(world.command(cmd))
         self.assertEqual((70.0, 70.0), (world.engines[0].thrust, world.engines[1].thrust), "applied at the next step")
-        world.step()
-        self.assertEqual((80.0, 60.0), (world.engines[0].thrust, world.engines[1].thrust))
+        for _ in range(60):  # the spool-up (v1.41): the thrust approaches the command
+            world.step()
+        self.assertAlmostEqual(80.0, world.engines[0].thrust, places=6)
+        self.assertAlmostEqual(60.0, world.engines[1].thrust, places=6)
         self.assertAlmostEqual(82.0, world.engines[0].n1)
         self.assertAlmostEqual(66.0, world.engines[1].n1)
         self.assertEqual(1, world.commands)
         message = world.message()
-        self.assertEqual((80.0, 60.0), (message.thrust_1, message.thrust_2))
-        self.assertAlmostEqual(60 * 42, message.fuel_flow_2)
+        self.assertAlmostEqual(80.0, message.thrust_1, places=1)
+        self.assertAlmostEqual(60.0, message.thrust_2, places=1)
+        self.assertAlmostEqual(60 * 42, message.fuel_flow_2, delta=0.1)
 
     def test_the_message_round_trips_and_never_reports_a_negative_reading(self):
         world = EngineWorld(random.Random(2))
         world.command(m.EngThrustCmd(thrust_1=0.0, thrust_2=90.0, commands_valid=True))
-        world.step()
+        for _ in range(60):
+            world.step()
         world.engines[0].fuel_flow = -3.5  # the noise at idle can take the flow below zero
         world.engines[0].vibration = -0.001
         world.engines[0].oil_temperature = -1.0  # a temperature may be negative
@@ -123,7 +127,7 @@ class EngineWorldTest(unittest.TestCase):
                 field = f"{name}_{i}"
                 self.assertAlmostEqual(getattr(message, field), getattr(back, field), delta=lsb[name] / 2 + 1e-9,
                                        msg=field)
-        self.assertEqual(90.0, back.thrust_2)
+        self.assertAlmostEqual(90.0, back.thrust_2, places=1)
 
 
 class PlantEngineTest(unittest.TestCase):
@@ -131,11 +135,13 @@ class PlantEngineTest(unittest.TestCase):
         model = PlantModel(seed=1)
         self.assertFalse(model.thrust_command(thrust_command(80.0, 60.0, valid=False)))
         self.assertTrue(model.thrust_command(thrust_command(80.0, 60.0)))
-        model.engines.step(ECU_DT)
-        self.assertEqual((80.0, 60.0), (model.engines.engines[0].thrust, model.engines.engines[1].thrust))
+        for _ in range(60):
+            model.engines.step(ECU_DT)
+        self.assertAlmostEqual(80.0, model.engines.engines[0].thrust, places=6)
+        self.assertAlmostEqual(60.0, model.engines.engines[1].thrust, places=6)
         self.assertFalse(model.thrust_command([0x1234]), "words that do not decode are no command")
         message = model.engine_message()
-        self.assertEqual(80.0, message.thrust_1)
+        self.assertAlmostEqual(80.0, message.thrust_1, places=1)
         self.assertAlmostEqual(82.0, message.n1_1, delta=0.6)
 
     def test_the_engines_do_not_disturb_a_seeded_flight(self):

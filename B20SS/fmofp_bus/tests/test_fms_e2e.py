@@ -99,7 +99,7 @@ class FlightManagementEndToEndTest(unittest.TestCase):
         write_script(cls.script)
         try:
             cls.model = PlantModel(seed=5)
-            cls.model.hold = dict(speed=450.0, heading=0.0, altitude=30000.0, vertical_speed=0.0, pitch=0.0,
+            cls.model.hold = dict(wind_speed=0.0, speed=450.0, heading=0.0, altitude=30000.0, vertical_speed=0.0, pitch=0.0,
                                   roll=0.0, angle_of_attack=2.0, g_force=1.0)
             cls.plant = PlantTerminal(cls.model, PORT_BASE)
             assert cls.plant.init() == Status.OK, "plant port in use?"
@@ -279,7 +279,7 @@ class FlightManagementEndToEndTest(unittest.TestCase):
         self.assertAlmostEqual(self.model.latitude, data.latitude, delta=0.001)
         self.assertEqual(Ssm.NORMAL, data.nav_altitude_ssm)
         self.assertAlmostEqual(30000.0, data.nav_altitude, delta=60.0)
-        self.assertEqual((Ssm.NO_COMPUTED_DATA, Ssm.NO_COMPUTED_DATA), (data.track_ssm, data.sideslip_ssm))
+        self.assertEqual((Ssm.NORMAL, Ssm.NO_COMPUTED_DATA), (data.track_ssm, data.sideslip_ssm), "the track is sensed since v1.41")
         self.assertEqual(FmsFlightMode.EMERGENCY, data.flight_mode)
         # energy_state as flightManagementSystem.update_flight_data computed it, from the fused altitude.
         v = 450.0 * 0.51444

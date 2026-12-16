@@ -1,6 +1,6 @@
 # FMOFP 1553B ICD — tables
 
-> Generated from `fmofp_icd.xml` by `tools/icd_tool.py render`. **Do not edit by hand.** ICD version 1.40 (DRAFT, 2026-12-16). Conventions, timing and transport are in [README.md](README.md).
+> Generated from `fmofp_icd.xml` by `tools/icd_tool.py render`. **Do not edit by hand.** ICD version 1.41 (DRAFT, 2026-12-16). Conventions, timing and transport are in [README.md](README.md).
 
 ## Terminals
 
@@ -174,7 +174,7 @@ RT 31 is broadcast. Unused: 24, 25, 29, 30.
 | [`CAS_HYD_STATUS`](#cas_hyd_status) | 26 | 6 | R | 5 | 5 | Hydraulics status, for the crew alerting terminal | DRAFT |
 | [`CAS_ALERTS`](#cas_alerts) | 26 | 10 | T | 13 | 5 | Crew alerts | DRAFT |
 | [`CAS_MODE_CMD`](#cas_mode_cmd) | 26 | 11 | R | 1 | aperiodic | Crew alerting mode command | DRAFT |
-| [`PLANT_SENSORS`](#plant_sensors) | 27 | 1 | T | 11 | 50 | Sensed flight state from the plant | DRAFT |
+| [`PLANT_SENSORS`](#plant_sensors) | 27 | 1 | T | 13 | 50 | Sensed flight state from the plant | DRAFT |
 | [`PLANT_GPS`](#plant_gps) | 27 | 2 | T | 25 | 1 | GPS pseudoranges from the plant | DRAFT |
 | [`PLANT_WEATHER`](#plant_weather) | 27 | 3 | T | 32 | 1 | Weather truth from the plant | DRAFT |
 | [`PLANT_ENGINE`](#plant_engine) | 27 | 6 | T | 19 | 10 | Engine measurements from the plant | DRAFT |
@@ -205,7 +205,7 @@ RT 31 is broadcast. Unused: 24, 25, 29, 30.
 | [`BCAST_RDR_SAR_STATUS`](#bcast_rdr_sar_status) | 31 | 15 | R | 2 | 5 | Synthetic aperture radar status, broadcast to the displays | DRAFT |
 | [`BCAST_ENG_ENGINE_STATUS`](#bcast_eng_engine_status) | 31 | 18 | R | 20 | 5 | Engine status, broadcast | DRAFT |
 | [`BCAST_ENG_FUEL_STATUS`](#bcast_eng_fuel_status) | 31 | 19 | R | 7 | 1 | Fuel status, broadcast | DRAFT |
-| [`BCAST_PLANT_SENSORS`](#bcast_plant_sensors) | 31 | 20 | R | 11 | 50 | Sensed flight state, broadcast to the computers that fly on it | DRAFT |
+| [`BCAST_PLANT_SENSORS`](#bcast_plant_sensors) | 31 | 20 | R | 13 | 50 | Sensed flight state, broadcast to the computers that fly on it | DRAFT |
 | [`BCAST_RDR_TGT_STATUS`](#bcast_rdr_tgt_status) | 31 | 24 | R | 4 | 5 | Targeting radar status, broadcast to the displays | DRAFT |
 | [`BCAST_FMS_FLIGHT_DATA`](#bcast_fms_flight_data) | 31 | 25 | R | 25 | 10 | FMS flight data, broadcast | DRAFT |
 | [`BCAST_FMS_STATUS`](#bcast_fms_status) | 31 | 26 | R | 3 | 5 | FMS status, broadcast to the displays | DRAFT |
@@ -253,7 +253,7 @@ A relay between two block streams forwards the descriptor and each segment the s
 
 | From | To | Words | Rate (Hz) |
 |---|---|---|---|
-| [`PLANT_SENSORS`](#plant_sensors) | [`BCAST_PLANT_SENSORS`](#bcast_plant_sensors) (broadcast, heard by RT 5, 7, 9, 12, 20, 21) | 11 | 50 |
+| [`PLANT_SENSORS`](#plant_sensors) | [`BCAST_PLANT_SENSORS`](#bcast_plant_sensors) (broadcast, heard by RT 5, 7, 9, 12, 20, 21) | 13 | 50 |
 | [`AFR_STATUS`](#afr_status) | [`PLANT_GEAR_CMD`](#plant_gear_cmd) | 5 | 1 |
 | [`PLANT_GPS`](#plant_gps) | [`NAV_GPS`](#nav_gps) | 25 | 1 |
 | [`PLANT_WEATHER`](#plant_weather) | [`RDR_WX_WEATHER`](#rdr_wx_weather) | 32 | 1 |
@@ -2258,7 +2258,7 @@ Same layout as [`RDR_AEWC_MODE_CMD`](#rdr_aewc_mode_cmd).
 
 ### BCAST_PLANT_SENSORS
 
-**Sensed flight state, broadcast to the computers that fly on it** — RT 31 · SA 20 · receive (bus to terminal) · 11 words · 50 Hz
+**Sensed flight state, broadcast to the computers that fly on it** — RT 31 · SA 20 · receive (bus to terminal) · 13 words · 50 Hz
 
 One transfer a frame heard by the flight control computer (5), navigation (7), the terrain-following radar (9), the FMS (12) and the flight surfaces (21). Until v1.32 each had a relayed copy of its own (FCS_SENSORS, NAV_SENSORS, RDR_TFR_SENSORS, FMS_SENSORS, FSF_SENSORS), five transfers in every minor frame.
 
@@ -2376,7 +2376,7 @@ Same layout as [`FMS_ENERGY`](#fms_energy).
 
 ### PLANT_SENSORS
 
-**Sensed flight state from the plant** — RT 27 · SA 1 · transmit (terminal to bus) · 11 words · 50 Hz
+**Sensed flight state from the plant** — RT 27 · SA 1 · transmit (terminal to bus) · 13 words · 50 Hz
 
 What the aircraft's sensors would measure, published by the simulated aircraft. Ranges follow flightControlComputer.py (altitude 0-60000 ft, speed 100-1000 kt, pitch +-45, roll +-60, AoA 0-25, g 0.5-9) with headroom. Each quantity carries its own SSM so a sensor can fail alone.
 
@@ -2393,7 +2393,9 @@ What the aircraft's sensors would measure, published by the simulated aircraft. 
 | 1 | 15-14 | `spare_1a` | spare |  | Was the terrain clearance SSM until v1.4 |
 | 1 | 13-12 | `flaps_ssm` | ssm | validity of `flaps` |  |
 | 1 | 11-10 | `gear` | enum | enum `gear_position` |  |
-| 1 | 9-0 | `spare_1` | spare |  |  |
+| 1 | 9-8 | `ground_speed_ssm` | ssm | validity of `ground_speed` | v1.41; FAILURE_WARNING (0) from a plant that does not send it, and the FMS then takes the airspeed |
+| 1 | 7-6 | `track_ssm` | ssm | validity of `track` | v1.41 |
+| 1 | 5-0 | `spare_1` | spare |  |  |
 | 2 | 15-0 | `altitude` | uint | LSB 1 ft, range 0 to 65535 | Pressure altitude |
 | 3 | 15-0 | `airspeed` | uint | LSB 1/10 kt, range 0 to 1500 | Indicated airspeed |
 | 4 | 15-0 | `vertical_speed` | sint | LSB 1 ft/min, range -30000 to 30000 | Climb positive |
@@ -2403,6 +2405,8 @@ What the aircraft's sensors would measure, published by the simulated aircraft. 
 | 8 | 15-0 | `angle_of_attack` | sint | LSB 180/32768 deg, range -90 to 90 |  |
 | 9 | 15-0 | `g_force` | sint | LSB 1/1000 g, range -20 to 20 | Normal load factor, 1.0 in level flight |
 | 10 | 15-0 | `flaps` | uint | LSB 1/100 deg, range 0 to 30 | fmsControl flaps range |
+| 11 | 15-0 | `ground_speed` | uint | LSB 1/10 kt, range 0 to 1500 | Speed over the ground: the airspeed and the wind together (v1.41) |
+| 12 | 15-0 | `track` | uint | LSB 360/65536 deg, range 0 to 359.9945 | True track over the ground, which is the heading only in no wind (v1.41) |
 
 ### PLANT_GPS
 

@@ -717,11 +717,13 @@ void FlightManagement::produce_outputs(std::uint32_t frame) noexcept {
           d.vertical_speed);
     carry(sensors_fresh_, sensors_.g_ssm, sensors_.g_force, d.g_ssm, d.g_force);
     const bool aoa_ok = carry(sensors_fresh_, sensors_.aoa_ssm, sensors_.angle_of_attack, d.aoa_ssm, d.angle_of_attack);
-    // Mach from the airspeed alone, as the Python did; ground speed is the
-    // airspeed, the plant having no wind.
+    // Mach from the airspeed alone, as the Python did. Ground speed and track are the sensed ones (the plant's wind,
+    // ICD v1.41); a plant that sends none leaves the airspeed as the ground speed and the track uncomputed, as before.
     carry(airspeed_ok, Ssm::NORMAL, mach_number(sensors_.airspeed), d.mach_ssm, d.mach);
-    carry(airspeed_ok, Ssm::NORMAL, sensors_.airspeed, d.ground_speed_ssm, d.ground_speed);
-    d.track_ssm = Ssm::NO_COMPUTED_DATA;     // never computed by the Python
+    if (!carry(sensors_fresh_, sensors_.ground_speed_ssm, sensors_.ground_speed, d.ground_speed_ssm, d.ground_speed)) {
+        carry(airspeed_ok, Ssm::NORMAL, sensors_.airspeed, d.ground_speed_ssm, d.ground_speed);
+    }
+    carry(sensors_fresh_, sensors_.track_ssm, sensors_.track, d.track_ssm, d.track);  // the Python never computed it
     d.sideslip_ssm = Ssm::NO_COMPUTED_DATA;  // no sensor for it
     const bool position_ok = nav_fresh_ && usable(nav_.position_ssm);
     d.position_ssm = position_ok ? Ssm::NORMAL : Ssm::NO_COMPUTED_DATA;

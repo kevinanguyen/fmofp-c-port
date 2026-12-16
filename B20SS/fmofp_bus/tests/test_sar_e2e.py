@@ -109,7 +109,7 @@ class SarEndToEndTest(unittest.TestCase):
         write_script(cls.script)
         try:
             cls.model = PlantModel(seed=5, ground=test_scene())
-            cls.model.hold = dict(speed=450.0, heading=0.0, altitude=10000.0, vertical_speed=0.0, pitch=0.0,
+            cls.model.hold = dict(wind_speed=0.0, speed=450.0, heading=0.0, altitude=10000.0, vertical_speed=0.0, pitch=0.0,
                                   roll=0.0)
             cls.plant = PlantTerminal(cls.model, PORT_BASE)
             assert cls.plant.init() == Status.OK, "plant port in use?"

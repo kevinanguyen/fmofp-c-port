@@ -46,12 +46,13 @@ class ElectricalWorld:
         self.commands += 1
         return True
 
-    def step(self):
-        """One second, in the Python's draw order: the generator, the loads, then the snapshot's buses."""
+    def step(self, extra_kw=0.0):
+        """One second, in the Python's draw order: the generator, the loads, then the snapshot's buses. The loads are the
+        Python's draw plus whatever the world has switched on beyond that baseline (v1.41)."""
         u = self.rng.uniform
         drawn = u(*GENERATOR_KW)
         self.generator_output = drawn if self.hold_kw is None else self.hold_kw
-        self.total_power_consumption = u(*CONSUMPTION_KW)
+        self.total_power_consumption = u(*CONSUMPTION_KW) + max(0.0, extra_kw)
         self.main_bus_voltage = u(*MAIN_BUS_V)
         self.aux_bus_voltage = u(*AUX_BUS_V)
         self.generator_frequency = u(*FREQUENCY_HZ)

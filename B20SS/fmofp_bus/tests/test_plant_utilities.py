@@ -6,12 +6,15 @@ is no Python draw to compare with. Checked: the ranges, the epochs, the holds, t
 trips, and that the plant carries them and can leave them out without changing a seeded flight.
 """
 
+import math
 import os
 import random
 import sys
 import unittest
 
 from fmofp_bus.icd import messages as m
+from fmofp_bus.icd.enums import Ssm
+from fmofp_plant.engine import EngineWorld
 from fmofp_bus.status import Status
 from fmofp_plant.plant import HOLDABLE, PlantModel
 from fmofp_plant.utilities import (CABIN_AIR_QUALITY_RANGE, CABIN_PRESSURE_RANGE, CABIN_TEMPERATURE_RANGE,
@@ -189,3 +192,56 @@ class CabinRegulationTest(unittest.TestCase):
         self.assertIn(status, (Status.OK, Status.CLAMPED))
         self.assertTrue(model.ecs_command(words))
         self.assertEqual((40.0, -20.0, True), model.ecs_effort)
+
+
+class WindEngineAndLoadTest(unittest.TestCase):
+    """v1.41: wind carries the aircraft, the engines spool, the afterburner burns fuel and loads draw power."""
+
+    def model(self, **hold):
+        model = PlantModel(seed=4, traffic=False, ground=False, weather=False)
+        model.hold = {**dict(heading=90.0, speed=400.0, wind_speed=30.0, wind_from=270.0), **hold}
+        return model
+
+    def test_a_tailwind_adds_to_the_ground_speed_and_a_crosswind_moves_the_track(self):
+        tail = self.model().sensors()          # heading east, wind from the west: a tailwind
+        self.assertAlmostEqual(430.0, tail.ground_speed, delta=0.1)
+        self.assertAlmostEqual(90.0, tail.track, delta=0.1)
+        cross = self.model(wind_from=180.0).sensors()   # from the south, blowing north
+        self.assertAlmostEqual(math.hypot(400.0, 30.0), cross.ground_speed, delta=0.1)
+        self.assertAlmostEqual(math.degrees(math.atan2(400.0, 30.0)), cross.track, delta=0.1)
+        self.assertEqual((Ssm.NORMAL, Ssm.NORMAL), (cross.ground_speed_ssm, cross.track_ssm))
+
+    def test_the_position_follows_the_ground_velocity(self):
+        calm = self.model(wind_speed=0.0)
+        windy = self.model()
+        for model in (calm, windy):
+            model.wind_rng = random.Random(1)
+            lon = model.longitude
+            for _ in range(500):
+                model.move(0.1)
+            model.travelled = model.longitude - lon
+        self.assertGreater(windy.travelled, calm.travelled * 1.05, "the tailwind carries it further")
+
+    def test_the_thrust_spools_up_and_the_afterburner_burns_extra_fuel(self):
+        world = EngineWorld(random.Random(3))
+        world.command(m.EngThrustCmd(thrust_1=100.0, thrust_2=100.0, commands_valid=True, afterburner=False))
+        world.step()
+        self.assertTrue(70.0 < world.engines[0].thrust < 90.0, "after one step it is on its way")
+        for _ in range(60):
+            world.step()
+        plain = world.engines[0].fuel_flow
+        self.assertAlmostEqual(100.0, world.engines[0].thrust, places=3)
+        world.command(m.EngThrustCmd(thrust_1=100.0, thrust_2=100.0, commands_valid=True, afterburner=True))
+        world.step()
+        self.assertGreater(world.engines[0].fuel_flow, plain + 1000.0)
+
+    def test_what_is_switched_on_draws_power(self):
+        model = PlantModel(seed=4, traffic=False, ground=False, weather=False)
+        self.assertEqual(0.0, model.electrical_extra_kw())
+        model.ecs_effort = (100.0, -50.0, False)
+        self.assertAlmostEqual(0.15 * 150.0, model.electrical_extra_kw())
+        model.landing_gear = "transit"
+        self.assertAlmostEqual(0.15 * 150.0 + 12.0, model.electrical_extra_kw())
+        world = model.electrical
+        world.step(model.electrical_extra_kw())
+        self.assertGreater(world.total_power_consumption, 180.0 + 34.0)

@@ -12,9 +12,9 @@ from fmofp_bus.status import Status
 class GeneratedMessagesTest(unittest.TestCase):
     def test_version_and_table(self):
         self.assertEqual(1, m.ICD_MAJOR)
-        self.assertEqual(40, m.ICD_MINOR)
+        self.assertEqual(41, m.ICD_MINOR)
         self.assertEqual(62, len(m.RELAYS))
-        self.assertEqual(("PLANT_SENSORS", "BCAST_PLANT_SENSORS", 27, 1, 31, 20, 11, 50, (5, 7, 9, 12, 20, 21)),
+        self.assertEqual(("PLANT_SENSORS", "BCAST_PLANT_SENSORS", 27, 1, 31, 20, 13, 50, (5, 7, 9, 12, 20, 21)),
                          tuple(m.RELAYS[0]))
         broadcast = [r for r in m.RELAYS if r.to_rt == 31]
         self.assertEqual(16, len(broadcast), "minus the energy maneuverability (v1.15), plus the mission status (v1.16)")
