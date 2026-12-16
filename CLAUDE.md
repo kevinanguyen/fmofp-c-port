@@ -133,6 +133,7 @@ person may continue it in their next session; when it is green it is rebased ont
 - **2026-12-15 (later): finishing plan C5 done, ICD v1.39** (the plant's utility hydraulic system and oxygen bottle fill the EICAS's SYS C and OXY PSI rows; 171 message definitions, 61 relays). **The next ICD change takes v1.40.** Next: C2 to C4.
 - **2026-12-16: finishing plan C2 done, ICD v1.40** (the ECS regulates the plant's cabin, the ECS and the airframe judge limits; 172 message definitions, 62 relays). **The next ICD change takes v1.41.** Next: C3, C4.
 - **2026-12-16 (later): finishing plan C3 done, ICD v1.41** (the plant flies in a wind and `PLANT_SENSORS` carries the ground speed and track; its engines spool up and burn afterburner fuel; its electrical loads follow what is switched on; 172 message definitions, 62 relays). **The next ICD change takes v1.42.** Next: C4.
+- **2026-12-16 (later): finishing plan C4 partly done, no ICD change (still v1.41)**: the MFD's SAR page boxes the significant change regions (the ship that moved is two boxes). The other five displays of C4 (holographic weather page, autopilot bugs on the PFD, mission briefing texts, LRU table, recorder dump) are not done. **The next ICD change takes v1.42.** Group C is otherwise complete.
 - **Branch** `port/cpp` on `origin` = github.com/kevinanguyen/fmofp-c-port (renamed from
   `fmofp` on 2026-11-04; the old URL redirects, new clones use the new name). HEAD: see
   `git log -1`. Last milestone: `c78d4af` unit 28 scenario engine + debug CLI, ICD v1.23 (2026-11-10, section 7; CI run
@@ -4148,6 +4149,11 @@ done before this file existed are condensed from the private session notes.
 - *Not done*: wind is not in the weather radar's storm motion (the weather world has its own wind); the afterburner adds no thrust or EGT; the avionics and displays show no wind.
 - *Tests*: FMS gtest, plant wind, spool, afterburner and load tests; gate as in the commit.
 
+### 2026-12-16 - finishing plan C4 (part): the SAR change regions are marked - no ICD change - by Alee's agent
+- *What*: `fmofp_display.radar_feed.mark_change_regions` draws a box round each significant change region into the PGM the MFD's SAR page decodes (white for an ADDITION, black for a REMOVAL); the frozen display is not edited. B1's ship that moved is two boxes.
+- *Not done* (each needs a message, a subaddress or a way into a frozen display, so each wants its own design): the holographic MFD's weather page; the autopilot's targets as bugs on the PFD (the PFD hears no `FMS_NAV_UPDATE_STATUS`); the mission briefing's texts (only their counts are on the bus); an LRU table on a display (the slot masks need the catalogue's names in Python); the flight data recorder's ring as a block.
+- *Tests*: two feed tests for the marking; the display feed and render tests pass; gate as in the commit.
+
 ---
 
 ## 8. Decisions (append-only: date, who, what, why)
@@ -4554,6 +4560,8 @@ done before this file existed are condensed from the private session notes.
 - 2026-12-16, Alee ("address C1-C5"), design by Alee's agent (either human may change it): C2's regulation is a proportional effort, the cabin's unregulated state is heat-soaked, thin and stale, and the airframe's limits (1500 and 900 microstrain, -60 to 120 C) are the port's own. Kevin has not been told.
 
 - 2026-12-16, Alee ("address C1-C5"), design by Alee's agent (either human may change it): C3's wind is a steady 15 kt from the west with a slow drift, on by default; the engines spool with a 1.5 s time constant; the afterburner burns 160 kg/h per percent above 90; the extra loads are the ECS efforts and the gear actuators. Kevin has not been told.
+
+- 2026-12-16, Alee ("address C1-C5"), design by Alee's agent (either human may change it): of C4 only the SAR change regions were built, as boxes in the feed's PGM (white addition, black removal); the other five displays are left open and said so, because each needs a design of its own. Kevin has not been told.
 
 ---
 

@@ -17,7 +17,7 @@ from fmofp_bus.icd.enums import (AvionicsCommand, BitStatus, EcmMode, HydraulicS
 from fmofp_display.flight_feed import FlightDataFeed
 from fmofp_display.terminal import STALE_AFTER_S
 from fmofp_display.radar_feed import (BROADCAST_SOURCES, SYMBOL_CLASS, RadarFeed, aewc_item, cell_velocity_nm_s,
-                                      polar_to_nm, sar_corners_nm, sar_pgm, targeting_item, weather_items)
+                                      mark_change_regions, polar_to_nm, sar_corners_nm, sar_pgm, targeting_item, weather_items)
 from fmofp_display.systems_feed import (LIMITS, FusedTrackView, SystemsFeed, TerrainClearance, WeatherSeverity,
                                         name_of)
 
@@ -906,6 +906,36 @@ class SarFeedTest(unittest.TestCase):
         self.assertEqual("STANDBY", self.feed.sar_data()["mode_name"])
         self.assertEqual("SAR STANDBY NONE", self.feed.sar_status_text())
         self.assertEqual(sar_pgm(sample_sar_image())[:3], b"P5\n")
+
+
+class SarChangeMarkingTest(unittest.TestCase):
+    """Finishing plan C4: the significant change regions the radar finds are boxed on the picture the MFD draws."""
+
+    def pgm(self):
+        return b"P5\n64 64\n255\n" + bytes([100]) * 4096
+
+    def region(self, row, col, area, kind="ADDITION", significant=True):
+        return {"row": row, "col": col, "area": area, "type": kind, "significant": significant}
+
+    def test_an_addition_is_boxed_white_a_removal_black_and_the_rest_is_the_radars(self):
+        header = b"P5\n64 64\n255\n"
+        marked = mark_change_regions(self.pgm(), [self.region(20, 30, 53), self.region(40, 10, 100, "REMOVAL")])
+        self.assertEqual(len(self.pgm()), len(marked))
+        self.assertTrue(marked.startswith(header))
+        pixels = marked[len(header):]
+        half = 5  # ceil(sqrt(53) / 2) + 1
+        self.assertEqual(255, pixels[(20 - half) * 64 + 30], "the top edge of the addition's box")
+        self.assertEqual(255, pixels[20 * 64 + 30 + half], "its right edge")
+        self.assertEqual(100, pixels[20 * 64 + 30], "the inside is the radar's")
+        self.assertEqual(0, pixels[(40 - 6) * 64 + 10], "the removal's box is black (half 6 for an area of 100)")
+        self.assertEqual(100, pixels[0], "far from both")
+
+    def test_a_region_that_is_not_significant_is_not_marked_and_the_edge_cuts_a_box(self):
+        plain = self.pgm()
+        self.assertEqual(plain, mark_change_regions(plain, [self.region(20, 30, 53, significant=False)]))
+        edge = mark_change_regions(plain, [self.region(1, 1, 60)])
+        self.assertEqual(len(plain), len(edge))
+        self.assertNotEqual(plain, edge)
 
 
 class SmsFeedTest(unittest.TestCase):

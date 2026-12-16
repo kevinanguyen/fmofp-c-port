@@ -195,6 +195,27 @@ def sar_pgm(image):
     return b"P5\n%d %d\n255\n" % (SAR_IMAGE_SIZE, SAR_IMAGE_SIZE) + bytes(pixels)
 
 
+def mark_change_regions(pgm, regions):
+    """The PGM with a box drawn round each significant change region (finishing plan C4: the radar finds them, nothing
+    marked them). The box is a square outline of the pixel value 255 for an ADDITION and 0 for a REMOVAL, a pixel wider
+    than the region's own extent (its area's square root), centred on the region's centroid and cut at the picture's edge.
+    The header and every other pixel are the radar's."""
+    header_length = len(pgm) - SAR_IMAGE_SIZE * SAR_IMAGE_SIZE
+    pixels = bytearray(pgm[header_length:])
+    for region in regions:
+        if not region["significant"]:
+            continue
+        half = max(2, int(math.ceil(math.sqrt(max(1, region["area"])) / 2.0)) + 1)
+        value = 0 if region["type"] == "REMOVAL" else 255
+        top, bottom = region["row"] - half, region["row"] + half
+        left, right = region["col"] - half, region["col"] + half
+        for r in range(max(0, top), min(SAR_IMAGE_SIZE - 1, bottom) + 1):
+            for c in range(max(0, left), min(SAR_IMAGE_SIZE - 1, right) + 1):
+                if r in (top, bottom) or c in (left, right):
+                    pixels[r * SAR_IMAGE_SIZE + c] = value
+    return pgm[:header_length] + bytes(pixels)
+
+
 def sar_corners_nm(image):
     """The footprint's corners in nautical miles east and north of the aircraft when the image was formed (the
     display's corner markers): top-left, top-right, bottom-right, bottom-left, the top being along the heading."""
@@ -418,6 +439,7 @@ class RadarFeed:
                                 "significant": bool(c.significant), "confidence": c.confidence,
                                 "log_ratio": c.log_ratio} for c in image.change]
             data["significant_changes"] = image.changes
+            data["image_data"] = mark_change_regions(data["image_data"], data["changes"])
         return data
 
     def sar_status_text(self):

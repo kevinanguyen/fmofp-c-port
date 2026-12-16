@@ -38,7 +38,7 @@ sections 2 (faults kept) and 12 (backlog), and the code.
 | C1 | ~~IFF: every track is UNKNOWN, so nothing is ever friendly~~ **Done 2026-12-15** (ICD v1.38): the plant's aircraft carry a transponder reply and the radars take a track's identity from it | 1 |
 | C2 | ~~Environmental control regulates nothing; the airframe judges no limit~~ **Done 2026-12-16** (ICD v1.40): the ECS's efforts steer the plant's cabin, and the ECS and airframe judge limits | 1 |
 | C3 | ~~Wind; an electrical load that depends on what is switched on; engine spool-up; afterburner fuel~~ **Done 2026-12-16** (ICD v1.41): the plant flies in a wind, its engines spool and burn afterburner fuel, its loads draw power | 1.5 |
-| C4 | Displays for data that has none: holographic weather page, autopilot bugs on the PFD, mission briefing texts, LRU table, recorder dump | 2 |
+| C4 | Displays for data that has none: holographic weather page, autopilot bugs on the PFD, mission briefing texts, LRU table, recorder dump. **Partly done 2026-12-16**: the SAR change regions are boxed on the MFD's SAR page (no ICD change); the other five are open | 2 |
 | C5 | ~~Third hydraulic system and oxygen pressure, whose EICAS rows read unknown~~ **Done 2026-12-15** (ICD v1.39): the plant's utility system and oxygen bottle fill SYS C and OXY PSI | 0.5 |
 
 ## D. Release
