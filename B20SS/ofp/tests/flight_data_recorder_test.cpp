@@ -234,4 +234,32 @@ TEST(FlightDataRecorderBuiltInTest, StaleInputDegradesButStaysHealthy) {
     EXPECT_FALSE(x.bit().failed);
 }
 
+TEST(FlightDataRecorder, ADumpGivesTheRingOldestFirstOnceAndNotAgainWhileItGoesOut) {
+    static FlightDataRecorder fdm;
+    static FdmRecords out;
+    ASSERT_EQ(Status::kOk, fdm.init());
+    EXPECT_FALSE(fdm.take_dump(out));
+    fdm.record(25, 30000.0, 450.0);
+    fdm.record(50, 30100.0, 455.0);
+    FdmCmd dump{};
+    dump.command = FdmCommand::DUMP;
+    dump.cmd_seq = 1;
+    fdm.command(dump, 100);
+    EXPECT_EQ(CmdStatus::ACCEPTED, fdm.status().fdm_cmd_status);
+    ASSERT_TRUE(fdm.take_dump(out));
+    EXPECT_FALSE(fdm.take_dump(out));
+    EXPECT_EQ(1U, out.dump_seq);
+    ASSERT_EQ(2U, out.record_count);
+    EXPECT_DOUBLE_EQ(25.0, out.record[0].frame);
+    EXPECT_DOUBLE_EQ(30100.0, out.record[1].altitude);
+    dump.cmd_seq = 2;
+    fdm.command(dump, 100 + kDumpMinFrames - 1);
+    EXPECT_EQ(CmdStatus::FAILED, fdm.status().fdm_cmd_status);
+    EXPECT_FALSE(fdm.take_dump(out));
+    dump.cmd_seq = 3;
+    fdm.command(dump, 100 + kDumpMinFrames);
+    ASSERT_TRUE(fdm.take_dump(out));
+    EXPECT_EQ(2U, out.dump_seq);
+}
+
 }  // namespace

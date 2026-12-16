@@ -1,8 +1,13 @@
 """The display feeds: bus words into what the Python displays draw. No Qt, no FMOFP imports."""
 
+import re
 import math
 import unittest
 
+from pathlib import Path
+
+from fmofp_bus.avionics import LRU_IDS
+from fmofp_bus.briefing import pack
 from fmofp_bus.icd import blocks as b
 from fmofp_bus.icd import messages as m
 from fmofp_bus.icd.enums import (AewcMode, Affiliation, ChangeType, ClearanceLevel, CountermeasuresState,
@@ -405,6 +410,19 @@ class FlightDataFeedTest(unittest.TestCase):
         self.terminal.put(self.flight_data(), age=2.5)
         self.assertEqual({}, self.feed.get_flight_data(), "stale data is no data")
         self.assertIn("(stale)", self.feed.status_text())
+
+    def test_autopilot_targets_are_the_engaged_ones_while_fresh(self):
+        """Finishing plan C4: what the PFD marks as bugs."""
+        terminal = FakeTerminal()
+        feed = FlightDataFeed(terminal)
+        self.assertEqual({}, feed.autopilot_targets())
+        status = m.FmsNavUpdateStatus(altitude=20000.0, heading=90.0, airspeed=450.0, altitude_engaged=True)
+        terminal.put(m.PfdAutopilot(payload=status))
+        self.assertEqual({"altitude": 20000.0}, feed.autopilot_targets())
+        status.route_engaged = True
+        self.assertEqual({"altitude": 20000.0, "route": True}, feed.autopilot_targets())
+        terminal.put(m.PfdAutopilot(payload=status), age=9.0)
+        self.assertEqual({}, feed.autopilot_targets())
 
     def test_tactical_status_from_the_fms_status_and_the_limited_bits(self):
         tactical = self.feed.get_tactical_status()
@@ -1186,6 +1204,26 @@ class UtilitiesFeedTest(unittest.TestCase):
         self.assertEqual({}, self.feed.hydraulics.get_status())
 
 
+class BriefingFeedTest(unittest.TestCase):
+    """The mission briefing's texts for the panel under the TSD (finishing plan C4)."""
+
+    def test_the_texts_and_the_panel(self):
+        terminal = FakeTerminal()
+        feed = SystemsFeed(terminal, clock=lambda: 1000.0)
+        self.assertIsNone(feed.briefing())
+        self.assertEqual("Mission briefing: no data", feed.briefing_text())
+        terminal.put_block(b.TsdMsnBrief, b.MsnBrief(), 1)
+        self.assertEqual("Mission briefing: empty", feed.briefing_text())
+        objective = b.MsnBriefObjective(**{f"text_{i}": w for i, w in enumerate(pack("Hold the bridge", 12))})
+        intel = b.MsnBriefIntelligence(**{f"text_{i}": w for i, w in enumerate(pack("SA-6 north", 12))},
+                                       **{f"key_{i}": w for i, w in enumerate(pack("threat", 4))})
+        terminal.put_block(b.TsdMsnBrief, b.MsnBrief(brief_seq=2, objective=[objective], intelligence=[intel]), 2)
+        self.assertEqual({"objectives": ["Hold the bridge"], "rules": [], "intelligence": [("threat", "SA-6 north")]},
+                         feed.briefing())
+        self.assertEqual("Mission briefing\nObjective 1: Hold the bridge\nIntelligence threat: SA-6 north",
+                         feed.briefing_text())
+
+
 class AvionicsFeedTest(unittest.TestCase):
     """The EICAS's BITS rows and the LRU summary from the avionics terminal (v1.20)."""
 
@@ -1220,6 +1258,29 @@ class AvionicsFeedTest(unittest.TestCase):
         self.assertEqual(([], {}), (self.feed.bit_results(), self.feed.avionics_data()))
         self.terminal.put(sample_avn_status(), age=5.0)
         self.assertEqual(([], {}), (self.feed.bit_results(), self.feed.avionics_data()))
+
+    def test_the_lru_table_names_every_slot(self):
+        """Finishing plan C4: the masks' slots named, the catalogue's first and then the scenario's."""
+        self.assertEqual([], self.feed.lru_table())
+        self.assertEqual("LRU table: no data", self.feed.lru_text())
+        status = sample_avn_status(overall=LruHealth.FAULT, faults=2, forced=1)
+        status.payload.lru_count = 12
+        status.payload.lru_fault_mask = 1 << 0
+        status.payload.lru_degraded_mask = 1 << 11
+        status.payload.lru_forced_mask = 1 << 0
+        self.terminal.put(status)
+        rows = self.feed.lru_table()
+        self.assertEqual(12, len(rows))
+        self.assertEqual(("FCC-1", "FAULT", True), rows[0])
+        self.assertEqual(("FMS-1", "OK", False), rows[1])
+        self.assertEqual(("SCENARIO-1", "DEGRADED", False), rows[11])
+        self.assertIn("FCC-1 FAULT (forced)", self.feed.lru_text())
+        self.assertEqual(3, len(self.feed.lru_text().splitlines()), "the title and two lines of six")
+
+    def test_the_lru_names_are_the_avionics_catalogue(self):
+        source = (Path(__file__).resolve().parents[2] / "ofp/partitions/avionics/src/avionics.cpp").read_text()
+        catalogue = source[source.index("kCatalogue = {{"):source.index("}};", source.index("kCatalogue = {{"))]
+        self.assertEqual(list(LRU_IDS), re.findall(r'\{"([A-Z0-9-]+)",', catalogue))
 
     def test_the_command_key_is_two_characters_a_word(self):
         fields = key_fields("flight_control_computer")

@@ -25,8 +25,9 @@ import threading
 import time
 
 from fmofp_bus.bus_view import SYNC_HZ, TERMINAL_NAMES, terminal_address, terminal_name
+from fmofp_bus.icd import blocks as b
 from fmofp_bus.icd import messages as m
-from fmofp_bus.icd.enums import DisplayMode
+from fmofp_bus.icd.enums import DisplayMode, FdmCommand
 from fmofp_cli import shortcuts, suites
 from fmofp_recorder import recorder
 from fmofp_scenario.engine import ScenarioEngine, describe
@@ -59,6 +60,7 @@ commands go through its command port):
                              in a child process against the built programs; 'test list' names them
   tables                     the recorder's tables (py -m fmofp_recorder) and their row counts
   table NAME [N]             the last N rows of a recorded table (10 by default)
+  fdr [N]                    the flight data recorder's ring, dumped over the bus: the last N records (10)
   help                       this text
   quit                       leave"""
 
@@ -127,6 +129,9 @@ def parse_field(cls, name, text):
     raise ValueError(f"{name}: cannot set a field of type {type(default).__name__}")
 
 
+FDR_TIMEOUT_S = 20.0  # a dump's 67 segments at 10 Hz take under 7 s of bus time
+
+
 class DebugCli:
     """The commands over a BusView (status) and a CommandClient (commands). `out` takes each output line."""
 
@@ -167,7 +172,7 @@ class DebugCli:
             return False
         handler = {"help": self.cmd_help, "?": self.cmd_help, "frame": self.cmd_frame, "terminals": self.cmd_terminals,
                    "status": self.cmd_status, "msgs": self.cmd_msgs, "msg": self.cmd_msg, "send": self.cmd_send,
-                   "scenario": self.cmd_scenario, "tables": self.cmd_tables, "table": self.cmd_table,
+                   "scenario": self.cmd_scenario, "tables": self.cmd_tables, "table": self.cmd_table, "fdr": self.cmd_fdr,
                    "do": self.cmd_do, "mode": self.cmd_mode, "test": self.cmd_test}.get(command)
         if handler is None:
             self.out(f"unknown command {words[0]!r}; 'help' lists them")
@@ -209,6 +214,29 @@ class DebugCli:
             self.out("  " + " | ".join(str(value) for value in row))
 
     # ---- status
+
+    def cmd_fdr(self, args):
+        """fdr [N]: asks the flight data recorder for its ring (FDM_CMD DUMP, v1.42) and prints the last N records."""
+        try:
+            count = int(args[0]) if args else 10
+        except ValueError:
+            raise CliError("usage: fdr [N]") from None
+        if not hasattr(self.view, "blocks"):
+            raise CliError("this view collects no blocks")
+        before = self.view.blocks.get(b.FdmRecords)
+        previous = None if before is None else before[0].dump_seq
+        self.send_message(m.FdmCmd(command=FdmCommand.DUMP))
+        deadline = time.monotonic() + FDR_TIMEOUT_S
+        while time.monotonic() < deadline:
+            entry = self.view.blocks.get(b.FdmRecords)
+            if entry is not None and entry[0].dump_seq != previous:
+                records = entry[0].record
+                self.out(f"flight data recorder dump {entry[0].dump_seq}: {len(records)} records")
+                for r in records[max(0, len(records) - count):]:
+                    self.out(f"  t {r.frame / 50.0:9.1f} s  altitude {r.altitude:7.0f} ft  airspeed {r.airspeed:6.1f} kt")
+                return
+            time.sleep(0.05)
+        raise CliError("no dump arrived: is the flight data recorder (RT 23) flying, and was a dump not just taken?")
 
     def cmd_help(self, args):
         self.out(HELP)

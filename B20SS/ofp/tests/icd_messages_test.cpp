@@ -16,7 +16,7 @@ using namespace fmofp::icd;  // NOLINT: test
 
 TEST(IcdVersion, MatchesTheDocument) {
     EXPECT_EQ(1, kIcdMajor);
-    EXPECT_EQ(41, kIcdMinor);
+    EXPECT_EQ(42, kIcdMinor);
 }
 
 TEST(FcsAttitude, ConstantsMatchTheIcd) {
@@ -180,8 +180,8 @@ TEST(MessageTable, NoTwoMessagesShareAnAddress) {
             EXPECT_FALSE(clash) << a.id << " and " << b.id;
         }
     }
-    EXPECT_EQ(172U, kMessages.size());
-    EXPECT_EQ(62U, kRelays.size());
+    EXPECT_EQ(173U, kMessages.size());
+    EXPECT_EQ(63U, kRelays.size());
 }
 
 }  // namespace

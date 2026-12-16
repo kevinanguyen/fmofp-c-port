@@ -63,6 +63,7 @@ py -m fmofp_cli -c terminals -c "status radar"
 | `test list` / `test SUITE ...` | the port's tests for upstream's nine suites (by name or number 1-9) and the rest, in a child process |
 | `scenario load FILE`, `events`, `start [speed]`, `stop`, `status` | a scenario run from the prompt |
 | `tables`, `table NAME [N]` | the recorder's tables |
+| `fdr [N]` | the flight data recorder's ring, dumped over the bus: the last N records |
 | `help`, `quit` | |
 
 A command's acknowledgement (`OK, queued at frame ... (cmd_seq 101)`) means the controller queued it; whether the

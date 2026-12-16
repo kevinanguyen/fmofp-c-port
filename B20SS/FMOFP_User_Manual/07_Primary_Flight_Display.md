@@ -30,6 +30,10 @@ envelope warnings.
 | G and AoA | the FMS's g and angle of attack against the flight mode's limits |
 | Envelope warnings | the bits of `BCAST_FMS_ATTITUDE_STATUS`: BANK_ANGLE, PITCH_ANGLE, ROLL_RATE, PITCH_RATE, YAW_RATE |
 
+**Autopilot bugs.** While a target is engaged, a triangle marks it on the altitude tape, the airspeed tape and the
+heading strip, with its value; a target beyond the tape sits at its end. An engaged vertical speed is written under
+the altitude tape, and `RTE` beside the heading means the flight plan is being followed.
+
 ## 7.3 Invalid data
 
 A field the bus does not vouch for (its SSM not NORMAL, or no message for two seconds) is crossed out in amber by the

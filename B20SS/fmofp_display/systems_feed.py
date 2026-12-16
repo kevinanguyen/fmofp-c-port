@@ -80,6 +80,8 @@ import time
 from types import SimpleNamespace
 
 from fmofp_bus import cas_alerts
+from fmofp_bus.avionics import LRU_IDS
+from fmofp_bus.briefing import unpack
 from fmofp_bus.icd import blocks as b
 from fmofp_bus.icd import messages as m
 from fmofp_bus.icd.enums import Ssm
@@ -112,6 +114,14 @@ LIMITS = (
 
 def _valid(ssm):
     return ssm == Ssm.NORMAL
+
+
+BRIEF_STALE_S = 15.0  # the briefing is republished every 300 frames (6 s)
+
+
+def _text(record, prefix, words):
+    """The text in prefix_0 ... prefix_n (the packing of MSN_BRIEF_CMD)."""
+    return unpack([getattr(record, f"{prefix}_{i}") for i in range(words)])
 
 
 class TerrainClearance:
@@ -632,6 +642,29 @@ class SystemsFeed:
                 "forced_count": p.forced_count, "post_complete": p.post_complete, "ibit_runs": p.ibit_runs,
                 "ibit_pass": p.ibit_pass, "ibit_fail": p.ibit_fail, "ibit_abort": p.ibit_abort}
 
+    def lru_table(self):
+        """The avionics terminal's LRU table from the relayed AVN_STATUS, one (id, health, forced) a slot: FAULT or
+        DEGRADED from the slot masks, else OK; empty while the status is stale or has no bus health report behind it."""
+        message = self.terminal.fresh(m.EicasAvnStatus, self.stale_after_s)
+        if message is None or not message.payload.bus_health_valid:
+            return []
+        p = message.payload
+        rows = []
+        for slot in range(p.lru_count):
+            name = LRU_IDS[slot] if slot < len(LRU_IDS) else f"SCENARIO-{slot - len(LRU_IDS) + 1}"
+            health = ("FAULT" if p.lru_fault_mask >> slot & 1
+                      else "DEGRADED" if p.lru_degraded_mask >> slot & 1 else "OK")
+            rows.append((name, health, bool(p.lru_forced_mask >> slot & 1)))
+        return rows
+
+    def lru_text(self):
+        """The LRU table as the panel under the EICAS prints it, six entries a line."""
+        rows = self.lru_table()
+        if not rows:
+            return "LRU table: no data"
+        cells = [f"{name} {health}{' (forced)' if forced else ''}" for name, health, forced in rows]
+        return "LRU table\n" + "\n".join("   ".join(cells[i:i + 6]) for i in range(0, len(cells), 6))
+
     def bit_results(self):
         """The EICAS's BITS rows (v1.20): "<id>: <status>" for each self test of bitsConfig.xml, the status the
         worst of its three components' (FAIL over ABORT over PASS), from the relayed AVN_STATUS once the power-on
@@ -648,6 +681,27 @@ class SystemsFeed:
             status = next((s for s in ("FAIL", "ABORT", "PENDING") if s in names), "PASS")
             rows.append(f"{test_id}: {status}")
         return rows
+
+    def briefing(self):
+        """The mission briefing's texts from the MSN_BRIEF relayed to the TSD (v1.42): {"objectives": [...],
+        "rules": [...], "intelligence": [(key, value), ...]}; None while no briefing is heard. The mission computer
+        republishes it every 300 frames, so it goes stale only when that stops."""
+        block, _, age = self.terminal.latest_block(b.TsdMsnBrief)
+        if block is None or age is None or age > BRIEF_STALE_S:
+            return None
+        return {"objectives": [_text(r, "text", 12) for r in block.objective],
+                "rules": [_text(r, "text", 12) for r in block.roe],
+                "intelligence": [(_text(r, "key", 4), _text(r, "text", 12)) for r in block.intelligence]}
+
+    def briefing_text(self):
+        """The briefing as the panel under the TSD prints it."""
+        brief = self.briefing()
+        if brief is None:
+            return "Mission briefing: no data"
+        lines = [f"Objective {i}: {text}" for i, text in enumerate(brief["objectives"], 1)]
+        lines += [f"Rule {i}: {text}" for i, text in enumerate(brief["rules"], 1)]
+        lines += [f"Intelligence {key}: {value}" for key, value in brief["intelligence"]]
+        return "\n".join(["Mission briefing"] + lines) if lines else "Mission briefing: empty"
 
     def fused_tracks(self):
         """RadarDataFusion.get_fused_tracks(): the tracks of the last fused tracks block the bus delivered whole, while

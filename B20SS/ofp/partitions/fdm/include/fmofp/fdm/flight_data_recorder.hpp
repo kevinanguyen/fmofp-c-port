@@ -8,6 +8,7 @@
 #include <fmofp/bus/built_in_test.hpp>
 #include <fmofp/bus/remote_terminal.hpp>
 #include <fmofp/bus/status.hpp>
+#include <fmofp/icd/blocks.hpp>
 #include <fmofp/icd/messages.hpp>
 
 // The flight data monitoring terminal's logic (RT 23), ported from
@@ -26,6 +27,7 @@ constexpr std::size_t kRingCapacity = 512;
 constexpr std::uint32_t kRecordFrames = 25;           // the loop's 2 Hz: a record every 25 frames
 constexpr std::uint32_t kFlightDataStaleFrames = 15;  // BCAST_FMS_FLIGHT_DATA is 10 Hz: three periods
 constexpr std::uint32_t kSelfTestFrames = 10;
+constexpr std::uint32_t kDumpMinFrames = 340;  // the ring's 67 segments at 10 Hz take 335
 constexpr std::size_t kRecorderCount = 2;
 constexpr std::size_t kSlotCount = 2;
 constexpr std::size_t kMaxParameters = 3;
@@ -75,6 +77,8 @@ public:
     void record(std::uint32_t frame, double altitude_ft, double airspeed_kt) noexcept;
     // eject_storage(slot): true when the slot held a card (now out); false when it did not.
     bool eject_storage(std::uint8_t slot) noexcept;
+    // True once per accepted DUMP: the ring, oldest first, is then in `out`.
+    [[nodiscard]] bool take_dump(icd::FdmRecords& out) noexcept;
 
     // Commands, each applied only when its cmd_seq is new (ICD README section 5).
     void command_mode(const icd::FdmModeCmd& cmd) noexcept;
@@ -112,6 +116,10 @@ private:
     std::uint32_t self_test_started_{0};
     bool self_test_running_{false};
     bus::BuiltInTest bit_{};
+    bool dump_due_{false};
+    bool dumped_{false};
+    std::uint32_t dump_frame_{0};
+    std::uint8_t dump_seq_{0};
     bus::CommandSequence mode_seq_{};
     bus::CommandSequence cmd_seq_{};
 };

@@ -32,6 +32,10 @@ Status FlightDataRecorder::init() noexcept {
     self_test_started_ = 0;
     self_test_running_ = false;
     bit_.reset();
+    dump_due_ = false;
+    dumped_ = false;
+    dump_frame_ = 0;
+    dump_seq_ = 0;
     mode_seq_ = bus::CommandSequence{};
     cmd_seq_ = bus::CommandSequence{};
     fill_status(0);
@@ -78,6 +82,23 @@ bool FlightDataRecorder::eject_storage(std::uint8_t slot) noexcept {
         return false;  // "No storage card in slot"
     }
     slot_present_[static_cast<std::size_t>(slot - 1)] = false;
+    return true;
+}
+
+bool FlightDataRecorder::take_dump(icd::FdmRecords& out) noexcept {
+    if (!dump_due_) {
+        return false;
+    }
+    dump_due_ = false;
+    dump_seq_ = static_cast<std::uint8_t>(dump_seq_ == 255U ? 1U : dump_seq_ + 1U);
+    out.dump_seq = dump_seq_;
+    out.record_count = static_cast<std::uint16_t>(held_);
+    for (std::size_t i = 0; i < held_; ++i) {
+        const Record r = record_at(i);
+        out.record[i].frame = static_cast<double>(r.frame);
+        out.record[i].altitude = r.altitude_ft;
+        out.record[i].airspeed = r.airspeed_kt;
+    }
     return true;
 }
 
@@ -159,6 +180,15 @@ void FlightDataRecorder::command(const icd::FdmCmd& cmd, std::uint32_t frame) no
                 cmd_status_ = icd::CmdStatus::REJECTED_INVALID;
             } else if (!eject_storage(cmd.slot)) {
                 cmd_status_ = icd::CmdStatus::FAILED;  // no card in the slot
+            }
+            break;
+        case icd::FdmCommand::DUMP:
+            if (dumped_ && frame - dump_frame_ < kDumpMinFrames) {
+                cmd_status_ = icd::CmdStatus::FAILED;  // the last dump is still going out
+            } else {
+                dumped_ = true;
+                dump_due_ = true;
+                dump_frame_ = frame;
             }
             break;
         case icd::FdmCommand::NONE:

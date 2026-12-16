@@ -664,6 +664,9 @@ void MissionComputer::command_briefing(const icd::MsnBriefCmd& cmd) noexcept {
     }
     status_.last_brief_cmd_seq = cmd.cmd_seq;
     brief_status_ = briefing_.apply(cmd);
+    if (brief_status_ == icd::CmdStatus::ACCEPTED) {
+        brief_dirty_ = true;
+    }
     fill_status();
 }
 
@@ -690,6 +693,10 @@ Status MissionComputer::init() noexcept {
     last_plan_frame_ = 0;
     plan_published_once_ = false;
     plan_seq_ = 0;
+    brief_dirty_ = false;
+    brief_published_once_ = false;
+    last_brief_frame_ = 0;
+    brief_seq_number_ = 0;
     self_test_started_ = 0;
     self_test_running_ = false;
     bit_.reset();
@@ -700,6 +707,8 @@ Status MissionComputer::init() noexcept {
     fill_plan();
     plan_ready_ = true;  // the first plan (an empty route) goes out at once
     plan_dirty_ = false;
+    fill_brief();
+    brief_ready_ = true;  // and the empty briefing
     return Status::kOk;
 }
 
@@ -775,6 +784,13 @@ void MissionComputer::step(const icd::BcastFmsFlightData* flight, std::uint32_t 
         plan_ready_ = true;
         plan_dirty_ = false;
     }
+    const std::uint32_t brief_since = frame - last_brief_frame_;
+    const bool brief_changed = brief_dirty_ && (!brief_published_once_ || brief_since >= kBriefMinFrames);
+    if (!brief_ready_ && (brief_changed || brief_since >= kBriefRefreshFrames)) {
+        fill_brief();
+        brief_ready_ = true;
+        brief_dirty_ = false;
+    }
 
     // The only input is the FMS's flight data, another partition's validity: nothing to watch, only what this
     // partition computes from it.
@@ -796,6 +812,16 @@ bool MissionComputer::known_answer_test() noexcept {
     const NameWords words = pack_name(name);
     const bool names = words[0] == 0x5447U && words[1] == 0x542DU && same_name(unpack_name(words), name);
     return equator && north && names;
+}
+
+bool MissionComputer::take_brief_update() noexcept {
+    if (!brief_ready_) {
+        return false;
+    }
+    brief_ready_ = false;
+    brief_published_once_ = true;
+    last_brief_frame_ = frame_;
+    return true;
 }
 
 bool MissionComputer::take_plan_update() noexcept {
@@ -975,6 +1001,56 @@ void MissionComputer::fill_status() noexcept {
     // The navigation display's range scale (MSN_STATUS.nav_range). It is vouched for only while the
     // mission computer is running; 0 tells the display that no scale is vouched for, and it draws no ring.
     status_.nav_range = running ? nav_display_range(status_.route_active, status_.distance_to_next) : kNavRangeNone;
+}
+
+namespace {
+
+// Two characters a word, the first in the high byte, 0 padding (the packing of MSN_BRIEF_CMD).
+template <std::size_t Chars>
+std::uint16_t packed_word(const std::array<char, Chars>& chars, std::size_t length, std::size_t word) noexcept {
+    std::uint16_t out = 0;
+    for (std::size_t i = 0; i < 2; ++i) {
+        const std::size_t at = 2 * word + i;
+        const unsigned byte = at < length && at < Chars ? static_cast<unsigned char>(chars[at]) : 0U;
+        out = static_cast<std::uint16_t>((static_cast<unsigned>(out) << 8U) | byte);
+    }
+    return out;
+}
+
+template <typename Record>
+void put_text(Record& r, const BriefingText& text) noexcept {
+    const std::array<std::uint16_t*, kBriefingTextWords> words = {&r.text_0, &r.text_1, &r.text_2,  &r.text_3,
+                                                                  &r.text_4, &r.text_5, &r.text_6,  &r.text_7,
+                                                                  &r.text_8, &r.text_9, &r.text_10, &r.text_11};
+    for (std::size_t w = 0; w < kBriefingTextWords; ++w) {
+        *words[w] = packed_word(text.chars, text.length, w);
+    }
+}
+
+}  // namespace
+
+void MissionComputer::fill_brief() noexcept {
+    brief_ = icd::MsnBrief{};
+    brief_seq_number_ = static_cast<std::uint8_t>(brief_seq_number_ == 255U ? 1U : brief_seq_number_ + 1U);
+    brief_.brief_seq = brief_seq_number_;
+    brief_.objective_count = static_cast<std::uint16_t>(briefing_.objective_count());
+    brief_.roe_count = static_cast<std::uint16_t>(briefing_.roe_count());
+    brief_.intelligence_count = static_cast<std::uint16_t>(briefing_.intelligence_count());
+    for (std::size_t i = 0; i < briefing_.objective_count(); ++i) {
+        put_text(brief_.objective[i], briefing_.objective(i));
+    }
+    for (std::size_t i = 0; i < briefing_.roe_count(); ++i) {
+        put_text(brief_.roe[i], briefing_.roe(i));
+    }
+    for (std::size_t i = 0; i < briefing_.intelligence_count(); ++i) {
+        const IntelligenceItem& item = briefing_.intelligence(i);
+        auto& r = brief_.intelligence[i];
+        r.key_0 = packed_word(item.key, item.key_length, 0);
+        r.key_1 = packed_word(item.key, item.key_length, 1);
+        r.key_2 = packed_word(item.key, item.key_length, 2);
+        r.key_3 = packed_word(item.key, item.key_length, 3);
+        put_text(r, item.value);
+    }
 }
 
 void MissionComputer::fill_plan() noexcept {

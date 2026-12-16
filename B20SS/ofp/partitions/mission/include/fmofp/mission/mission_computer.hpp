@@ -56,6 +56,10 @@ constexpr std::uint32_t kAutopilotStaleFrames = 30;   // MSN_AUTOPILOT is 5 Hz: 
 // a change, and every kPlanRefreshFrames while a route is being flown (its ETEs move).
 constexpr std::uint32_t kPlanMinFrames = 75;
 constexpr std::uint32_t kPlanRefreshFrames = 150;
+// The briefing block (v1.42): eleven segments at 10 Hz take 55 frames. Republished no sooner than kBriefMinFrames
+// after a change, and every kBriefRefreshFrames so that a display started late hears it.
+constexpr std::uint32_t kBriefMinFrames = 75;
+constexpr std::uint32_t kBriefRefreshFrames = 300;
 constexpr std::uint32_t kSelfTestFrames = 10;
 
 using Name = std::array<char, kNameChars>;
@@ -302,6 +306,9 @@ public:
     [[nodiscard]] const icd::MsnPlan& plan() const noexcept { return plan_; }
     // True once per plan publication due: the caller then encodes plan() into the block.
     [[nodiscard]] bool take_plan_update() noexcept;
+    [[nodiscard]] const icd::MsnBrief& brief() const noexcept { return brief_; }
+    // True once per briefing publication due: the caller then encodes brief() into the block.
+    [[nodiscard]] bool take_brief_update() noexcept;
     [[nodiscard]] icd::TerminalState state() const noexcept { return status_.state; }
     [[nodiscard]] icd::MissionPhase phase() const noexcept { return phase_; }
     [[nodiscard]] bus::BitWord bit() const noexcept { return bit_.word(); }
@@ -317,10 +324,17 @@ public:
 private:
     void fill_status() noexcept;
     void fill_plan() noexcept;
+    void fill_brief() noexcept;
     void changed() noexcept { plan_dirty_ = true; }
 
     icd::MsnStatus status_{};
     icd::MsnPlan plan_{};
+    icd::MsnBrief brief_{};
+    bool brief_dirty_{true};
+    bool brief_ready_{false};
+    bool brief_published_once_{false};
+    std::uint32_t last_brief_frame_{0};
+    std::uint8_t brief_seq_number_{0};
     RouteManager route_{};
     Targeting targeting_{};
     OrderOfBattle oob_{};

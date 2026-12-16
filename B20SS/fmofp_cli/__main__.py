@@ -12,11 +12,11 @@ started with --no-command-port (status only, and only while nobody else holds th
 import argparse
 import sys
 
-from fmofp_bus.bus_view import BusView
 from fmofp_bus.command_port import CommandClient
 from fmofp_bus.rt_process import COMMAND_PORT_OFFSET, DEFAULT_PORT_BASE, MONITOR_PORT_OFFSET
 from fmofp_bus.status import Status
 from fmofp_cli.cli import DebugCli
+from fmofp_recorder.view import RecordingView
 
 
 def no_bus(view, args):
@@ -46,7 +46,7 @@ def main(argv=None):
                         help="the C++ build `test` runs against (default: the demo's, the optimised one when built)")
     args = parser.parse_args(argv)
 
-    view = BusView(args.port_base, subscribe=not args.fixed_monitor)
+    view = RecordingView(args.port_base, subscribe=not args.fixed_monitor)  # a BusView that collects blocks too
     client = CommandClient(args.port_base)
     if view.open() != Status.OK:
         if args.fixed_monitor:

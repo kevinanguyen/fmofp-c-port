@@ -12,6 +12,8 @@ import unittest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 try:
+    from PyQt6.QtCore import QRectF
+    from PyQt6.QtGui import QImage, QPainter
     from PyQt6.QtWidgets import QApplication
     HAVE_QT = True
 except ImportError:  # pragma: no cover - depends on the machine
@@ -20,7 +22,7 @@ except ImportError:  # pragma: no cover - depends on the machine
 from fmofp_bus.icd import blocks as b
 from fmofp_bus.icd import messages as m
 from fmofp_bus.icd.enums import (FmsFlightMode, MasterArm, Ssm, StoreKind, StoreState, TargetingMode, TerminalState,
-                                 WeaponsState)
+                                 WeaponsState, WeatherMode)
 from fmofp_bus.tests.test_display_feeds import (FakeTerminal, flight_payload, sample_aewc, sample_elevation, sample_link,
                                                 sample_mission_status, sample_plan, sample_rwr_contacts, sample_tracks)
 from fmofp_display import holographic as h
@@ -347,6 +349,38 @@ class ThemedWindowsTest(unittest.TestCase):
             self.qt.processEvents()
             self.assertGreater(lit_pixels(mfd.grab().toImage()), 0, page)
             self.assertFalse(mfd._paint_error, page)
+        window.timer.stop()
+        window.close()
+
+    def test_the_weather_page_draws_the_radars_own_picture(self):
+        """Finishing plan C4: the page had been crossed out. With the radar heard the radar window's display is drawn
+        into it; with the radar silent the page says there is no data."""
+        self.app.apply_theme("modern")
+        terminal = full_mfd_terminal()
+        terminal.rt, terminal.state, terminal.syncs = 13, TerminalState.NORMAL, 0
+        terminal.take_mode_request = lambda: None
+        window = self.app.HolographicMfdWindow(terminal)
+        window.resize(900, 700)
+        window.show()
+        window.tick()
+        canvas = QImage(600, 400, QImage.Format.Format_ARGB32)
+
+        def draw():
+            painter = QPainter(canvas)
+            try:
+                return window.mfd.weather_picture.draw(painter, QRectF(0.0, 0.0, 600.0, 400.0))
+            finally:
+                painter.end()
+
+        terminal.put(m.BcastRdrWxStatus(payload=m.RdrWxStatus(state=TerminalState.NORMAL, mode=WeatherMode.SURVEILLANCE)))
+        window.tick()
+        self.assertTrue(draw())
+        self.assertEqual("SURVEILLANCE", window.mfd.weather_picture._mode_name)
+        self.assertGreater(lit_pixels(canvas), 0, "the display's own rings and labels")
+        quiet = StubTerminal()
+        quiet.rt = 13
+        window.mfd.weather_picture.terminal = quiet
+        self.assertFalse(draw(), "a silent radar: nothing drawn, the page is crossed out")
         window.timer.stop()
         window.close()
 

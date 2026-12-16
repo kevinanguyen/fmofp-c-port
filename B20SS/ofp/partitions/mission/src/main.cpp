@@ -128,6 +128,23 @@ void publish_plan(const bus::RemoteTerminal& terminal, bus::BlockPublisher& bloc
     (void)block.publish(terminal, icd::MsnPlan::kSegmentSubaddress, g_plan_payload.data(), length);
 }
 
+std::array<bus::Word, icd::MsnBrief::kMaxPayloadWords> g_brief_payload{};
+std::array<bus::Word, icd::MsnBrief::kMaxPayloadWords> g_brief_storage{};
+
+Status init_brief_block(bus::BlockPublisher& block) {
+    return block.init(g_brief_storage.data(), static_cast<std::uint16_t>(g_brief_storage.size()));
+}
+
+void publish_brief(const bus::RemoteTerminal& terminal, bus::BlockPublisher& block) {
+    std::uint16_t length = 0;
+    const Status s = g_mission.brief().encode(g_brief_payload.data(), static_cast<std::uint16_t>(g_brief_payload.size()),
+                                              length);
+    if (s != Status::kOk && s != Status::kClamped) {
+        return;
+    }
+    (void)block.publish(terminal, icd::MsnBrief::kSegmentSubaddress, g_brief_payload.data(), length);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -167,6 +184,15 @@ int main(int argc, char** argv) {
         publish_plan(terminal, plan_block);
     }
     (void)plan_block.serve(terminal, icd::MsnPlan::kDescriptorSubaddress, icd::MsnPlan::kSegmentSubaddress);
+    bus::BlockPublisher brief_block;
+    if (init_brief_block(brief_block) != Status::kOk) {
+        std::fprintf(stderr, "mission: brief block init failed\n");
+        return 1;
+    }
+    if (g_mission.take_brief_update()) {
+        publish_brief(terminal, brief_block);
+    }
+    (void)brief_block.serve(terminal, icd::MsnBrief::kDescriptorSubaddress, icd::MsnBrief::kSegmentSubaddress);
     (void)load_outputs(terminal, g_mission, 0, process.link_failed());
     if (!o.quiet) {
         std::printf("mission: RT %u on 127.0.0.1:%u\n", kRt, static_cast<unsigned>(o.rt.port_base + kRt));
@@ -193,6 +219,13 @@ int main(int argc, char** argv) {
                     publish_plan(terminal, plan_block);
                 }
                 (void)plan_block.serve(terminal, icd::MsnPlan::kDescriptorSubaddress, icd::MsnPlan::kSegmentSubaddress);
+                brief_block = bus::BlockPublisher{};
+                (void)init_brief_block(brief_block);
+                if (g_mission.take_brief_update()) {
+                    publish_brief(terminal, brief_block);
+                }
+                (void)brief_block.serve(terminal, icd::MsnBrief::kDescriptorSubaddress,
+                                        icd::MsnBrief::kSegmentSubaddress);
                 (void)load_outputs(terminal, g_mission, 0, process.link_failed());
             }
             continue;
@@ -226,6 +259,10 @@ int main(int argc, char** argv) {
             ++plans;
         }
         (void)plan_block.serve(terminal, icd::MsnPlan::kDescriptorSubaddress, icd::MsnPlan::kSegmentSubaddress);
+        if (g_mission.take_brief_update()) {
+            publish_brief(terminal, brief_block);
+        }
+        (void)brief_block.serve(terminal, icd::MsnBrief::kDescriptorSubaddress, icd::MsnBrief::kSegmentSubaddress);
         terminal.set_subsystem_flag(g_mission.state() == icd::TerminalState::DEGRADED);
         (void)load_outputs(terminal, g_mission, sync, process.link_failed());
 

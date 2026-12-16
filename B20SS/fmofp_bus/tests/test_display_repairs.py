@@ -186,6 +186,48 @@ class DisplayRepairsTest(unittest.TestCase):
             window.close()
             self.app_module.uninstall_system_sources()
 
+    # ---- the PFD's autopilot bugs (finishing plan C4) --------------------------------------------------------
+
+    def test_the_pfd_marks_the_engaged_targets_only(self):
+        terminal = StubTerminal()
+        terminal.rt = 11
+        window = self.app_module.PfdWindow(terminal, FlightDataFeed(terminal))
+        try:
+            window.resize(900, 700)
+            window.show()
+            terminal.put(m.BcastFmsFlightData(payload=flight_payload(altitude=10000.0, airspeed=420.0, heading=350.0)))
+            window.pfd.update_flight_data()
+            self.app.processEvents()
+            pfd = window.pfd
+
+            def texts(draw):
+                image = QImage(pfd.width(), pfd.height(), QImage.Format.Format_ARGB32)
+                painter = QPainter(image)
+                recorder = Recorder(painter)
+                draw(recorder)
+                painter.end()
+                return {text: where for where, text in recorder.texts}
+
+            self.assertNotIn("VS +1500", texts(pfd.draw_altitude_tape))
+            self.assertNotIn("010 RTE", texts(pfd.draw_heading_indicator), "nothing engaged: no heading bug")
+            terminal.put(m.PfdAutopilot(payload=m.FmsNavUpdateStatus(
+                altitude_engaged=True, altitude=10200.0, airspeed_engaged=True, airspeed=900.0,
+                heading_engaged=True, heading=10.0, vertical_speed_engaged=True, vertical_speed=1500.0,
+                route_engaged=True)))
+            altitude = texts(pfd.draw_altitude_tape)
+            self.assertIn("10200", altitude)
+            self.assertIn("VS +1500", altitude)
+            tape_y = pfd.height() / 2
+            self.assertAlmostEqual(tape_y + 2 * 24 - 8, altitude["10200"].y(), msg="beside the tape's 10200 label")
+            speed = texts(pfd.draw_airspeed_tape)
+            self.assertAlmostEqual(tape_y + 5 * 24 - 8, speed["900"].y(), msg="off the tape: held at its end")
+            heading = texts(pfd.draw_heading_indicator)
+            self.assertIn("010 RTE", heading)
+            self.assertGreater(heading["010 RTE"].x(), pfd.width() / 2, "20 degrees right of 350, across north")
+        finally:
+            window.close()
+            self.app_module.uninstall_system_sources()
+
     def test_the_mach_painter_moves_only_the_mach_text(self):
         from fmofp_display.display_repairs import _MachMovingPainter
         calls = []

@@ -118,6 +118,20 @@ class FlightDataFeed:
                                      "max_climb_rate_fpm": e.max_climb_rate, "energy_advantage": e.energy_advantage}
         return out
 
+    def autopilot_targets(self):
+        """The engaged targets of the FMS's autopilot status (PFD_AUTOPILOT, v1.42): any of altitude (ft), airspeed
+        (kt), heading (deg), vertical_speed (ft/min), and `route` (True while the flight plan is followed); empty while
+        nothing is engaged or the status is stale."""
+        message = self.terminal.fresh(m.PfdAutopilot, self.stale_after_s)
+        if message is None:
+            return {}
+        p = message.payload
+        out = {name: getattr(p, name) for name in ("altitude", "airspeed", "heading", "vertical_speed")
+               if getattr(p, name + "_engaged")}
+        if p.route_engaged:
+            out["route"] = True
+        return out
+
     def status_text(self):
         message, age = self.terminal.latest(m.BcastFmsFlightData)
         if message is None:

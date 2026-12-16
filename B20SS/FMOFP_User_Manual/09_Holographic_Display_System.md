@@ -35,7 +35,7 @@ carry.
 - The mode line is the FMS's flight mode; the status corner says `FMS OK` or `NO FMS`.
 - The fuel state is the engine computer's total as a percent of the three tanks; `--` while it is silent.
 - The threat ring is the radar warning receiver's most urgent hostile contact, at its bearing relative to the nose.
-- The tapes' target bugs sit on the present value: no autopilot target reaches the PFD.
+- The altitude and airspeed tapes show a bug at an engaged autopilot target; otherwise the bug sits, hidden, on the present value.
 - The bus's DAY/NIGHT/NVG command is kept but not applied: the holographic displays have no lighting modes.
 
 ## 9.4 The holographic MFD
@@ -51,8 +51,8 @@ Pages: TACTICAL, NAVIGATION, SYSTEMS, COMMUNICATIONS, WEAPONS, RADAR (its own bu
   the frozen file changes so that a value is not found, the display refuses to build rather than show a fixed value.
 - **Missing**: the INS reads `INS: NOT CARRIED`; the encryption and IFF rows are gone; the navigation page's terrain
   is the terrain-following radar's profile, crossed out without one.
-- **The RADAR page is crossed out** (`NOT FED: SEE THE RADAR WINDOW`): the embedded holographic weather display has no
-  bus feed. The radar window draws the weather.
+- **The RADAR page** draws the weather radar's picture, the same display the radar window uses, and reads
+  `NO WEATHER DATA` while the radar is not heard.
 
 ## 9.5 Tests
 

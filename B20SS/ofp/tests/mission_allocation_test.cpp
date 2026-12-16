@@ -190,4 +190,28 @@ TEST(MissionBriefing, ObjectivesAndRulesAreListsAndIntelligenceADictionary) {
     EXPECT_EQ(0U, mc.briefing().roe_count());
 }
 
+TEST(MissionBriefing, TheBlockCarriesTheTextsAndGoesOutOnChangeAndOnRefresh) {
+    mission::MissionComputer mc;
+    ASSERT_EQ(Status::kOk, mc.init());
+    EXPECT_TRUE(mc.take_brief_update());  // the empty briefing goes out at once
+    EXPECT_FALSE(mc.take_brief_update());
+    mc.step(nullptr, 100);
+    mc.command_briefing(brief(icd::BriefingCommand::ADD_OBJECTIVE, 1, "Hold the bridge"));
+    mc.command_briefing(brief(icd::BriefingCommand::UPDATE_INTELLIGENCE, 2, "SA-6", "threat"));
+    mc.step(nullptr, 101);
+    ASSERT_TRUE(mc.take_brief_update());
+    EXPECT_EQ(1U, mc.brief().objective_count);
+    EXPECT_EQ(0U, mc.brief().roe_count);
+    EXPECT_EQ(1U, mc.brief().intelligence_count);
+    EXPECT_EQ(('H' << 8) | 'o', mc.brief().objective[0].text_0);
+    EXPECT_EQ(('t' << 8) | 'h', mc.brief().intelligence[0].key_0);
+    EXPECT_EQ(('S' << 8) | 'A', mc.brief().intelligence[0].text_0);
+    const std::uint8_t seq = mc.brief().brief_seq;
+    mc.step(nullptr, 101 + mission::kBriefRefreshFrames - 1);
+    EXPECT_FALSE(mc.take_brief_update());
+    mc.step(nullptr, 101 + mission::kBriefRefreshFrames);
+    ASSERT_TRUE(mc.take_brief_update());
+    EXPECT_NE(seq, mc.brief().brief_seq);
+}
+
 }  // namespace

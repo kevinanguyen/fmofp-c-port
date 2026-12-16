@@ -1,4 +1,5 @@
-"""Four faults of the frozen display classes, repaired from the port's side (finishing plan B6).
+"""Four faults of the frozen display classes, repaired from the port's side (finishing plan B6), and the PFD's
+autopilot bugs (finishing plan C4).
 
 The frozen files stay as they are (CLAUDE.md section 0.5): each repair is a subclass the window factories build in
 place of the frozen class, with the same constructor and the same pictures wherever the fault does not reach.
@@ -18,6 +19,7 @@ place of the frozen class, with the same constructor and the same pictures where
 import re
 
 from PyQt6.QtCore import QPointF, QRectF, Qt
+from PyQt6.QtGui import QPainterPath
 
 _classes = {}
 
@@ -49,6 +51,26 @@ class _MachMovingPainter:
         return self._painter.drawText(*args)
 
 
+_TICK = 24.0  # the frozen tapes' tick spacing: 0.8 of their 30 high box
+
+
+def _clamp(ticks, limit):
+    """A bug beyond the tape's ticks sits at its end."""
+    return max(-limit, min(limit, ticks))
+
+
+def _tape_bug(painter, x, y, point, text, color):
+    """A triangle whose tip is at (x, y), pointing right (point 1) or left (-1), with its value beside it."""
+    path = QPainterPath()
+    path.moveTo(x, y)
+    path.lineTo(x - 8 * point, y - 6)
+    path.lineTo(x - 8 * point, y + 6)
+    path.closeSubpath()
+    painter.fillPath(path, color)
+    painter.setPen(color)
+    painter.drawText(QPointF(x - 40 if point < 0 else x + 2, y - 8), text)
+
+
 def bus_pfd_class(base):
     """The frozen PFD whose Mach number does not sit on the speed tape's labels."""
     if base in _classes:
@@ -57,7 +79,57 @@ def bus_pfd_class(base):
     class RepairedPrimaryFlightDisplay(base):
         def draw_airspeed_tape(self, painter):
             tape_width = min(self.width() / 8, 70)
-            return super().draw_airspeed_tape(_MachMovingPainter(painter, tape_width))
+            self.target_airspeed = self.airspeed  # the frozen marker is hidden: the bug below replaces it
+            result = super().draw_airspeed_tape(_MachMovingPainter(painter, tape_width))
+            target = self._autopilot().get("airspeed")
+            if target is not None and self.validity.is_valid("airspeed"):
+                _tape_bug(painter, 20.0, self.height() / 2 + _clamp((target - self.airspeed) / 10.0, 5) * _TICK,
+                          1, f"{int(round(target)):03d}", self.target_color)
+            return result
+
+        def draw_altitude_tape(self, painter):
+            self.target_altitude = self.altitude
+            result = super().draw_altitude_tape(painter)
+            targets = self._autopilot()
+            if not self.validity.is_valid("altitude"):
+                return result
+            tape_width = min(self.width() / 8, 80)
+            x = self.width() - tape_width - 20
+            target = targets.get("altitude")
+            if target is not None:
+                # the tape's own labels put higher altitudes lower, so the bug sits beside the label of its value
+                _tape_bug(painter, x + tape_width, self.height() / 2 + _clamp((target - self.altitude) / 100.0, 5) * _TICK,
+                          -1, f"{int(round(target)):05d}", self.target_color)
+            if "vertical_speed" in targets:
+                painter.setPen(self.target_color)
+                painter.drawText(QPointF(x, self.height() / 2 + 6 * _TICK),
+                                 f"VS {int(round(targets['vertical_speed'])):+d}")
+            return result
+
+        def draw_heading_indicator(self, painter):
+            result = super().draw_heading_indicator(painter)
+            targets = self._autopilot()
+            target = targets.get("heading")
+            if target is None or not self.validity.is_valid("heading"):
+                return result
+            step = min(self.width() / 16, 50) * 1.2  # ten degrees
+            off = (target - self.heading + 180.0) % 360.0 - 180.0
+            x = self.width() / 2 + _clamp(off / 10.0, 3) * step
+            top = self.height() / 10 + 15  # the heading box's lower edge
+            path = QPainterPath()
+            path.moveTo(x, top)
+            path.lineTo(x - 6, top + 10)
+            path.lineTo(x + 6, top + 10)
+            path.closeSubpath()
+            painter.fillPath(path, self.target_color)
+            painter.setPen(self.target_color)
+            label = f"{int(round(target)) % 360:03d}" + (" RTE" if targets.get("route") else "")
+            painter.drawText(QPointF(x - 10, top + 24), label)
+            return result
+
+        def _autopilot(self):
+            feed = getattr(self, "fms", None)
+            return feed.autopilot_targets() if hasattr(feed, "autopilot_targets") else {}
 
     _classes[base] = RepairedPrimaryFlightDisplay
     return RepairedPrimaryFlightDisplay

@@ -134,6 +134,7 @@ person may continue it in their next session; when it is green it is rebased ont
 - **2026-12-16: finishing plan C2 done, ICD v1.40** (the ECS regulates the plant's cabin, the ECS and the airframe judge limits; 172 message definitions, 62 relays). **The next ICD change takes v1.41.** Next: C3, C4.
 - **2026-12-16 (later): finishing plan C3 done, ICD v1.41** (the plant flies in a wind and `PLANT_SENSORS` carries the ground speed and track; its engines spool up and burn afterburner fuel; its electrical loads follow what is switched on; 172 message definitions, 62 relays). **The next ICD change takes v1.42.** Next: C4.
 - **2026-12-16 (later): finishing plan C4 partly done, no ICD change (still v1.41)**: the MFD's SAR page boxes the significant change regions (the ship that moved is two boxes). The other five displays of C4 (holographic weather page, autopilot bugs on the PFD, mission briefing texts, LRU table, recorder dump) are not done. **The next ICD change takes v1.42.** Group C is otherwise complete.
+- **2026-12-16 (later): finishing plan C4 done, ICD v1.42; group C is complete** (PFD autopilot bugs, briefing texts on the TSD, holographic weather page, LRU panel under the EICAS, `fdr` recorder dump; 173 message definitions, 63 relays). **The next ICD change takes v1.43.** Kevin has not been told groups B and C were done. Next: group D, not started.
 - **Branch** `port/cpp` on `origin` = github.com/kevinanguyen/fmofp-c-port (renamed from
   `fmofp` on 2026-11-04; the old URL redirects, new clones use the new name). HEAD: see
   `git log -1`. Last milestone: `c78d4af` unit 28 scenario engine + debug CLI, ICD v1.23 (2026-11-10, section 7; CI run
@@ -4154,6 +4155,13 @@ done before this file existed are condensed from the private session notes.
 - *Not done* (each needs a message, a subaddress or a way into a frozen display, so each wants its own design): the holographic MFD's weather page; the autopilot's targets as bugs on the PFD (the PFD hears no `FMS_NAV_UPDATE_STATUS`); the mission briefing's texts (only their counts are on the bus); an LRU table on a display (the slot masks need the catalogue's names in Python); the flight data recorder's ring as a block.
 - *Tests*: two feed tests for the marking; the display feed and render tests pass; gate as in the commit.
 
+### 2026-12-16 - finishing plan C4: the last displays - ICD v1.42 - by Alee's agent
+- *What*: `PFD_AUTOPILOT` (11/12) relay; the PFD draws bugs for engaged targets (`display_repairs.py`; the holographic PFD's own tapes take the targets). `MSN_BRIEF` block relayed to the TSD (`TSD_MSN_BRIEF`), printed under it. `FDM_CMD DUMP` and the `FDM_RECORDS` block; the prompt's `fdr`. The holographic MFD's radar page draws the standard weather display. The EICAS window lists the LRUs.
+- *Changed from the plan*: the briefing is on the TSD, not the MFD's mission page: the MFD has one free receive subaddress and a block needs two. The PFD's bugs sit beside the tape's own labels, which put higher values lower, the opposite of the frozen class's own (hidden) marker.
+- *Not done*: no heading bug on the holographic PFD; scenario-declared LRUs have no names on the bus.
+- *Lessons*: `app.py` and `display_repairs.py` are LF while the other display files are CRLF, and `grep -c $'\r$'` under Git Bash does not tell them apart: count bytes in Python.
+- *Tests*: two gtests, `test_c4_displays_e2e.py`, feed, render and window tests; `verify.sh` OK (icd cpp py load release), Python 463 OK on both builds, ctest 5/5, cppcheck and clang-tidy clean; 115 scheduled messages, worst minor frame 8204 us. CI not checked. Meter unchanged, 37.5 / 37.5 = 100 %.
+
 ---
 
 ## 8. Decisions (append-only: date, who, what, why)
@@ -4562,6 +4570,8 @@ done before this file existed are condensed from the private session notes.
 - 2026-12-16, Alee ("address C1-C5"), design by Alee's agent (either human may change it): C3's wind is a steady 15 kt from the west with a slow drift, on by default; the engines spool with a 1.5 s time constant; the afterburner burns 160 kg/h per percent above 90; the extra loads are the ECS efforts and the gear actuators. Kevin has not been told.
 
 - 2026-12-16, Alee ("address C1-C5"), design by Alee's agent (either human may change it): of C4 only the SAR change regions were built, as boxes in the feed's PGM (white addition, black removal); the other five displays are left open and said so, because each needs a design of its own. Kevin has not been told.
+
+- 2026-12-16, Alee ("Do remaining C4"), design by Alee's agent (either human may change it): each of the five gets the smallest display that shows it: bugs on the PFD, a panel under the TSD and the EICAS, a prompt command for the recorder, the standard weather display on the holographic page. Kevin has not been told.
 
 ---
 

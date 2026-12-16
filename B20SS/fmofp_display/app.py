@@ -31,6 +31,7 @@ from fmofp_display import weather_fast
 from fmofp_display.flight_feed import FlightDataFeed
 from fmofp_display.radar_feed import RadarFeed
 from fmofp_display.systems_feed import SystemsFeed, TerrainClearance, WeatherSeverity
+from fmofp_display.terminal import STALE_AFTER_S
 from fmofp_display.terminal_process import TerminalProcess
 
 B20SS = Path(__file__).resolve().parent.parent
@@ -164,7 +165,7 @@ def radar_terminal(port_base):
 def pfd_terminal(port_base):
     return TerminalProcess(PFD_RT, port_base, m.DspPfdStatus, m.DspPfdModeCmd,
                            receives=(m.BcastFmsFlightData, m.BcastFmsStatus, m.BcastFmsAttitudeStatus,
-                                     m.BcastEngFuelStatus),
+                                     m.BcastEngFuelStatus, m.PfdAutopilot),
                            blocks=(b.BcastDefRwrContacts,))  # the fuel and the contacts: the holographic PFD (v1.27)
 
 
@@ -261,6 +262,41 @@ class RadarPicture(QWidget):
         finally:
             if painter.isActive():
                 painter.end()
+
+
+class WeatherView:
+    """The weather radar's picture for the holographic MFD's radar page: the radar window's own display class."""
+
+    def __init__(self, feed, terminal):
+        bootstrap()
+        weather_fast.install()
+        from FMOFP.Interfaces.userInterface.displays.radar.weather_radar_display import WeatherRadarDisplay
+        from FMOFP.Systems.radarManagement.radar_enums import weather_radarMode
+        self.feed = feed
+        self.terminal = terminal
+        self.display = WeatherRadarDisplay()
+        self._modes = weather_radarMode
+        self._mode_name = None
+
+    def draw(self, painter, rect):
+        """Draws the picture into `rect`; False while the weather radar's status is not heard."""
+        if self.terminal.fresh(m.BcastRdrWxStatus, STALE_AFTER_S) is None:
+            return False
+        name = self.feed.weather_draw_mode
+        if name != self._mode_name:
+            self.display._current_mode = self._modes[name]
+            self.display._settings_manager.apply_mode_settings(name)
+            self.display._visual_elements = self.display._settings_manager.get_settings()
+            self._mode_name = name
+        self.display.range_scale = max(10.0, self.feed.weather_range_nm)
+        painter.save()
+        try:
+            painter.setClipRect(rect)
+            painter.fillRect(rect, Qt.GlobalColor.black)
+            self.display.draw_radar_elements(painter, rect, {})
+        finally:
+            painter.restore()
+        return True
 
 
 class RadarWindow(QWidget):
@@ -715,13 +751,18 @@ class HolographicMfdWindow(QWidget):
         self.terminal = terminal
         self.systems = systems_feed if systems_feed is not None else SystemsFeed(terminal)
         self.systems.stores_message = m.MfdSmsStores
-        self.radar = radar_feed if radar_feed is not None else RadarFeed(terminal, _NullCoordinator())
+        if radar_feed is None:
+            from FMOFP.Interfaces.userInterface.displays.radar.radar_display_data_coordinator import (
+                get_radar_display_data_coordinator)
+            radar_feed = RadarFeed(terminal, get_radar_display_data_coordinator())
+        self.radar = radar_feed
         from FMOFP.Interfaces.userInterface.displays.base_display import DisplayMode
         from fmofp_display.holographic import bus_holographic_mfd_class
         self._display_modes = DisplayMode
         self.setWindowTitle(f"FMOFP multi-function display (holographic) - RT {terminal.rt}")
         self.status = QLabel("waiting for the bus")
         self.mfd = bus_holographic_mfd_class()(self.systems, self.radar)
+        self.mfd.weather_picture = WeatherView(self.radar, terminal)
         self.mfd.start()
         layout = QVBoxLayout(self)
         layout.addWidget(self.status)
@@ -731,6 +772,7 @@ class HolographicMfdWindow(QWidget):
         self.timer.start(250)
 
     def tick(self):
+        self.radar.update()
         picture = self.mfd.apply_bus()
         requested = self.terminal.take_mode_request()
         if requested is not None and requested.name in self._display_modes.__members__:
@@ -743,17 +785,6 @@ class HolographicMfdWindow(QWidget):
     def closeEvent(self, event):
         self.mfd.cleanup()
         super().closeEvent(event)
-
-
-class _NullCoordinator:
-    """The radar feed's coordinator for a window that draws no weather (the holographic MFD reads only the
-    terrain-following radar's profile from the feed)."""
-
-    def store_data(self, data_type, items, request_id):
-        return len(items)
-
-    def reset_data(self, data_type=None):
-        pass
 
 
 # ---- the EICAS, RT 14 ------------------------------------------------------------------
@@ -823,6 +854,8 @@ class EicasWindow(QWidget):
         layout = QVBoxLayout(self)
         layout.addWidget(self.status)
         layout.addWidget(self.eicas, 1)
+        self.lru_panel = QLabel("LRU table: no data")
+        layout.addWidget(self.lru_panel)
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.tick)
         self.timer.start(TICK_MS)
@@ -842,6 +875,7 @@ class EicasWindow(QWidget):
         # BuiltInTestController listed, so the stand-in lists none and the rows are the avionics terminal's
         # power-on results, set here; none while its status is stale.
         self.eicas._bits_results = self.systems.bit_results()
+        self.lru_panel.setText(self.systems.lru_text())  # the LRU table (finishing plan C4): no page of its own
         requested = self.terminal.take_mode_request()
         if requested is not None and requested.name in self._display_modes.__members__:
             self.eicas.set_mode(self._display_modes[requested.name])
@@ -862,7 +896,7 @@ def tsd_terminal(port_base):
     return TerminalProcess(TSD_RT, port_base, m.DspTsdStatus, m.DspTsdModeCmd,
                            receives=(m.BcastFmsFlightData, m.BcastFmsStatus, m.BcastFmsAttitudeStatus, m.TsdFmsEnergy,
                                      m.BcastMsnStatus),
-                           blocks=(b.BcastRdrFusedTracks, b.BcastMsnPlan, b.BcastDefRwrContacts))
+                           blocks=(b.BcastRdrFusedTracks, b.BcastMsnPlan, b.BcastDefRwrContacts, b.TsdMsnBrief))
 
 
 def make_tsd(systems_feed):
@@ -895,6 +929,9 @@ class TsdWindow(QWidget):
         layout = QVBoxLayout(self)
         layout.addWidget(self.status)
         layout.addWidget(self.tsd, 1)
+        self.brief_panel = QLabel("Mission briefing: no data")
+        self.brief_panel.setTextFormat(Qt.TextFormat.PlainText)
+        layout.addWidget(self.brief_panel)
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.tick)
         self.timer.start(250)
@@ -903,6 +940,7 @@ class TsdWindow(QWidget):
         requested = self.terminal.take_mode_request()
         if requested is not None and requested.name in self._display_modes.__members__:
             self.tsd.set_mode(self._display_modes[requested.name])
+        self.brief_panel.setText(self.systems.briefing_text())
         fused = self.systems.fused_summary()
         tracks = "fusion: no data" if fused is None else f"fused {fused[0]} ({fused[1]} hostile), epoch {fused[2]}"
         self.status.setText(f"RT {self.terminal.rt} {self.terminal.state.name}  frames {self.terminal.syncs}  |  "

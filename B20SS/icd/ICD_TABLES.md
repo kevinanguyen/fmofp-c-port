@@ -1,6 +1,6 @@
 # FMOFP 1553B ICD — tables
 
-> Generated from `fmofp_icd.xml` by `tools/icd_tool.py render`. **Do not edit by hand.** ICD version 1.41 (DRAFT, 2026-12-16). Conventions, timing and transport are in [README.md](README.md).
+> Generated from `fmofp_icd.xml` by `tools/icd_tool.py render`. **Do not edit by hand.** ICD version 1.42 (DRAFT, 2026-12-16). Conventions, timing and transport are in [README.md](README.md).
 
 ## Terminals
 
@@ -104,6 +104,7 @@ RT 31 is broadcast. Unused: 24, 25, 29, 30.
 | [`SNS_CMD`](#sns_cmd) | 10 | 12 | R | 1 | aperiodic | Sensor management command | DRAFT |
 | [`DSP_PFD_MODE_CMD`](#dsp_pfd_mode_cmd) | 11 | 11 | R | 1 | aperiodic | Primary flight display mode command | DRAFT |
 | [`DSP_PFD_STATUS`](#dsp_pfd_status) | 11 | 11 | T | 2 | 1 | Primary flight display status | DRAFT |
+| [`PFD_AUTOPILOT`](#pfd_autopilot) | 11 | 12 | R | 6 | 5 | Autopilot targets as received by the primary flight display | DRAFT |
 | [`FMS_ATTITUDE_IN`](#fms_attitude_in) | 12 | 12 | R | 4 | 50 | Measured attitude, from the FCS | DRAFT |
 | [`FMS_FLIGHT_MODE_CMD`](#fms_flight_mode_cmd) | 12 | 13 | R | 1 | aperiodic | Flight mode command | DRAFT |
 | [`FMS_NAV_SOLUTION`](#fms_nav_solution) | 12 | 14 | R | 8 | 10 | Navigation solution, for the FMS | DRAFT |
@@ -238,6 +239,9 @@ The descriptor and segment framing is in README.md section 8. A block's payload 
 | `MFD_RDR_AEWC_TRACKS` | 13 | R | 22 | 23 | 10 | AEWC tracks and sectors, for the MFD | as [`RDR_AEWC_TRACKS`](#rdr_aewc_tracks) (relayed copy) |
 | `MFD_RDR_SAR_IMAGE` | 13 | R | 26 | 27 | 25 | SAR image, for the MFD | as [`RDR_SAR_IMAGE`](#rdr_sar_image) (relayed copy) |
 | `BCAST_RDR_FUSED_TRACKS` | 31 | R | 22 | 23 | 25 | Fused air tracks, broadcast to the displays | as [`RDR_FUSED_TRACKS`](#rdr_fused_tracks) (relayed copy) |
+| `MSN_BRIEF` | 6 | T | 15 | 16 | 10 | Mission briefing: the texts the mission computer holds | [header 1 words + 3 sections, at most 324 words](#msn_brief) |
+| `TSD_MSN_BRIEF` | 16 | R | 6 | 7 | 10 | Mission briefing, for the TSD | as [`MSN_BRIEF`](#msn_brief) (relayed copy) |
+| `FDM_RECORDS` | 23 | T | 12 | 13 | 10 | Flight data recorder ring | [header 1 words + 1 sections, at most 2050 words](#fdm_records) |
 | `MSN_PLAN` | 6 | T | 12 | 13 | 10 | Mission plan: the route, the targets, the order of battle | [header 3 words + 3 sections, at most 382 words](#msn_plan) |
 | `BCAST_MSN_PLAN` | 31 | R | 13 | 14 | 10 | Mission plan, broadcast to the displays | as [`MSN_PLAN`](#msn_plan) (relayed copy) |
 | `DEF_RWR_CONTACTS` | 22 | T | 13 | 14 | 25 | Radar warning receiver contacts | [header 2 words + 1 sections, at most 259 words](#def_rwr_contacts) |
@@ -269,6 +273,7 @@ A relay between two block streams forwards the descriptor and each segment the s
 | [`FMS_ATTITUDE_STATUS`](#fms_attitude_status) | [`FCS_ATTITUDE_HOLD`](#fcs_attitude_hold) | 8 | 10 |
 | [`FMS_NAV_UPDATE_STATUS`](#fms_nav_update_status) | [`ENG_AUTOPILOT`](#eng_autopilot) | 6 | 5 |
 | [`FMS_NAV_UPDATE_STATUS`](#fms_nav_update_status) | [`MSN_AUTOPILOT`](#msn_autopilot) | 6 | 5 |
+| [`FMS_NAV_UPDATE_STATUS`](#fms_nav_update_status) | [`PFD_AUTOPILOT`](#pfd_autopilot) | 6 | 5 |
 | [`PLANT_TERRAIN`](#plant_terrain) | `RDR_TFR_TERRAIN` | block: 4 + 32 per frame | 25 |
 | [`RDR_WX_STATUS`](#rdr_wx_status) | [`BCAST_RDR_WX_STATUS`](#bcast_rdr_wx_status) (broadcast, heard by RT 13, 15) | 2 | 5 |
 | [`RDR_WX_SCAN`](#rdr_wx_scan) | [`BCAST_RDR_WX_SCAN`](#bcast_rdr_wx_scan) (broadcast, heard by RT 13, 14, 15, 26) | 10 | 5 |
@@ -327,6 +332,7 @@ A relay between two block streams forwards the descriptor and each segment the s
 | [`CAS_ALERTS`](#cas_alerts) | [`EICAS_CAS_ALERTS`](#eicas_cas_alerts) | 13 | 5 |
 | [`SMS_STATUS`](#sms_status) | [`DSP_SMS_STORES`](#dsp_sms_stores) | 16 | 5 |
 | [`SMS_STATUS`](#sms_status) | [`MFD_SMS_STORES`](#mfd_sms_stores) | 16 | 5 |
+| [`MSN_BRIEF`](#msn_brief) | `TSD_MSN_BRIEF` | block: 4 + 32 per frame | 10 |
 
 ## Mode codes
 
@@ -1172,6 +1178,7 @@ What FDM_CMD asks of the flight data monitoring terminal: eject_storage(slot)
 |---|---|---|---|
 | 0 | NONE |  |  |
 | 1 | EJECT_STORAGE |  |  |
+| 2 | DUMP |  |  |
 
 ### `lru_health` (3 bits)
 
@@ -2885,6 +2892,14 @@ FMS_NAV_UPDATE_STATUS relayed (v1.35): while route_engaged the mission computer 
 
 Same layout as [`FMS_NAV_UPDATE_STATUS`](#fms_nav_update_status).
 
+### PFD_AUTOPILOT
+
+**Autopilot targets as received by the primary flight display** — RT 11 · SA 12 · receive (bus to terminal) · 6 words · 5 Hz
+
+FMS_NAV_UPDATE_STATUS relayed (v1.42): the PFD marks the engaged targets as bugs on its tapes and heading strip.
+
+Same layout as [`FMS_NAV_UPDATE_STATUS`](#fms_nav_update_status).
+
 ### BCAST_MSN_STATUS
 
 **Mission status, broadcast to the displays** — RT 31 · SA 28 · receive (bus to terminal) · 9 words · 5 Hz
@@ -3670,7 +3685,7 @@ The terminal's state and command handling, plus FlightDataMonitoring.get_status(
 
 **Flight data monitoring command** — RT 23 · SA 11 · receive (bus to terminal) · 1 words · aperiodic
 
-EJECT_STORAGE is FlightDataMonitoring.eject_storage(slot): the card in slot 1 or 2 is ejected (FAILED when the slot holds none, the Python's "No storage card in slot" warning; REJECTED_INVALID for another slot number or NONE). Ejecting stops no recording, as in the Python (README section 2). The outcome is FDM_STATUS.fdm_cmd_status.
+EJECT_STORAGE is FlightDataMonitoring.eject_storage(slot): the card in slot 1 or 2 is ejected (FAILED when the slot holds none, the Python's "No storage card in slot" warning; REJECTED_INVALID for another slot number or NONE). Ejecting stops no recording, as in the Python (README section 2). DUMP (v1.42) publishes the ring as the FDM_RECORDS block (FAILED within 340 frames of the last dump, while that one is still going out). The outcome is FDM_STATUS.fdm_cmd_status.
 
 | Word | Bits | Field | Type | Scaling | Notes |
 |---|---|---|---|---|---|
@@ -4540,6 +4555,95 @@ The ground the synthetic aperture radar images (v1.13): the plant's training ran
 | 1-2 | 31-0 | `latitude` | sint | LSB 180/2147483648 deg, range -90 to 90 | Of the centre |
 | 3-4 | 31-0 | `longitude` | sint | LSB 180/2147483648 deg, range -180 to 179.9999999 |  |
 | 5 | 15-0 | `radius` | uint | LSB 1/4 m, range 0 to 16383.75 |  |
+
+### MSN_BRIEF
+
+**Mission briefing: the texts the mission computer holds** — RT 6 · descriptor SA 15 · segment SA 16 · 10 Hz · payload at most 324 words
+
+The objectives, rules of engagement and intelligence items of MSN_BRIEF_CMD (v1.42), in the order given, two characters a word, the first in the high byte, 0 padding; MSN_STATUS carries only their counts. Published when a briefing command changes them, no sooner than 75 frames after the last publication, and every 300 frames.
+
+**Header (1 words)**, followed by one count word per section in the order below.
+
+| Word | Bits | Field | Type | Scaling | Notes |
+|---|---|---|---|---|---|
+| 0 | 15-8 | `brief_seq` | uint | raw counts | The publication's number, 1-255 round and round |
+| 0 | 7-0 | `spare_0` | spare |  |  |
+
+**Section `objective` — **: up to 8 records of 12 words. MissionControl._objectives
+
+| Word | Bits | Field | Type | Scaling | Notes |
+|---|---|---|---|---|---|
+| 0 | 15-0 | `text_0` | uint | raw counts | Text, characters 1 and 2 |
+| 1 | 15-0 | `text_1` | uint | raw counts | Text, characters 3 and 4 |
+| 2 | 15-0 | `text_2` | uint | raw counts | Text, characters 5 and 6 |
+| 3 | 15-0 | `text_3` | uint | raw counts | Text, characters 7 and 8 |
+| 4 | 15-0 | `text_4` | uint | raw counts | Text, characters 9 and 10 |
+| 5 | 15-0 | `text_5` | uint | raw counts | Text, characters 11 and 12 |
+| 6 | 15-0 | `text_6` | uint | raw counts | Text, characters 13 and 14 |
+| 7 | 15-0 | `text_7` | uint | raw counts | Text, characters 15 and 16 |
+| 8 | 15-0 | `text_8` | uint | raw counts | Text, characters 17 and 18 |
+| 9 | 15-0 | `text_9` | uint | raw counts | Text, characters 19 and 20 |
+| 10 | 15-0 | `text_10` | uint | raw counts | Text, characters 21 and 22 |
+| 11 | 15-0 | `text_11` | uint | raw counts | Text, characters 23 and 24 |
+
+**Section `roe` — **: up to 8 records of 12 words. MissionControl._roe
+
+| Word | Bits | Field | Type | Scaling | Notes |
+|---|---|---|---|---|---|
+| 0 | 15-0 | `text_0` | uint | raw counts | Text, characters 1 and 2 |
+| 1 | 15-0 | `text_1` | uint | raw counts | Text, characters 3 and 4 |
+| 2 | 15-0 | `text_2` | uint | raw counts | Text, characters 5 and 6 |
+| 3 | 15-0 | `text_3` | uint | raw counts | Text, characters 7 and 8 |
+| 4 | 15-0 | `text_4` | uint | raw counts | Text, characters 9 and 10 |
+| 5 | 15-0 | `text_5` | uint | raw counts | Text, characters 11 and 12 |
+| 6 | 15-0 | `text_6` | uint | raw counts | Text, characters 13 and 14 |
+| 7 | 15-0 | `text_7` | uint | raw counts | Text, characters 15 and 16 |
+| 8 | 15-0 | `text_8` | uint | raw counts | Text, characters 17 and 18 |
+| 9 | 15-0 | `text_9` | uint | raw counts | Text, characters 19 and 20 |
+| 10 | 15-0 | `text_10` | uint | raw counts | Text, characters 21 and 22 |
+| 11 | 15-0 | `text_11` | uint | raw counts | Text, characters 23 and 24 |
+
+**Section `intelligence` — **: up to 8 records of 16 words. MissionControl._intelligence: key and value
+
+| Word | Bits | Field | Type | Scaling | Notes |
+|---|---|---|---|---|---|
+| 0 | 15-0 | `key_0` | uint | raw counts | Key, characters 1 and 2 |
+| 1 | 15-0 | `key_1` | uint | raw counts | Key, characters 3 and 4 |
+| 2 | 15-0 | `key_2` | uint | raw counts | Key, characters 5 and 6 |
+| 3 | 15-0 | `key_3` | uint | raw counts | Key, characters 7 and 8 |
+| 4 | 15-0 | `text_0` | uint | raw counts | Text, characters 1 and 2 |
+| 5 | 15-0 | `text_1` | uint | raw counts | Text, characters 3 and 4 |
+| 6 | 15-0 | `text_2` | uint | raw counts | Text, characters 5 and 6 |
+| 7 | 15-0 | `text_3` | uint | raw counts | Text, characters 7 and 8 |
+| 8 | 15-0 | `text_4` | uint | raw counts | Text, characters 9 and 10 |
+| 9 | 15-0 | `text_5` | uint | raw counts | Text, characters 11 and 12 |
+| 10 | 15-0 | `text_6` | uint | raw counts | Text, characters 13 and 14 |
+| 11 | 15-0 | `text_7` | uint | raw counts | Text, characters 15 and 16 |
+| 12 | 15-0 | `text_8` | uint | raw counts | Text, characters 17 and 18 |
+| 13 | 15-0 | `text_9` | uint | raw counts | Text, characters 19 and 20 |
+| 14 | 15-0 | `text_10` | uint | raw counts | Text, characters 21 and 22 |
+| 15 | 15-0 | `text_11` | uint | raw counts | Text, characters 23 and 24 |
+
+### FDM_RECORDS
+
+**Flight data recorder ring** — RT 23 · descriptor SA 12 · segment SA 13 · 10 Hz · payload at most 2050 words
+
+The flight data recorder's ring, oldest first, published when FDM_CMD DUMP asks (v1.42); its 67 segments take 335 frames at 10 Hz. It has no consumer: the debug prompt collects it from the monitor.
+
+**Header (1 words)**, followed by one count word per section in the order below.
+
+| Word | Bits | Field | Type | Scaling | Notes |
+|---|---|---|---|---|---|
+| 0 | 15-8 | `dump_seq` | uint | raw counts | The dump's number, 1-255 round and round |
+| 0 | 7-0 | `spare_0` | spare |  |  |
+
+**Section `record` — **: up to 512 records of 4 words. One record every 25 frames while the flight data was fresh
+
+| Word | Bits | Field | Type | Scaling | Notes |
+|---|---|---|---|---|---|
+| 0-1 | 31-0 | `frame` | sint | LSB 1, range 0 to 2147483647 | The terminal's frame count, 50 a second |
+| 2 | 15-0 | `altitude` | uint | LSB 1 ft, range 0 to 65535 |  |
+| 3 | 15-0 | `airspeed` | uint | LSB 1/10 kt, range 0 to 1500 |  |
 
 ### MSN_PLAN
 

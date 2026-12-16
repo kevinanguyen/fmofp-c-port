@@ -7,11 +7,13 @@
 // (a record every 25 frames while the flight data is fresh), and load
 // FDM_STATUS and TERM_STATUS for the bus controller to collect.
 
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
 #include <fmofp/bc/schedule.hpp>
+#include <fmofp/bus/block.hpp>
 #include <fmofp/bus/status.hpp>
 #include <fmofp/fdm/flight_data_recorder.hpp>
 #include <fmofp/icd/messages.hpp>
@@ -107,6 +109,24 @@ Status load_outputs(bus::RemoteTerminal& terminal, const fmofp::fdm::FlightDataR
 }
 
 fmofp::fdm::FlightDataRecorder g_fdm;
+icd::FdmRecords g_dump{};
+std::array<bus::Word, icd::FdmRecords::kMaxPayloadWords> g_dump_payload{};
+std::array<bus::Word, icd::FdmRecords::kMaxPayloadWords> g_dump_storage{};  // the publisher's own copy, in flight
+
+Status init_dump_block(bus::BlockPublisher& block) {
+    return block.init(g_dump_storage.data(), static_cast<std::uint16_t>(g_dump_storage.size()));
+}
+
+void serve_dump(bus::RemoteTerminal& terminal, bus::BlockPublisher& block) {
+    if (g_fdm.take_dump(g_dump)) {
+        std::uint16_t length = 0;
+        const Status s = g_dump.encode(g_dump_payload.data(), static_cast<std::uint16_t>(g_dump_payload.size()), length);
+        if (s == Status::kOk || s == Status::kClamped) {
+            (void)block.publish(terminal, icd::FdmRecords::kSegmentSubaddress, g_dump_payload.data(), length);
+        }
+    }
+    (void)block.serve(terminal, icd::FdmRecords::kDescriptorSubaddress, icd::FdmRecords::kSegmentSubaddress);
+}
 
 }  // namespace
 
@@ -138,6 +158,11 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "fdm: cannot accept the flight data broadcast\n");
         return 1;
     }
+    bus::BlockPublisher dump_block;
+    if (init_dump_block(dump_block) != Status::kOk) {
+        std::fprintf(stderr, "fdm: dump block init failed\n");
+        return 1;
+    }
     (void)load_outputs(terminal, g_fdm, 0, process.link_failed());
     if (!o.quiet) {
         std::printf("fdm: RT %u on 127.0.0.1:%u\n", kRt, static_cast<unsigned>(o.rt.port_base + kRt));
@@ -158,6 +183,8 @@ int main(int argc, char** argv) {
             if (terminal.take_reset_request()) {
                 process.clear_link_fault();
                 g_fdm.reset();
+                dump_block = bus::BlockPublisher{};
+                (void)init_dump_block(dump_block);
                 (void)load_outputs(terminal, g_fdm, 0, process.link_failed());
             }
             continue;
@@ -183,6 +210,7 @@ int main(int argc, char** argv) {
             ++flight_data_frames;
         }
         g_fdm.step(have_flight_data ? &flight_data.payload : nullptr, frame);
+        serve_dump(terminal, dump_block);
         terminal.set_subsystem_flag(g_fdm.state() == icd::TerminalState::DEGRADED);
         (void)load_outputs(terminal, g_fdm, sync, process.link_failed());
 

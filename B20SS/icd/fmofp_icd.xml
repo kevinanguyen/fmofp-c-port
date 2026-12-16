@@ -8,7 +8,7 @@
   bits="11-8" means (word >> 8) & 0xF. A field may span two consecutive words
   (word="3-4" bits="31-0", most significant word first) for one 32-bit value.
 -->
-<icd name="FMOFP MIL-STD-1553B Bus ICD" version_major="1" version_minor="41" status="DRAFT" date="2026-12-16">
+<icd name="FMOFP MIL-STD-1553B Bus ICD" version_major="1" version_minor="42" status="DRAFT" date="2026-12-16">
   <revision version="1.0-draft" date="2026-10-04" owner="Alee (TubAleeLo)" author="Claude, for Kevin Nguyen">First draft, derived from FMOFP/rtAddressConfig.xml and FMOFP/MIL_STD_1553B/message_schemas.py.</revision>
   <revision version="1.0-draft.2" date="2026-10-10" owner="Alee (TubAleeLo)" author="Claude, for Kevin Nguyen">Alee's answers 1-3: display addresses accepted; BIT merged into avionics (RT 1), FM fitness and SW configuration folded in as well; bus controller confirmed as its own process. RT 24-26 freed.</revision>
   <revision version="1.0-draft.3" date="2026-10-10" owner="Alee (TubAleeLo)" author="Claude, for Kevin Nguyen">Alee's answers 4-10: UDP transport accepted; legacy WEATHER mode dropped as unnecessary; every TBD value defined from the code that uses it; heading and yaw are true. Command parameters nothing consumed were removed.</revision>
@@ -27,6 +27,7 @@
     <revision version="1.35-draft" date="2026-12-14" owner="Kevin Nguyen" author="Claude, for Alee">The autopilot follows the flight plan: FMS_NAV_UPDATE_CMD gains route, FMS_NAV_UPDATE_STATUS route_engaged, MSN_STATUS altitude_to_next; RT 12 hears BCAST_MSN_STATUS; MSN_AUTOPILOT (6/12).</revision>
     <revision version="1.36-draft" date="2026-12-14" owner="Kevin Nguyen" author="Claude, for Alee">The flight surfaces in the loop: FCS_SURFACE_STATUS to the surfaces terminal (21/11) with ailerons_steered and elevator_steered, FSF_POSITIONS to the plant (27/24).</revision>
     <revision version="1.37-draft" date="2026-12-14" owner="Kevin Nguyen" author="Claude, for Alee">The gear moves and is sensed: PLANT_GEAR_CMD (27/25), AFR_STATUS.gear_position.</revision>
+    <revision version="1.42-draft" date="2026-12-16" owner="Kevin Nguyen" author="Claude, for Alee">The last displays of finishing plan C4: PFD_AUTOPILOT (11/12), the MSN_BRIEF block and its relay TSD_MSN_BRIEF, the FDM_RECORDS block and FDM_CMD DUMP.</revision>
     <revision version="1.41-draft" date="2026-12-16" owner="Kevin Nguyen" author="Claude, for Alee">Wind: the sensed flight state carries the ground speed and the ground track (PLANT_SENSORS, BCAST_PLANT_SENSORS).</revision>
     <revision version="1.40-draft" date="2026-12-16" owner="Kevin Nguyen" author="Claude, for Alee">The ECS regulates the cabin and the airframe judges limits: PLANT_ECS_CMD (27/26), ECS_STATUS efforts and limit bits, AFR_STATUS limit bits.</revision>
     <revision version="1.39-draft" date="2026-12-15" owner="Kevin Nguyen" author="Claude, for Alee">A third hydraulic system and the oxygen bottle: PLANT_HYDRAULICS and HYD_STATUS utility_psi, PLANT_CABIN and ECS_STATUS oxygen_psi.</revision>
@@ -526,6 +527,7 @@
     <enum id="fdm_command" bits="4" doc="What FDM_CMD asks of the flight data monitoring terminal: eject_storage(slot)">
       <value name="NONE" value="0"/>
       <value name="EJECT_STORAGE" value="1"/>
+      <value name="DUMP" value="2"/>
     </enum>
     <enum id="lru_health" bits="3" doc="LRUstatus.HealthState: the health of one line replaceable unit as LRUStatusMonitor derives it. UNKNOWN is the state before the first poll and after a forced fault is cleared">
       <value name="UNKNOWN" value="0"/>
@@ -1622,6 +1624,9 @@
     <message id="MSN_AUTOPILOT" rt="6" sa="12" dir="R" layout_of="FMS_NAV_UPDATE_STATUS" rate="5" title="Autopilot targets as received by the mission computer">
       <doc>FMS_NAV_UPDATE_STATUS relayed (v1.35): while route_engaged the mission computer also sequences the active waypoint when the aircraft passes abeam of it within its turn radius. Stale after three periods (0.6 s), when only the 0.5 nm rule applies.</doc>
     </message>
+    <message id="PFD_AUTOPILOT" rt="11" sa="12" dir="R" layout_of="FMS_NAV_UPDATE_STATUS" rate="5" title="Autopilot targets as received by the primary flight display">
+      <doc>FMS_NAV_UPDATE_STATUS relayed (v1.42): the PFD marks the engaged targets as bugs on its tapes and heading strip.</doc>
+    </message>
     <message id="BCAST_MSN_STATUS" rt="31" sa="28" dir="R" words="9" rate="5" title="Mission status, broadcast to the displays" layout_of="MSN_STATUS" listeners="9 12 13 16">
       <doc>The MFD's mission page header and route progress, the TSD's route (v1.16). Subaddress 28 carried the energy maneuverability until v1.15.</doc>
     </message>
@@ -2134,7 +2139,7 @@
       <field name="cmd_seq" word="0" bits="7-0" type="uint" doc="Incremented by the sender for each new command"/>
     </message>
     <message id="FDM_CMD" rt="23" sa="11" dir="R" words="1" rate="aperiodic" title="Flight data monitoring command">
-      <doc>EJECT_STORAGE is FlightDataMonitoring.eject_storage(slot): the card in slot 1 or 2 is ejected (FAILED when the slot holds none, the Python's "No storage card in slot" warning; REJECTED_INVALID for another slot number or NONE). Ejecting stops no recording, as in the Python (README section 2). The outcome is FDM_STATUS.fdm_cmd_status.</doc>
+      <doc>EJECT_STORAGE is FlightDataMonitoring.eject_storage(slot): the card in slot 1 or 2 is ejected (FAILED when the slot holds none, the Python's "No storage card in slot" warning; REJECTED_INVALID for another slot number or NONE). Ejecting stops no recording, as in the Python (README section 2). DUMP (v1.42) publishes the ring as the FDM_RECORDS block (FAILED within 340 frames of the last dump, while that one is still going out). The outcome is FDM_STATUS.fdm_cmd_status.</doc>
       <field name="command" word="0" bits="15-12" type="enum" enum="fdm_command"/>
       <field name="slot" word="0" bits="11-8" type="uint" doc="EJECT_STORAGE: 1 (the FDR card) or 2 (the CVR card)"/>
       <field name="cmd_seq" word="0" bits="7-0" type="uint" doc="Incremented by the sender for each new command"/>
@@ -2510,6 +2515,7 @@
     <relay from="FMS_ATTITUDE_STATUS" to="FCS_ATTITUDE_HOLD"/>
     <relay from="FMS_NAV_UPDATE_STATUS" to="ENG_AUTOPILOT"/>
     <relay from="FMS_NAV_UPDATE_STATUS" to="MSN_AUTOPILOT"/>
+    <relay from="FMS_NAV_UPDATE_STATUS" to="PFD_AUTOPILOT"/>
     <relay from="PLANT_TERRAIN" to="RDR_TFR_TERRAIN"/>
     <relay from="RDR_WX_STATUS" to="BCAST_RDR_WX_STATUS"/>
     <relay from="RDR_WX_SCAN" to="BCAST_RDR_WX_SCAN"/>
@@ -2568,6 +2574,7 @@
     <relay from="CAS_ALERTS" to="EICAS_CAS_ALERTS"/>
     <relay from="SMS_STATUS" to="DSP_SMS_STORES"/>
     <relay from="SMS_STATUS" to="MFD_SMS_STORES"/>
+    <relay from="MSN_BRIEF" to="TSD_MSN_BRIEF"/>
   </relays>
 
   <!-- Payloads larger than one message use the block transfer format in README.md.
@@ -2887,6 +2894,74 @@
     </block>
     <block id="BCAST_RDR_FUSED_TRACKS" rt="31" dir="R" desc_sa="22" seg_sa="23" rate="25" title="Fused air tracks, broadcast to the displays" layout_of="RDR_FUSED_TRACKS" listeners="14 16 22 26">
       <doc>The relayed RDR_FUSED_TRACKS for the tactical situation display's threat picture and the EICAS's hostile track count (v1.10).</doc>
+    </block>
+    <block id="MSN_BRIEF" rt="6" desc_sa="15" seg_sa="16" rate="10" title="Mission briefing: the texts the mission computer holds">
+      <doc>The objectives, rules of engagement and intelligence items of MSN_BRIEF_CMD (v1.42), in the order given, two characters a word, the first in the high byte, 0 padding; MSN_STATUS carries only their counts. Published when a briefing command changes them, no sooner than 75 frames after the last publication, and every 300 frames.</doc>
+      <header words="1">
+        <field name="brief_seq" word="0" bits="15-8" type="uint" doc="The publication's number, 1-255 round and round"/>
+        <field name="spare_0" word="0" bits="7-0" type="spare"/>
+      </header>
+      <section id="objective" words="12" max="8" doc="MissionControl._objectives">
+        <field name="text_0" word="0" bits="15-0" type="uint" doc="Text, characters 1 and 2"/>
+        <field name="text_1" word="1" bits="15-0" type="uint" doc="Text, characters 3 and 4"/>
+        <field name="text_2" word="2" bits="15-0" type="uint" doc="Text, characters 5 and 6"/>
+        <field name="text_3" word="3" bits="15-0" type="uint" doc="Text, characters 7 and 8"/>
+        <field name="text_4" word="4" bits="15-0" type="uint" doc="Text, characters 9 and 10"/>
+        <field name="text_5" word="5" bits="15-0" type="uint" doc="Text, characters 11 and 12"/>
+        <field name="text_6" word="6" bits="15-0" type="uint" doc="Text, characters 13 and 14"/>
+        <field name="text_7" word="7" bits="15-0" type="uint" doc="Text, characters 15 and 16"/>
+        <field name="text_8" word="8" bits="15-0" type="uint" doc="Text, characters 17 and 18"/>
+        <field name="text_9" word="9" bits="15-0" type="uint" doc="Text, characters 19 and 20"/>
+        <field name="text_10" word="10" bits="15-0" type="uint" doc="Text, characters 21 and 22"/>
+        <field name="text_11" word="11" bits="15-0" type="uint" doc="Text, characters 23 and 24"/>
+      </section>
+      <section id="roe" words="12" max="8" doc="MissionControl._roe">
+        <field name="text_0" word="0" bits="15-0" type="uint" doc="Text, characters 1 and 2"/>
+        <field name="text_1" word="1" bits="15-0" type="uint" doc="Text, characters 3 and 4"/>
+        <field name="text_2" word="2" bits="15-0" type="uint" doc="Text, characters 5 and 6"/>
+        <field name="text_3" word="3" bits="15-0" type="uint" doc="Text, characters 7 and 8"/>
+        <field name="text_4" word="4" bits="15-0" type="uint" doc="Text, characters 9 and 10"/>
+        <field name="text_5" word="5" bits="15-0" type="uint" doc="Text, characters 11 and 12"/>
+        <field name="text_6" word="6" bits="15-0" type="uint" doc="Text, characters 13 and 14"/>
+        <field name="text_7" word="7" bits="15-0" type="uint" doc="Text, characters 15 and 16"/>
+        <field name="text_8" word="8" bits="15-0" type="uint" doc="Text, characters 17 and 18"/>
+        <field name="text_9" word="9" bits="15-0" type="uint" doc="Text, characters 19 and 20"/>
+        <field name="text_10" word="10" bits="15-0" type="uint" doc="Text, characters 21 and 22"/>
+        <field name="text_11" word="11" bits="15-0" type="uint" doc="Text, characters 23 and 24"/>
+      </section>
+      <section id="intelligence" words="16" max="8" doc="MissionControl._intelligence: key and value">
+        <field name="key_0" word="0" bits="15-0" type="uint" doc="Key, characters 1 and 2"/>
+        <field name="key_1" word="1" bits="15-0" type="uint" doc="Key, characters 3 and 4"/>
+        <field name="key_2" word="2" bits="15-0" type="uint" doc="Key, characters 5 and 6"/>
+        <field name="key_3" word="3" bits="15-0" type="uint" doc="Key, characters 7 and 8"/>
+        <field name="text_0" word="4" bits="15-0" type="uint" doc="Text, characters 1 and 2"/>
+        <field name="text_1" word="5" bits="15-0" type="uint" doc="Text, characters 3 and 4"/>
+        <field name="text_2" word="6" bits="15-0" type="uint" doc="Text, characters 5 and 6"/>
+        <field name="text_3" word="7" bits="15-0" type="uint" doc="Text, characters 7 and 8"/>
+        <field name="text_4" word="8" bits="15-0" type="uint" doc="Text, characters 9 and 10"/>
+        <field name="text_5" word="9" bits="15-0" type="uint" doc="Text, characters 11 and 12"/>
+        <field name="text_6" word="10" bits="15-0" type="uint" doc="Text, characters 13 and 14"/>
+        <field name="text_7" word="11" bits="15-0" type="uint" doc="Text, characters 15 and 16"/>
+        <field name="text_8" word="12" bits="15-0" type="uint" doc="Text, characters 17 and 18"/>
+        <field name="text_9" word="13" bits="15-0" type="uint" doc="Text, characters 19 and 20"/>
+        <field name="text_10" word="14" bits="15-0" type="uint" doc="Text, characters 21 and 22"/>
+        <field name="text_11" word="15" bits="15-0" type="uint" doc="Text, characters 23 and 24"/>
+      </section>
+    </block>
+    <block id="TSD_MSN_BRIEF" rt="16" dir="R" desc_sa="6" seg_sa="7" rate="10" title="Mission briefing, for the TSD" layout_of="MSN_BRIEF">
+      <doc>The relayed MSN_BRIEF for the tactical situation display (v1.42): the MFD has no two free receive subaddresses for it.</doc>
+    </block>
+    <block id="FDM_RECORDS" rt="23" desc_sa="12" seg_sa="13" rate="10" title="Flight data recorder ring">
+      <doc>The flight data recorder's ring, oldest first, published when FDM_CMD DUMP asks (v1.42); its 67 segments take 335 frames at 10 Hz. It has no consumer: the debug prompt collects it from the monitor.</doc>
+      <header words="1">
+        <field name="dump_seq" word="0" bits="15-8" type="uint" doc="The dump's number, 1-255 round and round"/>
+        <field name="spare_0" word="0" bits="7-0" type="spare"/>
+      </header>
+      <section id="record" words="4" max="512" doc="One record every 25 frames while the flight data was fresh">
+        <field name="frame" word="0-1" bits="31-0" type="sint" lsb="1" min="0" max="2147483647" doc="The terminal's frame count, 50 a second"/>
+        <field name="altitude" word="2" bits="15-0" type="uint" lsb="1" units="ft" min="0" max="65535"/>
+        <field name="airspeed" word="3" bits="15-0" type="uint" lsb="1/10" units="kt" min="0" max="1500"/>
+      </section>
     </block>
     <block id="MSN_PLAN" rt="6" desc_sa="12" seg_sa="13" rate="10" title="Mission plan: the route, the targets, the order of battle">
       <doc>What missionService.get_data(), get_nav_data() and get_oob() handed the MFD's mission page and the TSD (v1.16): RouteManager.get_full_route() (every waypoint with its name, type, position, altitude and ETE, in route order, those already passed flagged), Targeting.get_prioritised() (the targets neither destroyed nor lost, by priority then track quality), and every unit of the order of battle with its affiliation, kind, status and threat level. Published when a command or the route's progress changes it, no sooner than 75 frames after the last publication (its thirteen segments take 65 frames at 10 Hz), and every 150 frames while a route is being flown, as the ETEs move.</doc>

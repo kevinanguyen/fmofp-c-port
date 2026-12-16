@@ -14,8 +14,9 @@ THRUST 92 %, AIM-120C x4, UHF 1 243.000 ACTIVE, MESSAGES: 2 NEW). The frozen fil
   replacement counted, so that a change of the frozen file fails loudly instead of drawing a fixed value again).
 
 What the bus does not carry is said, not invented: the INS (never carried, unit 5), the encryption and IFF rows of the
-comms status (no such systems), the MFD's weather radar page (the holographic weather display has no bus feed; the
-radar window draws the weather). ICD README section 2 has a row for each departure.
+comms status (no such systems). The MFD's weather radar page is drawn by the radar window's weather display, fed from
+the bus (finishing plan C4; the frozen holographic weather display has no feed). ICD README section 2 has a row for
+each departure.
 """
 import ast
 import inspect
@@ -479,9 +480,10 @@ def bus_holographic_pfd_class():
             for name in ("altitude", "vertical_speed", "airspeed", "mach", "heading", "pitch", "roll", "g_force",
                          "aoa", "energy_state", "flight_mode"):
                 setattr(self, name, picture[name])
-            # No autopilot target reaches the PFD: the bugs sit on the present value, where the frozen tapes hide them.
-            self.target_altitude = self.altitude
-            self.target_airspeed = self.airspeed
+            # A bug sits on the present value, where the frozen tapes hide it, unless a target is engaged.
+            targets = self.flight_feed.autopilot_targets()  # the autopilot's engaged targets (v1.42)
+            self.target_altitude = targets.get("altitude", self.altitude)
+            self.target_airspeed = targets.get("airspeed", self.airspeed)
             self.tactical_data.update(picture["tactical"])
             self.picture_valid = picture["valid"]
             self.update()
@@ -536,6 +538,7 @@ def bus_holographic_mfd_class():
             self.systems_feed = systems_feed
             self.radar_feed = radar_feed
             self.lighting_mode = None
+            self.weather_picture = None  # the window's weather view (finishing plan C4)
             self.bus = None
             self.apply_bus()
 
@@ -569,14 +572,17 @@ def bus_holographic_mfd_class():
 
         def draw_radar_display(self, painter):
             """The frozen page embedded a holographic weather display that nothing feeds (and emptied its data at
-            every repaint): the page says so. The radar window draws the weather."""
+            every repaint): the window's weather view, the radar window's own weather display fed from the bus, is
+            drawn in its place."""
             self._exclusive_mode_active = True
             rect = QRectF(10, 10, self.width() - 20, self.height() - 60)
             self._visual_effects.draw_angular_frame(painter, rect, color=self._theme_manager.get_color("hud"),
                                                     corner_style="angular", glow=True, depth=0.1)
             self.draw_holographic_text(painter, QRectF(rect.x() + 10, rect.y() + 10, rect.width() - 20, 30),
                                        Qt.AlignmentFlag.AlignCenter, "WEATHER RADAR", depth=0.2, color_name="hud")
-            draw_invalid_overlay(painter, rect.adjusted(20, 60, -20, -40), "NOT FED: SEE THE RADAR WINDOW")
+            inner = rect.adjusted(20, 60, -20, -40)
+            if self.weather_picture is None or not self.weather_picture.draw(painter, inner):
+                draw_invalid_overlay(painter, inner, "NO WEATHER DATA")
 
     for name, function in rebuilt.items():
         setattr(BusHolographicMFD, name, function)

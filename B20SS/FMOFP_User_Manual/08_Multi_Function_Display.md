@@ -51,11 +51,17 @@ replaces it (chapter 9). Known quirk: the MFD's ENGINE page is unreachable, as i
   rules read, relayed as `EICAS_CAS_ALERTS` and drawn in order (warnings, cautions, advisories). While the alert
   computer is silent the list shows one caution, `CAS  ALERTS UNKNOWN`, never an empty list.
 
+Under the display, an LRU table lists the avionics terminal's line replaceable units as OK, DEGRADED or FAULT, with
+forced faults marked; a unit a scenario declared reads `SCENARIO-n`.
+
 ## 8.3 Tactical Situation Display (TSD), RT 16
 
 `py -m fmofp_display tsd`. The route and its waypoints, the fused tracks with their class symbols, the radar warning
 receiver's contacts and threat ring, the order of battle, and the energy metrics panel (`TSD_FMS_ENERGY`). Known
 quirk: the metrics panel floods red while warning contacts are drawn (ICD README section 12).
+
+Under the display, a panel prints the mission briefing's texts: objectives, rules of engagement and intelligence
+(`do objective`, `do roe`, `do intel` add them).
 
 ## 8.4 Stores Management Display (SMS), RT 17
 

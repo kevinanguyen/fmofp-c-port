@@ -253,7 +253,9 @@ class DisplaysEndToEndTest(unittest.TestCase):
         # hydraulics and ECS (v1.22) and avionics (v1.20, SA 8) statuses and the crew alerts (v1.25, SA 9) arrive
         # unicast, as does the stores management status into the SMS (v1.26, SA 1); nothing else is written into
         # a display.
-        own = {m.DspMfdStatus.RT: {16, 17, 20, 21, 22, 23, 26, 27}, m.DspTsdStatus.RT: {1},
+        # ... and (v1.42) the autopilot's targets into the PFD (SA 12) and the briefing block into the TSD (SA 6, 7).
+        own = {m.DspMfdStatus.RT: {16, 17, 20, 21, 22, 23, 26, 27}, m.DspTsdStatus.RT: {1, 6, 7},
+               m.DspPfdStatus.RT: {12},
                m.DspEicasStatus.RT: {1, 3, 4, 6, 7, 8, 9}, m.DspSmsStatus.RT: {1}}
         for rt in (m.DspRadarStatus.RT, m.DspPfdStatus.RT, m.DspMfdStatus.RT, m.DspEicasStatus.RT, m.DspTsdStatus.RT,
                    m.DspSmsStatus.RT):
