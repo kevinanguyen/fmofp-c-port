@@ -130,6 +130,7 @@ person may continue it in their next session; when it is green it is rebased ont
 - **2026-12-15 (later): finishing plan C1 done, ICD v1.38** (IFF: the plant's aircraft carry a transponder reply and the radars
   take a track's identity from it; no message added; 171 message definitions, 61 relays). **The next ICD change takes v1.39.**
   Next: C2 to C5.
+- **2026-12-15 (later): finishing plan C5 done, ICD v1.39** (the plant's utility hydraulic system and oxygen bottle fill the EICAS's SYS C and OXY PSI rows; 171 message definitions, 61 relays). **The next ICD change takes v1.40.** Next: C2 to C4.
 - **Branch** `port/cpp` on `origin` = github.com/kevinanguyen/fmofp-c-port (renamed from
   `fmofp` on 2026-11-04; the old URL redirects, new clones use the new name). HEAD: see
   `git log -1`. Last milestone: `c78d4af` unit 28 scenario engine + debug CLI, ICD v1.23 (2026-11-10, section 7; CI run
@@ -4129,6 +4130,11 @@ done before this file existed are condensed from the private session notes.
   fusion keeps its first report's identity as before.
 - *Tests and numbers*: see the commit.
 
+### 2026-12-15 - finishing plan C5: the utility hydraulic system and the oxygen bottle - ICD v1.39 - by Alee's agent
+- *What*: `PLANT_HYDRAULICS` and `HYD_STATUS` carry `utility_psi` (system C), `PLANT_CABIN` and `ECS_STATUS` carry `oxygen_psi`; the plant draws both from generators of their own (`seed ^ 0x555449`, `seed ^ 0x4F5859`, so seeded flights keep their other readings); the terminals report them, judged by nothing. The EICAS's SYS C and OXY PSI rows fill, the crew alerting terminal judges system C like A and B, so HYD C PRESSURE UNKNOWN leaves a flight's list.
+- *Tests*: hydraulics and ECS gtests, the crew alerting fixture, plant tests (own generators, holds), the feed, render, CAS and display e2e expectations; gate as in the commit.
+- *Not done*: the holographic EICAS-less displays read neither; nothing alerts on a low oxygen bottle (the Python's rule is `oxy < 500` in the display's row colour only).
+
 ---
 
 ## 8. Decisions (append-only: date, who, what, why)
@@ -4529,6 +4535,8 @@ done before this file existed are condensed from the private session notes.
 
 - 2026-12-15, Alee ("address C1-C5"), design by Alee's agent (either human may change it): C1 gives the plant's aircraft a transponder
   reply in the traffic block (ICD v1.38) and the radars interrogate it; silence is UNKNOWN, never HOSTILE. Kevin has not been told.
+
+- 2026-12-15, Alee ("address C1-C5"), design by Alee's agent (either human may change it): C5 adds the utility system and the oxygen bottle as plant readings reported and not judged; the row colours the frozen EICAS already applies (red below 2000 psi, 500 psi) are the only judgement. Kevin has not been told.
 
 ---
 

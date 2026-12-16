@@ -1,6 +1,6 @@
 # FMOFP 1553B ICD — tables
 
-> Generated from `fmofp_icd.xml` by `tools/icd_tool.py render`. **Do not edit by hand.** ICD version 1.38 (DRAFT, 2026-12-15). Conventions, timing and transport are in [README.md](README.md).
+> Generated from `fmofp_icd.xml` by `tools/icd_tool.py render`. **Do not edit by hand.** ICD version 1.39 (DRAFT, 2026-12-15). Conventions, timing and transport are in [README.md](README.md).
 
 ## Terminals
 
@@ -60,8 +60,8 @@ RT 31 is broadcast. Unused: 24, 25, 29, 30.
 | [`ENG_FUEL_STATUS`](#eng_fuel_status) | 3 | 16 | T | 7 | 1 | Fuel status | DRAFT |
 | [`ENG_AUTOPILOT`](#eng_autopilot) | 3 | 17 | R | 6 | 5 | Autopilot targets as received by the engine computer | DRAFT |
 | [`ECS_MODE_CMD`](#ecs_mode_cmd) | 4 | 10 | R | 1 | aperiodic | Environmental control mode command | DRAFT |
-| [`ECS_STATUS`](#ecs_status) | 4 | 10 | T | 10 | 5 | Environmental control status | DRAFT |
-| [`ECS_CABIN`](#ecs_cabin) | 4 | 11 | R | 4 | 5 | Cabin environment, as received by the environmental control terminal | DRAFT |
+| [`ECS_STATUS`](#ecs_status) | 4 | 10 | T | 11 | 5 | Environmental control status | DRAFT |
+| [`ECS_CABIN`](#ecs_cabin) | 4 | 11 | R | 5 | 5 | Cabin environment, as received by the environmental control terminal | DRAFT |
 | [`ECS_CMD`](#ecs_cmd) | 4 | 12 | R | 2 | aperiodic | Environmental control command | DRAFT |
 | [`FCS_MODE_CMD`](#fcs_mode_cmd) | 5 | 10 | R | 1 | aperiodic | Flight control mode command | DRAFT |
 | [`FCS_STATUS`](#fcs_status) | 5 | 10 | T | 2 | 5 | Flight control status | DRAFT |
@@ -126,8 +126,8 @@ RT 31 is broadcast. Unused: 24, 25, 29, 30.
 | [`EICAS_DEF_STATUS`](#eicas_def_status) | 14 | 1 | R | 6 | 5 | Defensive systems status, for the EICAS | DRAFT |
 | [`EICAS_SNS_STATUS`](#eicas_sns_status) | 14 | 3 | R | 5 | 5 | Sensor management status, for the EICAS | DRAFT |
 | [`EICAS_PWR_STATUS`](#eicas_pwr_status) | 14 | 4 | R | 16 | 5 | Power management status, for the EICAS | DRAFT |
-| [`EICAS_HYD_STATUS`](#eicas_hyd_status) | 14 | 6 | R | 4 | 5 | Hydraulics status, for the EICAS | DRAFT |
-| [`EICAS_ECS_STATUS`](#eicas_ecs_status) | 14 | 7 | R | 10 | 5 | Environmental control status, for the EICAS | DRAFT |
+| [`EICAS_HYD_STATUS`](#eicas_hyd_status) | 14 | 6 | R | 5 | 5 | Hydraulics status, for the EICAS | DRAFT |
+| [`EICAS_ECS_STATUS`](#eicas_ecs_status) | 14 | 7 | R | 11 | 5 | Environmental control status, for the EICAS | DRAFT |
 | [`EICAS_AVN_STATUS`](#eicas_avn_status) | 14 | 8 | R | 18 | 5 | Avionics status, for the EICAS | DRAFT |
 | [`EICAS_CAS_ALERTS`](#eicas_cas_alerts) | 14 | 9 | R | 13 | 5 | Crew alerts, for the EICAS | DRAFT |
 | [`DSP_EICAS_MODE_CMD`](#dsp_eicas_mode_cmd) | 14 | 13 | R | 1 | aperiodic | EICAS mode command | DRAFT |
@@ -148,8 +148,8 @@ RT 31 is broadcast. Unused: 24, 25, 29, 30.
 | [`DSP_HUD_MODE_CMD`](#dsp_hud_mode_cmd) | 18 | 17 | R | 1 | aperiodic | Head-up display mode command | DRAFT |
 | [`DSP_HUD_STATUS`](#dsp_hud_status) | 18 | 17 | T | 2 | 1 | Head-up display status | DRAFT |
 | [`HYD_MODE_CMD`](#hyd_mode_cmd) | 19 | 10 | R | 1 | aperiodic | Hydraulics mode command | DRAFT |
-| [`HYD_STATUS`](#hyd_status) | 19 | 10 | T | 4 | 5 | Hydraulics status | DRAFT |
-| [`HYD_PRESSURES`](#hyd_pressures) | 19 | 11 | R | 3 | 1 | Hydraulic pressures, as received by the hydraulics terminal | DRAFT |
+| [`HYD_STATUS`](#hyd_status) | 19 | 10 | T | 5 | 5 | Hydraulics status | DRAFT |
+| [`HYD_PRESSURES`](#hyd_pressures) | 19 | 11 | R | 4 | 1 | Hydraulic pressures, as received by the hydraulics terminal | DRAFT |
 | [`HYD_CMD`](#hyd_cmd) | 19 | 12 | R | 1 | aperiodic | Hydraulics command | DRAFT |
 | [`AFR_MODE_CMD`](#afr_mode_cmd) | 20 | 10 | R | 1 | aperiodic | Airframe systems mode command | DRAFT |
 | [`AFR_STATUS`](#afr_status) | 20 | 10 | T | 5 | 1 | Airframe systems status | DRAFT |
@@ -171,7 +171,7 @@ RT 31 is broadcast. Unused: 24, 25, 29, 30.
 | [`CAS_DEF_STATUS`](#cas_def_status) | 26 | 1 | R | 6 | 5 | Defensive systems status, for the crew alerting terminal | DRAFT |
 | [`CAS_SNS_STATUS`](#cas_sns_status) | 26 | 3 | R | 5 | 5 | Sensor management status, for the crew alerting terminal | DRAFT |
 | [`CAS_PWR_STATUS`](#cas_pwr_status) | 26 | 4 | R | 16 | 5 | Power management status, for the crew alerting terminal | DRAFT |
-| [`CAS_HYD_STATUS`](#cas_hyd_status) | 26 | 6 | R | 4 | 5 | Hydraulics status, for the crew alerting terminal | DRAFT |
+| [`CAS_HYD_STATUS`](#cas_hyd_status) | 26 | 6 | R | 5 | 5 | Hydraulics status, for the crew alerting terminal | DRAFT |
 | [`CAS_ALERTS`](#cas_alerts) | 26 | 10 | T | 13 | 5 | Crew alerts | DRAFT |
 | [`CAS_MODE_CMD`](#cas_mode_cmd) | 26 | 11 | R | 1 | aperiodic | Crew alerting mode command | DRAFT |
 | [`PLANT_SENSORS`](#plant_sensors) | 27 | 1 | T | 11 | 50 | Sensed flight state from the plant | DRAFT |
@@ -183,8 +183,8 @@ RT 31 is broadcast. Unused: 24, 25, 29, 30.
 | [`PLANT_ESM`](#plant_esm) | 27 | 13 | T | 26 | 5 | ESM signal intercepts, from the plant | DRAFT |
 | [`PLANT_ELECTRICAL`](#plant_electrical) | 27 | 16 | T | 7 | 1 | Electrical readings from the plant | DRAFT |
 | [`PLANT_GEN_CMD`](#plant_gen_cmd) | 27 | 17 | R | 2 | 5 | Generator command as received by the plant | DRAFT |
-| [`PLANT_CABIN`](#plant_cabin) | 27 | 18 | T | 4 | 5 | Cabin environment from the plant | DRAFT |
-| [`PLANT_HYDRAULICS`](#plant_hydraulics) | 27 | 19 | T | 3 | 1 | Hydraulic pressures from the plant | DRAFT |
+| [`PLANT_CABIN`](#plant_cabin) | 27 | 18 | T | 5 | 5 | Cabin environment from the plant | DRAFT |
+| [`PLANT_HYDRAULICS`](#plant_hydraulics) | 27 | 19 | T | 4 | 1 | Hydraulic pressures from the plant | DRAFT |
 | [`PLANT_AIRFRAME`](#plant_airframe) | 27 | 20 | T | 4 | 1 | Airframe sensor readings from the plant | DRAFT |
 | [`PLANT_INJECT_CONTACT`](#plant_inject_contact) | 27 | 21 | R | 9 | aperiodic | A radar contact injected into the plant's traffic | DRAFT |
 | [`PLANT_INJECT_WEATHER`](#plant_inject_weather) | 27 | 22 | R | 6 | aperiodic | A storm cell injected into the plant's weather | DRAFT |
@@ -311,17 +311,17 @@ A relay between two block streams forwards the descriptor and each segment the s
 | [`PLANT_ELECTRICAL`](#plant_electrical) | [`PWR_ELECTRICAL`](#pwr_electrical) | 7 | 1 |
 | [`PWR_GEN_CMD`](#pwr_gen_cmd) | [`PLANT_GEN_CMD`](#plant_gen_cmd) | 2 | 5 |
 | [`PWR_STATUS`](#pwr_status) | [`EICAS_PWR_STATUS`](#eicas_pwr_status) | 16 | 5 |
-| [`PLANT_CABIN`](#plant_cabin) | [`ECS_CABIN`](#ecs_cabin) | 4 | 5 |
-| [`PLANT_HYDRAULICS`](#plant_hydraulics) | [`HYD_PRESSURES`](#hyd_pressures) | 3 | 1 |
+| [`PLANT_CABIN`](#plant_cabin) | [`ECS_CABIN`](#ecs_cabin) | 5 | 5 |
+| [`PLANT_HYDRAULICS`](#plant_hydraulics) | [`HYD_PRESSURES`](#hyd_pressures) | 4 | 1 |
 | [`PLANT_AIRFRAME`](#plant_airframe) | [`AFR_SENSORS`](#afr_sensors) | 4 | 1 |
 | [`FMS_CONTROL_STATUS`](#fms_control_status) | [`AFR_FMS_CONTROL`](#afr_fms_control) | 3 | 5 |
-| [`HYD_STATUS`](#hyd_status) | [`EICAS_HYD_STATUS`](#eicas_hyd_status) | 4 | 5 |
-| [`ECS_STATUS`](#ecs_status) | [`EICAS_ECS_STATUS`](#eicas_ecs_status) | 10 | 5 |
+| [`HYD_STATUS`](#hyd_status) | [`EICAS_HYD_STATUS`](#eicas_hyd_status) | 5 | 5 |
+| [`ECS_STATUS`](#ecs_status) | [`EICAS_ECS_STATUS`](#eicas_ecs_status) | 11 | 5 |
 | [`AVN_STATUS`](#avn_status) | [`EICAS_AVN_STATUS`](#eicas_avn_status) | 18 | 5 |
 | [`DEF_STATUS`](#def_status) | [`CAS_DEF_STATUS`](#cas_def_status) | 6 | 5 |
 | [`SNS_STATUS`](#sns_status) | [`CAS_SNS_STATUS`](#cas_sns_status) | 5 | 5 |
 | [`PWR_STATUS`](#pwr_status) | [`CAS_PWR_STATUS`](#cas_pwr_status) | 16 | 5 |
-| [`HYD_STATUS`](#hyd_status) | [`CAS_HYD_STATUS`](#cas_hyd_status) | 4 | 5 |
+| [`HYD_STATUS`](#hyd_status) | [`CAS_HYD_STATUS`](#cas_hyd_status) | 5 | 5 |
 | [`CAS_ALERTS`](#cas_alerts) | [`EICAS_CAS_ALERTS`](#eicas_cas_alerts) | 13 | 5 |
 | [`SMS_STATUS`](#sms_status) | [`DSP_SMS_STORES`](#dsp_sms_stores) | 16 | 5 |
 | [`SMS_STATUS`](#sms_status) | [`MFD_SMS_STORES`](#mfd_sms_stores) | 16 | 5 |
@@ -3383,7 +3383,7 @@ FlightSurfaceService.get_data()['surfaces']: where each of the ten surfaces is, 
 
 ### PLANT_CABIN
 
-**Cabin environment from the plant** — RT 27 · SA 18 · transmit (terminal to bus) · 4 words · 5 Hz
+**Cabin environment from the plant** — RT 27 · SA 18 · transmit (terminal to bus) · 5 words · 5 Hz
 
 What the environmental control system's sensors would measure (v1.22, fmofp_plant.utilities): ECSControl had no sensor source (its readings stayed None until set_sensor_readings, which nothing called), so the plant invents the cabin: the temperature, the pressure and the clean-air fraction as slow random walks around 22 C, 101.3 kPa and 98 %, stepped twice a second (the Python's 2 Hz loop) and polled five times. epoch says when a reading is new; 0 says there is no reading (a plant without the cabin model), which the terminal ignores.
 
@@ -3394,10 +3394,11 @@ What the environmental control system's sensors would measure (v1.22, fmofp_plan
 | 1 | 15-0 | `temperature` | sint | LSB 1/100 C, range -327.68 to 327.67 | Cabin temperature (ECSControl.get_temperature) |
 | 2 | 15-0 | `pressure` | uint | LSB 1/100 kPa, range 0 to 655.35 | Cabin pressure (get_pressure) |
 | 3 | 15-0 | `air_quality` | uint | LSB 1/100 %, range 0 to 100 | Clean-air percentage (get_air_quality) |
+| 4 | 15-0 | `oxygen_psi` | uint | LSB 1 psi, range 0 to 65535 | The crew oxygen bottle's pressure (v1.39); OxygenControl models a concentration, so the plant draws the bottle around 1850 psi |
 
 ### PLANT_HYDRAULICS
 
-**Hydraulic pressures from the plant** — RT 27 · SA 19 · transmit (terminal to bus) · 3 words · 1 Hz
+**Hydraulic pressures from the plant** — RT 27 · SA 19 · transmit (terminal to bus) · 4 words · 1 Hz
 
 What the hydraulic systems' pressure transducers would measure (v1.22): monitor_pressure read a constant 2800 psi, so the plant invents the primary and the backup system's pressures as slow random walks around 2900 psi (the primary, under load) and 2950 (the backup), once a second (the Python's loop). epoch says when a reading is new; 0 says there is none.
 
@@ -3407,6 +3408,7 @@ What the hydraulic systems' pressure transducers would measure (v1.22): monitor_
 | 0 | 7-0 | `spare_0` | spare |  |  |
 | 1 | 15-0 | `primary_psi` | uint | LSB 1 psi, range 0 to 65535 | The primary system (hydrConfig.xml id 1) |
 | 2 | 15-0 | `backup_psi` | uint | LSB 1 psi, range 0 to 65535 | The backup system (id 2) |
+| 3 | 15-0 | `utility_psi` | uint | LSB 1 psi, range 0 to 65535 | The utility system, the third (system C; v1.39): hydrConfig.xml has none, so the plant draws it around 3000 psi |
 
 ### PLANT_AIRFRAME
 
@@ -3424,7 +3426,7 @@ What asmConfig.xml's three sensors would measure (v1.22): AirframeSystemManager 
 
 ### ECS_STATUS
 
-**Environmental control status** — RT 4 · SA 10 · transmit (terminal to bus) · 10 words · 5 Hz
+**Environmental control status** — RT 4 · SA 10 · transmit (terminal to bus) · 11 words · 5 Hz
 
 The terminal's state and command handling as the other subsystems report them, plus ECSControl.get_status(): the cabin temperature, pressure and air quality as last read (PLANT_CABIN relayed as ECS_CABIN), the climate sub-component's temperature (which monitor_ecs sets to each reading) and humidity (50 % until SET_HUMIDITY), the oxygen generator's level (21 % at start, up 0.1 a pass, capped at 23) and rate (1 L/min until SET_OXYGEN_RATE; it changes nothing: generate_oxygen adds 0.1 regardless), and what monitor_ecs's three checks found on the last reading: the temperature more than 0.5 C from the 22 C target, the pressure more than 0.5 kPa from 101.3, the air quality under 95 % (the Python logged "Adjusting ..." and "Activating air purification"; nothing moved, and ecsConfig.xml's limits were never read). sensors_valid is 1 while readings arrive: 0 before the first and after three periods without one (75 frames), when the checks and the generator stand still, as monitor_ecs returned early without sensor data. passes counts the passes with a reading.
 
@@ -3451,6 +3453,7 @@ The terminal's state and command handling as the other subsystems report them, p
 | 7 | 15-0 | `oxygen_level` | uint | LSB 1/100 %, range 0 to 100 | OxygenControl.oxygen_level: 21 at start, +0.1 a pass with a reading, capped at 23 |
 | 8 | 15-0 | `oxygen_rate` | sint | LSB 1/100 L/min, range -327.68 to 327.67 | OxygenControl.oxygen_generation_rate: 1 until SET_OXYGEN_RATE, as given |
 | 9 | 15-0 | `passes` | uint | LSB 1, range 0 to 65535 | monitor_ecs passes with a reading (the generator's steps), saturating |
+| 10 | 15-0 | `oxygen_psi` | uint | LSB 1 psi, range 0 to 65535 | The crew oxygen bottle's last reading (v1.39); reported, not judged |
 
 ### ECS_MODE_CMD
 
@@ -3464,7 +3467,7 @@ The terminal's state and command handling as the other subsystems report them, p
 
 ### ECS_CABIN
 
-**Cabin environment, as received by the environmental control terminal** — RT 4 · SA 11 · receive (bus to terminal) · 4 words · 5 Hz
+**Cabin environment, as received by the environmental control terminal** — RT 4 · SA 11 · receive (bus to terminal) · 5 words · 5 Hz
 
 PLANT_CABIN relayed: the readings set_sensor_readings would have supplied. A new epoch runs monitor_ecs once.
 
@@ -3485,7 +3488,7 @@ The manual controls of ECSControl's sub-components, which nothing in the Python 
 
 ### HYD_STATUS
 
-**Hydraulics status** — RT 19 · SA 10 · transmit (terminal to bus) · 4 words · 5 Hz
+**Hydraulics status** — RT 19 · SA 10 · transmit (terminal to bus) · 5 words · 5 Hz
 
 The terminal's state and command handling, plus HydraulicSystemController.get_status(): the active system (PRIMARY until a CRITICAL pressure or HYD_CMD ACTIVATE_BACKUP switches to BACKUP, for good: the Python never switched back), monitor_pressure's status on the active system's last pressure against hydrConfig.xml's thresholds (nominal 3000, warning 2500, critical 2000 psi: WARNING at or under 2500, CRITICAL at or under 2000; the Python compared a constant 2800 for equality with them, README section 2), and both pressures as last read (PLANT_HYDRAULICS relayed as HYD_PRESSURES). pressures_valid is 1 while readings arrive (three periods: 150 frames); the status is OK until the first.
 
@@ -3504,6 +3507,7 @@ The terminal's state and command handling, plus HydraulicSystemController.get_st
 | 1 | 0 | `healthy` | bool |  | 1 = healthy (legacy health_status, bit 0) |
 | 2 | 15-0 | `primary_psi` | uint | LSB 1 psi, range 0 to 65535 | The last reading |
 | 3 | 15-0 | `backup_psi` | uint | LSB 1 psi, range 0 to 65535 |  |
+| 4 | 15-0 | `utility_psi` | uint | LSB 1 psi, range 0 to 65535 | The utility system's last reading (system C, v1.39); reported, not judged |
 
 ### HYD_MODE_CMD
 
@@ -3517,7 +3521,7 @@ The terminal's state and command handling, plus HydraulicSystemController.get_st
 
 ### HYD_PRESSURES
 
-**Hydraulic pressures, as received by the hydraulics terminal** — RT 19 · SA 11 · receive (bus to terminal) · 3 words · 1 Hz
+**Hydraulic pressures, as received by the hydraulics terminal** — RT 19 · SA 11 · receive (bus to terminal) · 4 words · 1 Hz
 
 PLANT_HYDRAULICS relayed: the pressure monitor_pressure read. A new epoch runs it once.
 
@@ -3654,7 +3658,7 @@ EJECT_STORAGE is FlightDataMonitoring.eject_storage(slot): the card in slot 1 or
 
 ### EICAS_HYD_STATUS
 
-**Hydraulics status, for the EICAS** — RT 14 · SA 6 · receive (bus to terminal) · 4 words · 5 Hz
+**Hydraulics status, for the EICAS** — RT 14 · SA 6 · receive (bus to terminal) · 5 words · 5 Hz
 
 HYD_STATUS relayed to the EICAS, its one consumer (section 8): the HYDRAULIC rows SYS A (the primary system) and SYS B (the backup); SYS C has no system behind it in hydrConfig.xml and stays unknown (README section 2).
 
@@ -3662,7 +3666,7 @@ Same layout as [`HYD_STATUS`](#hyd_status).
 
 ### EICAS_ECS_STATUS
 
-**Environmental control status, for the EICAS** — RT 14 · SA 7 · receive (bus to terminal) · 10 words · 5 Hz
+**Environmental control status, for the EICAS** — RT 14 · SA 7 · receive (bus to terminal) · 11 words · 5 Hz
 
 ECS_STATUS relayed to the EICAS, its one consumer: the ECS rows CAB TEMP (the cabin temperature) and CAB ALT (the pressure altitude of the cabin pressure, computed by the feed); OXY PSI stays unknown, since the Python's OxygenControl models a concentration, not a bottle pressure (README section 2).
 
@@ -3979,7 +3983,7 @@ Same layout as [`PWR_STATUS`](#pwr_status).
 
 ### CAS_HYD_STATUS
 
-**Hydraulics status, for the crew alerting terminal** — RT 26 · SA 6 · receive (bus to terminal) · 4 words · 5 Hz
+**Hydraulics status, for the crew alerting terminal** — RT 26 · SA 6 · receive (bus to terminal) · 5 words · 5 Hz
 
 HYD_STATUS relayed (its second relay): the primary and backup pressures the HYD A and HYD B alerts judge (README section 2).
 

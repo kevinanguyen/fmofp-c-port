@@ -196,6 +196,7 @@ void EcsControl::fill_status(std::uint32_t frame) noexcept {
     status_.temperature = reading_.temperature;
     status_.pressure = reading_.pressure;
     status_.air_quality = reading_.air_quality;
+    status_.oxygen_psi = reading_.oxygen_psi;
     status_.climate_temperature = climate_temperature_;
     status_.humidity = humidity_;
     status_.oxygen_level = oxygen_level_;

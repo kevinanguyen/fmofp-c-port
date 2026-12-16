@@ -17,7 +17,7 @@ using namespace fmofp::icd;  // NOLINT: test
 
 bool has(const AlertSet& set, Alert alert) { return set[static_cast<std::size_t>(alert)]; }
 
-// Every input valid and inside its limits: no alert but HYD C's (no system behind it, never valid here).
+// Every input valid and inside its limits: no alert at all (HYD C is the utility system since v1.39).
 AlertInputs nominal() {
     AlertInputs in{};
     in.thrust_pct = 70.0;
@@ -237,6 +237,7 @@ struct Bus {
         hyd.pressures_valid = true;
         hyd.primary_psi = 2400.0;
         hyd.backup_psi = 3000.0;
+        hyd.utility_psi = 3000.0;  // system C, the utility system (v1.39)
         power.electrical_valid = true;
         power.generator_online = true;
         power.main_bus_voltage = 115.0;
@@ -292,7 +293,8 @@ TEST(CrewAlertingTerminal, GathersTheBusIntoTheRules) {
     EXPECT_TRUE(in.oil_press_valid);
     EXPECT_EQ(300.0, in.fuel_balance_kg);
     EXPECT_EQ(2400.0, in.hyd_psi[0]);
-    EXPECT_FALSE(in.hyd_valid[2]);
+    EXPECT_TRUE(in.hyd_valid[2]);
+    EXPECT_EQ(3000.0, in.hyd_psi[2]);
     EXPECT_EQ(2U, in.rwr_hostile);
     EXPECT_EQ(1U, in.rwr_high_priority);
     EXPECT_EQ(1U, in.fused_hostile);
@@ -302,16 +304,16 @@ TEST(CrewAlertingTerminal, GathersTheBusIntoTheRules) {
     EXPECT_TRUE(st.eng_oil_press_low);
     EXPECT_TRUE(st.fuel_imbalance);
     EXPECT_TRUE(st.hyd_a_reduced);
-    EXPECT_TRUE(st.hyd_c_unknown);
+    EXPECT_FALSE(st.hyd_c_unknown);
     EXPECT_TRUE(st.fcs_alt_low);
     EXPECT_TRUE(st.rwr_high_pri_threats);
     EXPECT_TRUE(st.fusion_hostile_track);
     EXPECT_EQ(2U, st.rwr_hostile);
     EXPECT_EQ(1U, st.rwr_high_priority);
     EXPECT_EQ(1500.0, st.gcas_altitude);
-    // rwr_high_pri_threats; oil low, imbalance, HYD A reduced, HYD C unknown, ALT LOW, fusion track.
+    // rwr_high_pri_threats; oil low, imbalance, HYD A reduced, ALT LOW, fusion track.
     EXPECT_EQ(1U, st.warning_count);
-    EXPECT_EQ(6U, st.caution_count);
+    EXPECT_EQ(5U, st.caution_count);
     EXPECT_EQ(0U, st.advisory_count);
 }
 

@@ -555,10 +555,11 @@ void CrewAlerting::gather_engine(std::uint32_t frame) noexcept {
 void CrewAlerting::gather_systems(std::uint32_t frame) noexcept {
     const icd::HydStatus* hyd = heard(hydraulics_, frame);
     const bool hyd_valid = hyd != nullptr && hyd->pressures_valid;
-    inputs_.hyd_valid = {hyd_valid, hyd_valid, false};  // SYS C has no system behind it (README section 2)
+    inputs_.hyd_valid = {hyd_valid, hyd_valid, hyd_valid};  // SYS C is the utility system since ICD v1.39
     if (hyd_valid) {
         inputs_.hyd_psi[0] = hyd->primary_psi;
         inputs_.hyd_psi[1] = hyd->backup_psi;
+        inputs_.hyd_psi[2] = hyd->utility_psi;
     }
     const icd::PwrStatus* power = heard(power_, frame);
     const bool power_valid = power != nullptr && power->electrical_valid;

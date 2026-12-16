@@ -8,7 +8,7 @@
   bits="11-8" means (word >> 8) & 0xF. A field may span two consecutive words
   (word="3-4" bits="31-0", most significant word first) for one 32-bit value.
 -->
-<icd name="FMOFP MIL-STD-1553B Bus ICD" version_major="1" version_minor="38" status="DRAFT" date="2026-12-15">
+<icd name="FMOFP MIL-STD-1553B Bus ICD" version_major="1" version_minor="39" status="DRAFT" date="2026-12-15">
   <revision version="1.0-draft" date="2026-10-04" owner="Alee (TubAleeLo)" author="Claude, for Kevin Nguyen">First draft, derived from FMOFP/rtAddressConfig.xml and FMOFP/MIL_STD_1553B/message_schemas.py.</revision>
   <revision version="1.0-draft.2" date="2026-10-10" owner="Alee (TubAleeLo)" author="Claude, for Kevin Nguyen">Alee's answers 1-3: display addresses accepted; BIT merged into avionics (RT 1), FM fitness and SW configuration folded in as well; bus controller confirmed as its own process. RT 24-26 freed.</revision>
   <revision version="1.0-draft.3" date="2026-10-10" owner="Alee (TubAleeLo)" author="Claude, for Kevin Nguyen">Alee's answers 4-10: UDP transport accepted; legacy WEATHER mode dropped as unnecessary; every TBD value defined from the code that uses it; heading and yaw are true. Command parameters nothing consumed were removed.</revision>
@@ -27,6 +27,7 @@
     <revision version="1.35-draft" date="2026-12-14" owner="Kevin Nguyen" author="Claude, for Alee">The autopilot follows the flight plan: FMS_NAV_UPDATE_CMD gains route, FMS_NAV_UPDATE_STATUS route_engaged, MSN_STATUS altitude_to_next; RT 12 hears BCAST_MSN_STATUS; MSN_AUTOPILOT (6/12).</revision>
     <revision version="1.36-draft" date="2026-12-14" owner="Kevin Nguyen" author="Claude, for Alee">The flight surfaces in the loop: FCS_SURFACE_STATUS to the surfaces terminal (21/11) with ailerons_steered and elevator_steered, FSF_POSITIONS to the plant (27/24).</revision>
     <revision version="1.37-draft" date="2026-12-14" owner="Kevin Nguyen" author="Claude, for Alee">The gear moves and is sensed: PLANT_GEAR_CMD (27/25), AFR_STATUS.gear_position.</revision>
+    <revision version="1.39-draft" date="2026-12-15" owner="Kevin Nguyen" author="Claude, for Alee">A third hydraulic system and the oxygen bottle: PLANT_HYDRAULICS and HYD_STATUS utility_psi, PLANT_CABIN and ECS_STATUS oxygen_psi.</revision>
     <revision version="1.38-draft" date="2026-12-15" owner="Kevin Nguyen" author="Claude, for Alee">IFF: the traffic block carries each aircraft's transponder reply (PLANT_TRAFFIC target.transponder); the radars take a track's identity from it.</revision>
   <bus word_bits="16" byte_order="big-endian" bit_numbering="15=MSB" bit_rate_mbps="1"
        minor_frame_ms="20" minor_frames_per_major="50" rates_hz="50 10 5 1"
@@ -1949,20 +1950,22 @@
     </message>
 
     <!-- ===== RT 27 plant (v1.22): the cabin environment, the hydraulic pressures and the airframe sensors ===== -->
-    <message id="PLANT_CABIN" rt="27" sa="18" dir="T" words="4" rate="5" title="Cabin environment from the plant">
+    <message id="PLANT_CABIN" rt="27" sa="18" dir="T" words="5" rate="5" title="Cabin environment from the plant">
       <doc>What the environmental control system's sensors would measure (v1.22, fmofp_plant.utilities): ECSControl had no sensor source (its readings stayed None until set_sensor_readings, which nothing called), so the plant invents the cabin: the temperature, the pressure and the clean-air fraction as slow random walks around 22 C, 101.3 kPa and 98 %, stepped twice a second (the Python's 2 Hz loop) and polled five times. epoch says when a reading is new; 0 says there is no reading (a plant without the cabin model), which the terminal ignores.</doc>
       <field name="epoch" word="0" bits="15-8" type="uint" doc="1-255, moving on with every new reading; 0 says there is no reading"/>
       <field name="spare_0" word="0" bits="7-0" type="spare"/>
       <field name="temperature" word="1" bits="15-0" type="sint" lsb="1/100" units="C" min="-327.68" max="327.67" doc="Cabin temperature (ECSControl.get_temperature)"/>
       <field name="pressure" word="2" bits="15-0" type="uint" lsb="1/100" units="kPa" min="0" max="655.35" doc="Cabin pressure (get_pressure)"/>
       <field name="air_quality" word="3" bits="15-0" type="uint" lsb="1/100" units="%" min="0" max="100" doc="Clean-air percentage (get_air_quality)"/>
+      <field name="oxygen_psi" word="4" bits="15-0" type="uint" lsb="1" units="psi" min="0" max="65535" doc="The crew oxygen bottle's pressure (v1.39); OxygenControl models a concentration, so the plant draws the bottle around 1850 psi"/>
     </message>
-    <message id="PLANT_HYDRAULICS" rt="27" sa="19" dir="T" words="3" rate="1" title="Hydraulic pressures from the plant">
+    <message id="PLANT_HYDRAULICS" rt="27" sa="19" dir="T" words="4" rate="1" title="Hydraulic pressures from the plant">
       <doc>What the hydraulic systems' pressure transducers would measure (v1.22): monitor_pressure read a constant 2800 psi, so the plant invents the primary and the backup system's pressures as slow random walks around 2900 psi (the primary, under load) and 2950 (the backup), once a second (the Python's loop). epoch says when a reading is new; 0 says there is none.</doc>
       <field name="epoch" word="0" bits="15-8" type="uint" doc="1-255; 0 says there is no reading"/>
       <field name="spare_0" word="0" bits="7-0" type="spare"/>
       <field name="primary_psi" word="1" bits="15-0" type="uint" lsb="1" units="psi" min="0" max="65535" doc="The primary system (hydrConfig.xml id 1)"/>
       <field name="backup_psi" word="2" bits="15-0" type="uint" lsb="1" units="psi" min="0" max="65535" doc="The backup system (id 2)"/>
+      <field name="utility_psi" word="3" bits="15-0" type="uint" lsb="1" units="psi" min="0" max="65535" doc="The utility system, the third (system C; v1.39): hydrConfig.xml has none, so the plant draws it around 3000 psi"/>
     </message>
     <message id="PLANT_AIRFRAME" rt="27" sa="20" dir="T" words="4" rate="1" title="Airframe sensor readings from the plant">
       <doc>What asmConfig.xml's three sensors would measure (v1.22): AirframeSystemManager had no sensor source (set_sensor_reading, which nothing called), so the plant invents them: the wing root and fuselage strain gauges follow the load factor (180 and 110 microstrain per g) with a little noise, the leading-edge temperature follows the altitude (15 C at sea level, 2 C less per 1000 ft) with a little noise, once a second. epoch says when a reading is new; 0 says there is none.</doc>
@@ -1974,7 +1977,7 @@
     </message>
 
     <!-- ===== RT 4 environmental control (v1.22): ECSControl on the bus ===== -->
-    <message id="ECS_STATUS" rt="4" sa="10" dir="T" words="10" rate="5" title="Environmental control status">
+    <message id="ECS_STATUS" rt="4" sa="10" dir="T" words="11" rate="5" title="Environmental control status">
       <doc>The terminal's state and command handling as the other subsystems report them, plus ECSControl.get_status(): the cabin temperature, pressure and air quality as last read (PLANT_CABIN relayed as ECS_CABIN), the climate sub-component's temperature (which monitor_ecs sets to each reading) and humidity (50 % until SET_HUMIDITY), the oxygen generator's level (21 % at start, up 0.1 a pass, capped at 23) and rate (1 L/min until SET_OXYGEN_RATE; it changes nothing: generate_oxygen adds 0.1 regardless), and what monitor_ecs's three checks found on the last reading: the temperature more than 0.5 C from the 22 C target, the pressure more than 0.5 kPa from 101.3, the air quality under 95 % (the Python logged "Adjusting ..." and "Activating air purification"; nothing moved, and ecsConfig.xml's limits were never read). sensors_valid is 1 while readings arrive: 0 before the first and after three periods without one (75 frames), when the checks and the generator stand still, as monitor_ecs returned early without sensor data. passes counts the passes with a reading.</doc>
       <field name="state" word="0" bits="15-12" type="enum" enum="terminal_state"/>
       <field name="spare_0" word="0" bits="11-8" type="spare"/>
@@ -1997,6 +2000,7 @@
       <field name="oxygen_level" word="7" bits="15-0" type="uint" lsb="1/100" units="%" min="0" max="100" doc="OxygenControl.oxygen_level: 21 at start, +0.1 a pass with a reading, capped at 23"/>
       <field name="oxygen_rate" word="8" bits="15-0" type="sint" lsb="1/100" units="L/min" min="-327.68" max="327.67" doc="OxygenControl.oxygen_generation_rate: 1 until SET_OXYGEN_RATE, as given"/>
       <field name="passes" word="9" bits="15-0" type="uint" lsb="1" min="0" max="65535" doc="monitor_ecs passes with a reading (the generator's steps), saturating"/>
+      <field name="oxygen_psi" word="10" bits="15-0" type="uint" lsb="1" units="psi" min="0" max="65535" doc="The crew oxygen bottle's last reading (v1.39); reported, not judged"/>
     </message>
     <message id="ECS_MODE_CMD" rt="4" sa="10" dir="R" words="1" rate="aperiodic" title="Environmental control mode command">
       <field name="requested_state" word="0" bits="15-12" type="enum" enum="terminal_state"/>
@@ -2015,7 +2019,7 @@
     </message>
 
     <!-- ===== RT 19 hydraulics (v1.22): HydraulicSystemController on the bus ===== -->
-    <message id="HYD_STATUS" rt="19" sa="10" dir="T" words="4" rate="5" title="Hydraulics status">
+    <message id="HYD_STATUS" rt="19" sa="10" dir="T" words="5" rate="5" title="Hydraulics status">
       <doc>The terminal's state and command handling, plus HydraulicSystemController.get_status(): the active system (PRIMARY until a CRITICAL pressure or HYD_CMD ACTIVATE_BACKUP switches to BACKUP, for good: the Python never switched back), monitor_pressure's status on the active system's last pressure against hydrConfig.xml's thresholds (nominal 3000, warning 2500, critical 2000 psi: WARNING at or under 2500, CRITICAL at or under 2000; the Python compared a constant 2800 for equality with them, README section 2), and both pressures as last read (PLANT_HYDRAULICS relayed as HYD_PRESSURES). pressures_valid is 1 while readings arrive (three periods: 150 frames); the status is OK until the first.</doc>
       <field name="state" word="0" bits="15-12" type="enum" enum="terminal_state"/>
       <field name="spare_0" word="0" bits="11-8" type="spare"/>
@@ -2030,6 +2034,7 @@
       <field name="healthy" word="1" bits="0" type="bool" doc="1 = healthy (legacy health_status, bit 0)"/>
       <field name="primary_psi" word="2" bits="15-0" type="uint" lsb="1" units="psi" min="0" max="65535" doc="The last reading"/>
       <field name="backup_psi" word="3" bits="15-0" type="uint" lsb="1" units="psi" min="0" max="65535"/>
+      <field name="utility_psi" word="4" bits="15-0" type="uint" lsb="1" units="psi" min="0" max="65535" doc="The utility system's last reading (system C, v1.39); reported, not judged"/>
     </message>
     <message id="HYD_MODE_CMD" rt="19" sa="10" dir="R" words="1" rate="aperiodic" title="Hydraulics mode command">
       <field name="requested_state" word="0" bits="15-12" type="enum" enum="terminal_state"/>

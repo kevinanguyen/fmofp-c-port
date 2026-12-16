@@ -387,8 +387,8 @@ class DisplaysEndToEndTest(unittest.TestCase):
         # The power management terminal: its status by the EICAS's own relay; the electrical rows through
         # set_system_readings (v1.19): the buses, and both generator rows from the one generator.
         electrical = eicas.system_readings()
-        self.assertEqual({"main_bus_v", "ess_bus_v", "gen1_ok", "gen2_ok", "sys_a_psi", "sys_b_psi", "cabin_temp_c",
-                          "cabin_alt_ft"}, set(electrical), "the electrical, hydraulic and cabin rows (v1.22)")
+        self.assertEqual({"main_bus_v", "ess_bus_v", "gen1_ok", "gen2_ok", "sys_a_psi", "sys_b_psi", "sys_c_psi",
+                          "cabin_temp_c", "cabin_alt_ft", "oxy_psi"}, set(electrical), "the electrical, hydraulic and cabin rows (v1.22)")
         self.assertTrue(110.0 <= electrical["main_bus_v"] <= 120.0, electrical)
         self.assertTrue(25.0 <= electrical["ess_bus_v"] <= 28.0, electrical)
         self.assertTrue(electrical["gen1_ok"] and electrical["gen2_ok"], "the generator runs at 200-250 kW")
@@ -429,10 +429,10 @@ class DisplaysEndToEndTest(unittest.TestCase):
         cas = self.eicas.fresh(m.EicasCasAlerts, stale_after_s=60.0)
         self.assertIsNotNone(cas, "the EICAS's own relay")
         self.assertEqual((TerminalState.NORMAL, True), (cas.payload.state, cas.payload.computed))
-        self.assertTrue(cas.payload.hyd_c_unknown, "no third hydraulic system")
+        self.assertFalse(cas.payload.hyd_c_unknown, "the utility system is the third (v1.39)")
         self.assertFalse(cas.payload.fuel_qty_unknown or cas.payload.elec_bus_volts_unknown, cas.payload)
         texts = [a["text"] for a in SystemsFeed(self.eicas, stale_after_s=60.0).cas_alerts()]
-        self.assertIn("HYD C  PRESSURE UNKNOWN", texts)
+        self.assertNotIn("HYD C  PRESSURE UNKNOWN", texts)
         self.assertNotIn("CAS  ALERTS UNKNOWN", texts)
         # The stores management terminal (v1.26): its status by the SMS display's own relay, the starting table.
         stores = SystemsFeed(self.sms, stale_after_s=60.0)

@@ -162,14 +162,15 @@ class CasEndToEndTest(unittest.TestCase):
         self.assertGreaterEqual(framed[-1][0], FRAMES - 2)
         self.assertIn("script: 4 commands sent of 4", output)
 
-        # Before the commands: the held primary pressure (2450 psi) is HYD A's caution, SYS C has no system behind
-        # it, and every other input is heard and in limits (NORMAL's power: the EGT model at 665 C).
+        # Before the commands: the held primary pressure (2450 psi) is HYD A's caution, SYS C is the utility system
+        # (v1.39) and in limits, and every other input is heard and in limits (NORMAL's power: the EGT model at 665 C).
         before = self.all_in_window(framed, m.CasAlerts, 120, 150)
         for alerts in before:
             self.assertEqual(TerminalState.NORMAL, alerts.state)
             self.assertTrue(alerts.computed)
             self.assertTrue(alerts.hyd_a_reduced, alerts)
-            self.assertTrue(alerts.hyd_c_unknown)
+            self.assertFalse(alerts.hyd_c_unknown, "the utility system is heard")
+            self.assertFalse(alerts.hyd_c_reduced)
             for quiet in ("hyd_b_reduced", "hyd_b_unknown", "eng_egt_caution", "eng_max_continuous_thrust",
                           "eng_oil_press_unknown", "fuel_qty_unknown", "fuel_balance_unknown", "elec_gen_1_unknown",
                           "elec_gen_1_fault", "elec_bus_volts_unknown", "cmds_chaff_low", "rwr_high_pri_threats"):
@@ -200,7 +201,7 @@ class CasEndToEndTest(unittest.TestCase):
 
         # The EICAS hears the list by its own relay, and the window's feed builds the texts in eicas.py's order.
         texts = [a["text"] for a in SystemsFeed(self.eicas).cas_alerts()]
-        for text in ("ENG  EGT CAUTION", "HYD A  PRESS REDUCED", "HYD C  PRESSURE UNKNOWN", "ELEC  GEN 1 FAULT",
+        for text in ("ENG  EGT CAUTION", "HYD A  PRESS REDUCED", "ELEC  GEN 1 FAULT",
                      "ELEC  GEN 2 FAULT", "ENG  MAX CONTINUOUS THRUST", "RWR  1 HIGH-PRI THREAT(S)",
                      f"CMDS  CHAFF LOW ({last.chaff_remaining})"):
             self.assertIn(text, texts)

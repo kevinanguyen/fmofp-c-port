@@ -227,3 +227,13 @@ TEST(EcsControlBuiltInTest, StaleInputDegradesButStaysHealthy) {
 }
 
 }  // namespace
+
+// ICD v1.39: the oxygen bottle's pressure is reported as read and judged by nothing.
+TEST(EcsControl, TheOxygenBottlePressureIsReported) {
+    EcsControl ecs;
+    ASSERT_EQ(Status::kOk, ecs.init());
+    PlantCabin cabin = reading(1, 22.8, 101.3, 98.0);
+    cabin.oxygen_psi = 1234.0;
+    ecs.step(&cabin, 1);
+    EXPECT_EQ(1234.0, ecs.status().oxygen_psi);
+}

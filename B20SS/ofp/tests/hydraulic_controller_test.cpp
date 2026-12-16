@@ -186,3 +186,15 @@ TEST(HydraulicControllerBuiltInTest, StaleInputDegradesButStaysHealthy) {
 }
 
 }  // namespace
+
+// ICD v1.39: the utility system (system C) is reported with the other two and judged by nothing.
+TEST(HydraulicController, TheUtilitySystemIsReportedAndNotJudged) {
+    HydraulicController hyd;
+    ASSERT_EQ(Status::kOk, hyd.init());
+    PlantHydraulics low = reading(1, 2900.0, 2950.0);
+    low.utility_psi = 1200.0;  // a utility system far under every threshold
+    hyd.step(&low, 1);
+    EXPECT_EQ(1200.0, hyd.status().utility_psi);
+    EXPECT_EQ(PressureStatus::OK, hyd.status().pressure_status) << "the active system is judged, not the utility";
+    EXPECT_EQ(HydraulicSystem::PRIMARY, hyd.status().active_system);
+}

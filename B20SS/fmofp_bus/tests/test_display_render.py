@@ -573,7 +573,7 @@ class DisplayWindowsTest(unittest.TestCase):
             self.assertEqual(100.0, eicas._engine["thrust_pct"], "COMBAT's engine power, as the Python showed")
             for field in ("oil_psi", "oil_temp_c", "vib", "total_kg", "balance_kg", "sys_a_psi"):
                 self.assertTrue(eicas.has_valid(field), field)
-            self.assertFalse(eicas.has_valid("sys_c_psi"), "no third system in hydrConfig.xml")
+            self.assertTrue(eicas.has_valid("sys_c_psi"), "the utility system (v1.39)")
             self.assertEqual((39000.0, -1000.0), (eicas._fuel["total_kg"], eicas._fuel["balance_kg"]))
             texts = [a["text"] for a in eicas._alerts]
             self.assertEqual(["ENG  EGT CAUTION", "FUEL  IMBALANCE", "HYD C  PRESSURE UNKNOWN",
@@ -611,10 +611,10 @@ class DisplayWindowsTest(unittest.TestCase):
             # display's g-load model, run in the poll above, is overwritten right after it), the cabin rows fill.
             self.assertEqual((2900.0, 2950.0), (eicas._hydraulic["sys_a_psi"], eicas._hydraulic["sys_b_psi"]))
             self.assertTrue(eicas.has_valid("cabin_temp_c") and eicas.has_valid("cabin_alt_ft"))
-            self.assertFalse(eicas.has_valid("oxy_psi"), "a concentration in the Python, not a bottle pressure")
+            self.assertTrue(eicas.has_valid("oxy_psi"), "the oxygen bottle (v1.39)")
+            self.assertEqual((3000.0, 1850.0), (eicas._hydraulic["sys_c_psi"], eicas._ecs_state["oxy_psi"]))
             self.assertEqual(22.4, eicas._ecs_state["cabin_temp_c"])
             self.assertTrue(80.0 < eicas._ecs_state["cabin_alt_ft"] < 100.0, eicas._ecs_state)
-            self.assertIn("HYD C  PRESSURE UNKNOWN", texts, "no third hydraulic system")
             # The avionics terminal (v1.20): the BITS rows are its power-on results, not the "<id>: PASS" eicas.py
             # wrote for every test of a BuiltInTestController (the poll above found none in the stand-in's).
             self.assertEqual(["POST-FCC: PASS", "POST-NAV: FAIL"], eicas._bits_results)

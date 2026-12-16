@@ -77,6 +77,23 @@ class HydraulicsWorldTest(unittest.TestCase):
             self.assertAlmostEqual(world.backup_psi, back.backup_psi, delta=0.51)
         held = world.message({"primary_psi": 2450.0})
         self.assertEqual((2450.0, world.backup_psi), (held.primary_psi, held.backup_psi))
+        self.assertTrue(HYDRAULIC_RANGE[0] <= world.utility_psi <= HYDRAULIC_RANGE[1], "the utility system (v1.39)")
+        self.assertEqual(3300.0, world.message({"utility_psi": 3300.0}).utility_psi)
+
+    def test_the_utility_system_and_the_oxygen_bottle_have_generators_of_their_own(self):
+        """v1.39 added them without moving the readings drawn before: the primary and backup walks are the same."""
+        a, b = HydraulicsWorld(random.Random(5)), HydraulicsWorld(random.Random(5), utility_rng=random.Random(99))
+        for _ in range(50):
+            a.step()
+            b.step()
+        self.assertEqual((a.primary_psi, a.backup_psi), (b.primary_psi, b.backup_psi))
+        self.assertNotEqual(a.utility_psi, b.utility_psi)
+        cabin = CabinWorld(random.Random(5))
+        self.assertEqual(1850.0, cabin.oxygen_psi)
+        for _ in range(200):
+            cabin.step()
+            self.assertTrue(1700.0 <= cabin.oxygen_psi <= 2000.0)
+        self.assertEqual(900.0, cabin.message({"oxygen_psi": 900.0}).oxygen_psi)
 
 
 class AirframeWorldTest(unittest.TestCase):
@@ -118,7 +135,7 @@ class PlantCarriesTheUtilitiesTest(unittest.TestCase):
         self.assertAlmostEqual(WING_ROOT_STRAIN_PER_G * model.g_force, model.airframe_message().wing_root_strain,
                                delta=STRAIN_NOISE, msg="from the flight state's load factor")
         # Held quantities, as the tests put them.
-        for name in ("cabin_temperature", "cabin_pressure", "cabin_air_quality", "primary_psi", "backup_psi",
+        for name in ("cabin_temperature", "cabin_pressure", "cabin_air_quality", "primary_psi", "backup_psi", "utility_psi", "oxygen_psi",
                      "wing_root_strain", "fuselage_strain", "leading_edge_temp"):
             self.assertIn(name, HOLDABLE)
         model.hold = dict(primary_psi=2450.0, cabin_temperature=24.0)

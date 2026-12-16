@@ -95,7 +95,7 @@ SYNCS_PER_CABIN = SYNC_HZ // CABIN_HZ
 UTILITIES_HZ = 1  # PLANT_HYDRAULICS and PLANT_AIRFRAME: their controllers' loops ran once a second
 SYNCS_PER_UTILITIES = SYNC_HZ // UTILITIES_HZ
 
-HOLDABLE = ("cabin_temperature", "cabin_pressure", "cabin_air_quality", "primary_psi", "backup_psi",
+HOLDABLE = ("cabin_temperature", "cabin_pressure", "cabin_air_quality", "primary_psi", "backup_psi", "utility_psi", "oxygen_psi",
             "wing_root_strain", "fuselage_strain", "leading_edge_temp",
             "altitude", "speed", "heading", "pitch", "roll", "vertical_speed", "angle_of_attack", "g_force",
             "flaps", "latitude", "longitude")
@@ -214,8 +214,10 @@ class PlantModel:
         self.electrical = ElectricalWorld(random.Random(None if seed is None else seed ^ 0x454C45)) if electrical else None
         # And the cabin, the hydraulic pressures and the airframe sensors the four small utility terminals
         # measure, each from its own generator (v1.22).
-        self.cabin = CabinWorld(random.Random(None if seed is None else seed ^ 0x434142)) if utilities else None
-        self.hydraulics = HydraulicsWorld(random.Random(None if seed is None else seed ^ 0x485944)) if utilities else None
+        self.cabin = CabinWorld(random.Random(None if seed is None else seed ^ 0x434142),
+                                 oxygen_rng=random.Random(None if seed is None else seed ^ 0x4F5859)) if utilities else None
+        self.hydraulics = HydraulicsWorld(random.Random(None if seed is None else seed ^ 0x485944),
+                                         utility_rng=random.Random(None if seed is None else seed ^ 0x555449)) if utilities else None
         self.airframe = AirframeWorld(random.Random(None if seed is None else seed ^ 0x414652)) if utilities else None
         self.altitude = 10000.0       # feet
         self.speed = 500.0            # knots

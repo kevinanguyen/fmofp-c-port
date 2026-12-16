@@ -75,6 +75,9 @@ void HydraulicController::step(const icd::PlantHydraulics* pressures, std::uint3
     if (pressures != nullptr && pressures->epoch != 0) {
         const bool new_reading = !have_reading_ || pressures->epoch != reading_.epoch;
         reading_.epoch = pressures->epoch;
+        if (std::isfinite(pressures->utility_psi)) {
+            reading_.utility_psi = pressures->utility_psi;  // system C: reported, not judged (ICD README section 2)
+        }
         reading_frame_ = frame;
         if (new_reading) {
             monitor(pressures->primary_psi, pressures->backup_psi);  // the 1 Hz pass, once per reading
@@ -159,6 +162,7 @@ void HydraulicController::fill_status(std::uint32_t frame) noexcept {
     status_.healthy = !bit_.failed();
     status_.primary_psi = reading_.primary_psi;
     status_.backup_psi = reading_.backup_psi;
+    status_.utility_psi = reading_.utility_psi;
 }
 
 }  // namespace fmofp::hydraulics

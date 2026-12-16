@@ -222,19 +222,20 @@ def sample_pwr_status(generator_kw=231.4, online=True, main_bus_v=115.3, aux_bus
         heat_load=1230.0))
 
 
-def sample_hyd_status(primary=2900.0, backup=2950.0, active=HydraulicSystem.PRIMARY, status=PressureStatus.OK):
+def sample_hyd_status(primary=2900.0, backup=2950.0, active=HydraulicSystem.PRIMARY, status=PressureStatus.OK,
+                      utility=3000.0):
     """An EICAS_HYD_STATUS: both systems near nominal, the primary active."""
     return m.EicasHydStatus(payload=m.HydStatus(state=TerminalState.NORMAL, active_system=active, pressures_valid=True,
                                                 pressure_status=status, healthy=True, primary_psi=primary,
-                                                backup_psi=backup))
+                                                backup_psi=backup, utility_psi=utility))
 
 
-def sample_ecs_status(temperature=22.4, pressure=101.0, air_quality=97.5, oxygen=21.3):
+def sample_ecs_status(temperature=22.4, pressure=101.0, air_quality=97.5, oxygen=21.3, bottle=1850.0):
     """An EICAS_ECS_STATUS: a cabin in limits, the oxygen generator three passes in."""
     return m.EicasEcsStatus(payload=m.EcsStatus(state=TerminalState.NORMAL, sensors_valid=True, healthy=True,
                                                 temperature=temperature, pressure=pressure, air_quality=air_quality,
                                                 climate_temperature=temperature, humidity=50.0, oxygen_level=oxygen,
-                                                oxygen_rate=1.0, passes=3))
+                                                oxygen_rate=1.0, passes=3, oxygen_psi=bottle))
 
 
 def sample_avn_status(nav=BitStatus.PASS, overall=LruHealth.NOMINAL, faults=0, forced=0, post_complete=True,
@@ -1123,8 +1124,9 @@ class UtilitiesFeedTest(unittest.TestCase):
         self.terminal.put(sample_hyd_status())
         self.terminal.put(sample_ecs_status())
         readings = self.feed.system_readings()
-        self.assertEqual({"sys_a_psi", "sys_b_psi", "cabin_temp_c", "cabin_alt_ft"}, set(readings))
+        self.assertEqual({"sys_a_psi", "sys_b_psi", "sys_c_psi", "cabin_temp_c", "cabin_alt_ft", "oxy_psi"}, set(readings))
         self.assertEqual((2900.0, 2950.0, 22.4), (readings["sys_a_psi"], readings["sys_b_psi"], readings["cabin_temp_c"]))
+        self.assertEqual((3000.0, 1850.0), (readings["sys_c_psi"], readings["oxy_psi"]), "the utility system and the bottle (v1.39)")
         self.assertAlmostEqual(88.8, readings["cabin_alt_ft"], delta=1.0)  # the pressure altitude of 101.0 kPa
         hyd = self.feed.hydraulics.get_status()
         self.assertEqual(("Main hydraulic system", "OK", True),

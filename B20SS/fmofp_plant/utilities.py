@@ -11,6 +11,8 @@ strain gauges follow the load factor and its leading-edge temperature the altitu
 flight. A quantity can be held at a value for a test (PlantModel.hold, like the flight state).
 """
 
+import random
+
 from fmofp_bus.icd import messages as m
 
 CABIN_TEMPERATURE_C = 22.0        # ECSControl.adjust_temperature's target
@@ -27,6 +29,10 @@ PRIMARY_PSI = 2900.0              # the primary system under load
 BACKUP_PSI = 2950.0               # the backup system, unloaded
 HYDRAULIC_WALK = 5.0              # psi a step
 HYDRAULIC_RANGE = (2700.0, 3100.0)
+UTILITY_PSI = 3000.0              # the utility system (system C, v1.39): a third, lightly loaded
+OXYGEN_PSI = 1850.0               # the crew oxygen bottle (v1.39)
+OXYGEN_WALK = 0.5                 # psi a step; the bottle only drifts
+OXYGEN_RANGE = (1700.0, 2000.0)
 
 WING_ROOT_STRAIN_PER_G = 180.0    # microstrain per g
 FUSELAGE_STRAIN_PER_G = 110.0
@@ -43,46 +49,55 @@ def _walk(rng, value, step, low, high):
 class CabinWorld:
     """The cabin's temperature, pressure and clean-air fraction, drifting slowly."""
 
-    def __init__(self, rng):
+    def __init__(self, rng, oxygen_rng=None):
         self.rng = rng
+        self.oxygen_rng = oxygen_rng if oxygen_rng is not None else random.Random(0x4F5859)
         self.epoch = 0            # 1-255 once readings exist; 0 says "no reading" to the terminal
         self.temperature = CABIN_TEMPERATURE_C
         self.pressure = CABIN_PRESSURE_KPA
         self.air_quality = CABIN_AIR_QUALITY_PCT
+        self.oxygen_psi = OXYGEN_PSI
 
     def step(self):
         """One pass of the environmental control system's 2 Hz loop: a new reading of each."""
         self.temperature = _walk(self.rng, self.temperature, CABIN_TEMPERATURE_WALK, *CABIN_TEMPERATURE_RANGE)
         self.pressure = _walk(self.rng, self.pressure, CABIN_PRESSURE_WALK, *CABIN_PRESSURE_RANGE)
         self.air_quality = _walk(self.rng, self.air_quality, CABIN_AIR_QUALITY_WALK, *CABIN_AIR_QUALITY_RANGE)
+        # The bottle has a generator of its own, so the readings drawn before v1.39 are the same readings.
+        self.oxygen_psi = _walk(self.oxygen_rng, self.oxygen_psi, OXYGEN_WALK, *OXYGEN_RANGE)
         self.epoch = self.epoch % 255 + 1
 
     def message(self, hold=None):
         hold = hold or {}
         return m.PlantCabin(epoch=self.epoch, temperature=hold.get("cabin_temperature", self.temperature),
                             pressure=hold.get("cabin_pressure", self.pressure),
-                            air_quality=hold.get("cabin_air_quality", self.air_quality))
+                            air_quality=hold.get("cabin_air_quality", self.air_quality),
+                            oxygen_psi=hold.get("oxygen_psi", self.oxygen_psi))
 
 
 class HydraulicsWorld:
     """The primary and backup hydraulic systems' pressures, drifting slowly."""
 
-    def __init__(self, rng):
+    def __init__(self, rng, utility_rng=None):
         self.rng = rng
+        self.utility_rng = utility_rng if utility_rng is not None else random.Random(0x555449)
         self.epoch = 0
         self.primary_psi = PRIMARY_PSI
         self.backup_psi = BACKUP_PSI
+        self.utility_psi = UTILITY_PSI
 
     def step(self):
         """One pass of the hydraulics controller's 1 Hz loop: a new reading of each."""
         self.primary_psi = _walk(self.rng, self.primary_psi, HYDRAULIC_WALK, *HYDRAULIC_RANGE)
         self.backup_psi = _walk(self.rng, self.backup_psi, HYDRAULIC_WALK, *HYDRAULIC_RANGE)
+        self.utility_psi = _walk(self.utility_rng, self.utility_psi, HYDRAULIC_WALK, *HYDRAULIC_RANGE)
         self.epoch = self.epoch % 255 + 1
 
     def message(self, hold=None):
         hold = hold or {}
         return m.PlantHydraulics(epoch=self.epoch, primary_psi=hold.get("primary_psi", self.primary_psi),
-                                 backup_psi=hold.get("backup_psi", self.backup_psi))
+                                 backup_psi=hold.get("backup_psi", self.backup_psi),
+                                 utility_psi=hold.get("utility_psi", self.utility_psi))
 
 
 class AirframeWorld:

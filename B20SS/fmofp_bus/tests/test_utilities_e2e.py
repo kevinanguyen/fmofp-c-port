@@ -243,7 +243,7 @@ class UtilitiesEndToEndTest(unittest.TestCase):
         # CAB TEMP 24 C, CAB ALT the pressure altitude of 90 kPa.
         feed = SystemsFeed(self.eicas, stale_after_s=60.0)
         readings = feed.system_readings()
-        self.assertEqual({"sys_a_psi", "sys_b_psi", "cabin_temp_c", "cabin_alt_ft"}, set(readings),
+        self.assertEqual({"sys_a_psi", "sys_b_psi", "sys_c_psi", "cabin_temp_c", "cabin_alt_ft", "oxy_psi"}, set(readings),
                          "no power terminal here: the electrical keys are absent")
         self.assertEqual((2450.0, 24.0), (readings["sys_a_psi"], readings["cabin_temp_c"]))
         self.assertTrue(2700.0 <= readings["sys_b_psi"] <= 3100.0, readings)

@@ -40,10 +40,10 @@ replaces it (chapter 9). Known quirk: the MFD's ENGINE page is unreachable, as i
 - **Engines**: N1, N2, EGT, fuel flow, oil, vibration for both engines (`BCAST_ENG_ENGINE_STATUS`, the plant's engine
   model through the engine computer).
 - **Fuel**: the three tanks, the burn rate, low, critical and leak flags.
-- **Hydraulics**: SYS A and B (the primary and backup systems of the hydraulics terminal); SYS C has no system and
-  stays unknown.
+- **Hydraulics**: SYS A and B (the primary and backup systems of the hydraulics terminal) and SYS C (the utility
+  system, reported not judged).
 - **Electrical**: the main and essential bus voltages, the generators (the power terminal).
-- **Cabin**: temperature and cabin altitude (the ECS terminal); OXY PSI stays unknown.
+- **Cabin**: temperature, cabin altitude and the oxygen bottle's pressure (the ECS terminal).
 - **Countermeasures**: chaff, flares, ECM mode (the defensive systems terminal).
 - **Sensors**: the sensor management terminal's health and the fused track count.
 - **Self tests**: the avionics terminal's power-on built-in test results.

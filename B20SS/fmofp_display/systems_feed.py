@@ -580,17 +580,19 @@ class SystemsFeed:
         message = self.terminal.fresh(m.EicasHydStatus, self.stale_after_s)
         if message is None or not message.payload.pressures_valid:
             return {}
-        return {"sys_a_psi": message.payload.primary_psi, "sys_b_psi": message.payload.backup_psi}
+        return {"sys_a_psi": message.payload.primary_psi, "sys_b_psi": message.payload.backup_psi,
+                "sys_c_psi": message.payload.utility_psi}
 
     def ecs_readings(self):
         """The ECS rows: CAB TEMP the cabin temperature, CAB ALT the pressure altitude of the cabin pressure, from the
-        relayed ECS_STATUS while it is fresh and has a reading. OXY PSI has no source: the Python's OxygenControl
-        models a concentration, not a bottle pressure."""
+        relayed ECS_STATUS while it is fresh and has a reading, and OXY PSI the oxygen bottle's pressure (v1.39: the
+        Python's OxygenControl models a concentration, so the pressure is the plant's)."""
         message = self.terminal.fresh(m.EicasEcsStatus, self.stale_after_s)
         if message is None or not message.payload.sensors_valid:
             return {}
         return {"cabin_temp_c": message.payload.temperature,
-                "cabin_alt_ft": pressure_altitude_ft(message.payload.pressure)}
+                "cabin_alt_ft": pressure_altitude_ft(message.payload.pressure),
+                "oxy_psi": message.payload.oxygen_psi}
 
     def hydraulics_data(self):
         """HydraulicSystemController.get_status(), from the relayed HYD_STATUS: the active system's description (as

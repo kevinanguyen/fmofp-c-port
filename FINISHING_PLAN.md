@@ -39,7 +39,7 @@ sections 2 (faults kept) and 12 (backlog), and the code.
 | C2 | Environmental control regulates nothing; the airframe judges no limit | 1 |
 | C3 | Wind; an electrical load that depends on what is switched on; engine spool-up; afterburner fuel | 1.5 |
 | C4 | Displays for data that has none: holographic weather page, autopilot bugs on the PFD, mission briefing texts, LRU table, recorder dump | 2 |
-| C5 | Third hydraulic system and oxygen pressure, whose EICAS rows read unknown | 0.5 |
+| C5 | ~~Third hydraulic system and oxygen pressure, whose EICAS rows read unknown~~ **Done 2026-12-15** (ICD v1.39): the plant's utility system and oxygen bottle fill SYS C and OXY PSI | 0.5 |
 
 ## D. Release
 
