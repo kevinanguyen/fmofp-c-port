@@ -262,12 +262,21 @@ TEST(AvionicsBuiltInTest, PowerOnPeriodicAndInitiated) {
     EXPECT_EQ(8U, t.stored(1)) << "an initiated run stores nothing under the periodic tests";
 }
 
-TEST(AvionicsFmFitness, EqualityNotAThreshold) {
-    EXPECT_EQ(FitnessStatus::OK, FmFitness::check_thresholds(75, 80)) << "the placeholder metrics";
+TEST(AvionicsFmFitness, AReadingAtOrAboveAThresholdGrades) {
+    EXPECT_EQ(FitnessStatus::OK, FmFitness::check_thresholds(75, 70)) << "the placeholder metrics";
+    // processor: warning 80, critical 90; memory: warning 75, critical 90; each below, on and above
+    EXPECT_EQ(FitnessStatus::OK, FmFitness::check_thresholds(79, 0));
     EXPECT_EQ(FitnessStatus::WARNING, FmFitness::check_thresholds(80, 0));
+    EXPECT_EQ(FitnessStatus::WARNING, FmFitness::check_thresholds(89, 0));
+    EXPECT_EQ(FitnessStatus::CRITICAL, FmFitness::check_thresholds(90, 0));
+    EXPECT_EQ(FitnessStatus::CRITICAL, FmFitness::check_thresholds(91, 0));
+    EXPECT_EQ(FitnessStatus::OK, FmFitness::check_thresholds(0, 74));
     EXPECT_EQ(FitnessStatus::WARNING, FmFitness::check_thresholds(0, 75));
-    EXPECT_EQ(FitnessStatus::CRITICAL, FmFitness::check_thresholds(90, 75));
-    EXPECT_EQ(FitnessStatus::OK, FmFitness::check_thresholds(99, 99)) << "above every threshold reads OK";
+    EXPECT_EQ(FitnessStatus::WARNING, FmFitness::check_thresholds(0, 89));
+    EXPECT_EQ(FitnessStatus::CRITICAL, FmFitness::check_thresholds(0, 90));
+    EXPECT_EQ(FitnessStatus::CRITICAL, FmFitness::check_thresholds(0, 91));
+    EXPECT_EQ(FitnessStatus::CRITICAL, FmFitness::check_thresholds(90, 75)) << "the worse of the two";
+    EXPECT_EQ(FitnessStatus::CRITICAL, FmFitness::check_thresholds(99, 99)) << "99 percent is no longer OK";
     FmFitness f;
     f.init();
     f.step();

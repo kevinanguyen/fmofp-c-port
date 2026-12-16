@@ -376,7 +376,7 @@ class BuiltInTestOracleTest(unittest.TestCase):
 
 @needs("FMOFP_AVIONICS_TOOL")
 class FitnessAndSoftwareOracleTest(unittest.TestCase):
-    def test_check_thresholds_is_an_equality(self):
+    def test_check_thresholds_is_an_equality_in_the_python_and_a_threshold_in_the_port(self):
         from FMOFP.Systems.fmFitness import fmStatus
         fitness = fmStatus.FlightManagementFitness()
         self.assertEqual(["flightControlFitness", "navigationFitness", "avionicsFitness"],
@@ -386,7 +386,22 @@ class FitnessAndSoftwareOracleTest(unittest.TestCase):
             for cpu, memory in itertools.product((0, 74, 75, 79, 80, 81, 89, 90, 91, 100), (0, 74, 75, 76, 80, 89, 90, 91)):
                 fitness.check_thresholds("flightControlFitness", {"cpu": cpu, "memory": memory})
                 logged = logger.info.call_args[0][0]  # "<component> status: <status>"
-                tool.send(f"fitness {cpu} {memory}", logged.rsplit(" ", 1)[1])
+                python = logged.rsplit(" ", 1)[1]
+                # The frozen check is an equality on 80/75 (warning) and 90/90 (critical); the port grades at or above.
+                if cpu == 90 or memory == 90:
+                    frozen = "CRITICAL"
+                elif cpu == 80 or memory == 75:
+                    frozen = "WARNING"
+                else:
+                    frozen = "OK"
+                self.assertEqual(frozen, python, (cpu, memory))
+                if cpu >= 90 or memory >= 90:
+                    expected = "CRITICAL"
+                elif cpu >= 80 or memory >= 75:
+                    expected = "WARNING"
+                else:
+                    expected = "OK"
+                tool.send(f"fitness {cpu} {memory}", expected)
             for index, component in enumerate(c["name"] for c in fitness.components):
                 logger.reset_mock()
                 fitness.handle_redundancy(component)

@@ -549,11 +549,11 @@ void FmFitness::init() noexcept {
 }
 
 FitnessStatus FmFitness::check_thresholds(int cpu, int memory) noexcept {
-    // Equality, as the Python wrote it: a reading above a threshold is OK (README section 2).
-    if (cpu == kCriticalCpu || memory == kCriticalMemory) {
+    // A threshold: a reading at or above it grades (the Python compared for equality, README section 2).
+    if (cpu >= kCriticalCpu || memory >= kCriticalMemory) {
         return FitnessStatus::CRITICAL;
     }
-    if (cpu == kWarningCpu || memory == kWarningMemory) {
+    if (cpu >= kWarningCpu || memory >= kWarningMemory) {
         return FitnessStatus::WARNING;
     }
     return FitnessStatus::OK;

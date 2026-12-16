@@ -194,8 +194,10 @@ private:
 // ---- fmStatus.py ------------------------------------------------------------------------------------------
 
 constexpr std::size_t kFitnessComponents = 3;
-constexpr int kFitnessCpu = 75;     // run()'s placeholder metrics
-constexpr int kFitnessMemory = 80;
+// run()'s placeholder metrics were 75 and 80; 80 is over the memory warning threshold of 75, which a real
+// threshold would read as a permanent WARNING, so the placeholder memory is 70 (README section 2).
+constexpr int kFitnessCpu = 75;
+constexpr int kFitnessMemory = 70;
 
 class FmFitness {
 public:
