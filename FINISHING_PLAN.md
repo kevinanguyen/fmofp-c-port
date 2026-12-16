@@ -27,7 +27,7 @@ sections 2 (faults kept) and 12 (backlog), and the code.
 | B1 | ~~SAR change detector masks what it should report (no guard cells)~~ **Done 2026-12-15**: a 21 x 21 guard inside a 31 x 31 window; a ship that moved is reported as two edges | 0.5 |
 | B2 | ~~AEWC radar range equation mixes dBW and dBm: nothing beyond about 40 km is detected~~ **Done 2026-12-15**: watts are taken to dBm before the floor is subtracted | 0.5 |
 | B3 | ~~Fitness check is an equality: 99 % load reads OK~~ **Done 2026-12-15**: at or above a threshold grades; the placeholder memory reading is 70 | 0.25 |
-| B4 | Infrared and LIDAR points: LIDAR has no bearing and never merges with a track | 0.25 |
+| B4 | ~~Infrared and LIDAR points: LIDAR has no bearing and never merges with a track~~ **Done 2026-12-15**: a LIDAR point's bearing is its azimuth, so it merges by bearing like the others | 0.25 |
 | B5 | A software data load records one of its three components; the periodic test stores results twice | 0.25 |
 | B6 | Display faults: MFD ENGINE page unreachable, terrain page shows "CLEAR" as health in red, TSD panel floods red, Mach overlaps the speed tape (repaired from the port's side; the frozen files stay) | 1 |
 

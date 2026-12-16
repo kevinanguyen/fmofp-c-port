@@ -167,7 +167,9 @@ def radar(distance, angle, speed):
 
 
 def lidar(distance, azimuth, elevation):
-    return {"distance": distance, "azimuth": azimuth, "elevation": elevation}
+    # The frozen fusion reads det.get("angle"), a key the LIDAR never wrote; the port reads the azimuth, so the oracle
+    # hands the frozen code the azimuth under the key it reads.
+    return {"distance": distance, "azimuth": azimuth, "angle": azimuth, "elevation": elevation}
 
 
 def infrared(temperature, angle, distance):
@@ -202,19 +204,19 @@ class SensorOracleTest(unittest.TestCase):
                           tfr=[radar(20000.0, 200.0, 50.0)], lidar=[lidar(500.0, 330.0, 5.0), lidar(600.0, 331.0, 1.0)],
                           flir=[infrared(300.0, -30.0, 4000.0)], maws=[infrared(400.0, 120.0, 8000.0)],
                           esm=[esm(9.5e9, -60.0, 203.5)])
-            self.assertEqual(6, fusion.get_contact_count(), "two radar detections merge, the ESM signal merges")
+            self.assertEqual(4, fusion.get_contact_count(), "two radar detections, both LIDAR points, the FLIR object and the ESM signal merge by bearing")
             self.assertEqual(8, fusion._seq, "every detection took a number")
             self.assertEqual("NOMINAL", service.get_data()["health"])
             oracle.update(20, 2, tfr=[radar(21000.0, 201.0, 55.0)], esm=[esm(3.0e9, -70.0, 12.0)])
             fused = [c for c in fusion.get_contacts() if c["source"] == "FUSED"]
-            self.assertEqual(["RAD-0001", "RAD-0003"], [c["contact_id"] for c in fused], "a second name makes FUSED")
+            self.assertEqual(["RAD-0001", "RAD-0003", "LID-0004"], [c["contact_id"] for c in fused], "a second name makes FUSED")
             # The service reports a switched sensor at its next poll (get_data() is the last _update's snapshot).
             oracle.set_active("lidar", False)
             oracle.set_active("electronic_support_measures", False)
             oracle.update(30, 3, main=[radar(1000.0, 100.0, 1.0)], lidar=[lidar(5.0, 5.0, 5.0)],
                           esm=[esm(1.0e9, -50.0, 100.0)])
             self.assertEqual("FAULT", service.get_data()["health"], "neither suite is whole")
-            self.assertEqual(7, fusion.get_contact_count(), "the LIDAR point and the signal of sensors off were skipped")
+            self.assertEqual(5, fusion.get_contact_count(), "the LIDAR point and the signal of sensors off were skipped")
             oracle.set_active("lidar", True)
             oracle.update(35, 4)
             self.assertEqual("DEGRADED", service.get_data()["health"])

@@ -181,42 +181,42 @@ TEST(SensorManagementTest, RadarDetectionsBecomeContactsAndMergeWithinTheBearing
     EXPECT_EQ(5U, sm.sequence());
 }
 
-TEST(SensorManagementTest, LidarPointsNeverMergeAndInfraredBearingsAreRelative) {
+TEST(SensorManagementTest, LidarPointsCarryTheirAzimuthAndMergeByIt) {
     SensorManagement sm;
     ASSERT_EQ(Status::kOk, sm.init());
     const PlantSensorScan s = scan(1, {{SensorId::MAIN_RADAR, 50000.0, 330.0, 300.0}},
-                                   {{500.0, 330.0, 5.0}, {600.0, 331.0, 1.0}},
+                                   {{500.0, 200.0, 5.0}, {600.0, 201.0, 1.0}, {700.0, 330.0, 5.0}},
                                    {{SensorId::FLIR, -30.0, 4000.0}, {SensorId::MAWS, 120.0, 8000.0}});
     sm.update(&s, nullptr, 10);
-    ASSERT_EQ(4U, sm.contact_count());
+    ASSERT_EQ(3U, sm.contact_count());
     // The radar contact first; the FLIR object at -30 degrees is 330 the other way round and merges into it
     // (corroborated by IR alone: one name, not yet FUSED).
     const Contact& radar = sm.contact(0);
-    EXPECT_EQ(Source::RADAR, radar.source);
-    EXPECT_EQ(source_bit(Source::IR), radar.corroborated);
+    EXPECT_EQ(Source::FUSED, radar.source) << "two other sources corroborate it";
+    EXPECT_EQ(source_bit(Source::IR) | source_bit(Source::LIDAR), radar.corroborated)
+        << "the LIDAR point at azimuth 330 is the same bearing";
     EXPECT_NEAR(1.0, radar.confidence, 1e-12);
     EXPECT_DOUBLE_EQ(50000.0, radar.range_m) << "the FLIR's distance does not replace a range already there";
-    // Both LIDAR points are their own contacts: no bearing, so no gate either way.
+    // The LIDAR points at azimuth 200 and 201 are one contact (the gate is 5 degrees); the Python gave them no bearing.
     const Contact& air = sm.contact(1);
     EXPECT_EQ(Source::LIDAR, air.source);
-    EXPECT_FALSE(air.has_bearing);
+    EXPECT_TRUE(air.has_bearing);
+    EXPECT_DOUBLE_EQ(200.0, air.bearing_deg);
     EXPECT_EQ(ContactClass::AIR, air.contact_class);
     EXPECT_TRUE(air.has_elevation);
     EXPECT_DOUBLE_EQ(5.0, air.elevation_deg);
     EXPECT_TRUE(air.has_speed) << "det.get('speed', 0.0)";
     EXPECT_DOUBLE_EQ(0.0, air.speed_ms);
-    EXPECT_DOUBLE_EQ(0.99, air.confidence);
-    const Contact& ground = sm.contact(2);
-    EXPECT_EQ(ContactClass::GROUND, ground.contact_class) << "1 degree of elevation is not above 2";
+    EXPECT_NEAR(1.0, air.confidence, 1e-12) << "the second point merged in: more confident, capped at 1";
     // The MAWS object at 120 degrees is a contact of its own.
-    const Contact& ir = sm.contact(3);
+    const Contact& ir = sm.contact(2);
     EXPECT_EQ(Source::IR, ir.source);
     EXPECT_EQ(ContactClass::AIR, ir.contact_class);
     EXPECT_DOUBLE_EQ(120.0, ir.bearing_deg);
     EXPECT_DOUBLE_EQ(8000.0, ir.range_m);
     EXPECT_FALSE(ir.has_speed);
     EXPECT_DOUBLE_EQ(0.6, ir.confidence);
-    EXPECT_EQ(5U, sm.sequence());
+    EXPECT_EQ(6U, sm.sequence()) << "every detection takes a number, merged or not";
 }
 
 TEST(SensorManagementTest, ContactsExpireEightSecondsAfterTheyWereLastSeenInTableOrder) {
@@ -258,19 +258,23 @@ TEST(SensorManagementTest, ASensorSwitchedOffContributesNothing) {
     EXPECT_EQ(SensorHealth::FAULT, sm.status().health);
 }
 
-TEST(SensorManagementTest, TheTableHoldsItsCapacityAndCountsWhatItRefuses) {
+TEST(SensorManagementTest, LidarPointsSaturateTheTableByBearing) {
     SensorManagement sm;
     ASSERT_EQ(Status::kOk, sm.init());
-    // LIDAR points never merge: five per set, forty sets fill the table.
-    PlantSensorScan s = scan(1, {}, {{1.0, 0.0, 5.0}, {2.0, 0.0, 5.0}, {3.0, 0.0, 5.0}, {4.0, 0.0, 5.0}, {5.0, 0.0, 5.0}});
-    for (std::uint32_t n = 1; n <= 40; ++n) {
-        s.epoch = static_cast<std::uint8_t>(n);
-        sm.update(&s, nullptr, 10 * n);
+    // Every point has a bearing now: points 6 degrees apart make sixty contacts, and a second pass over the same
+    // azimuths merges into them. The Python's LIDAR points never merged and filled the table of 192.
+    for (std::uint32_t pass = 1; pass <= 2; ++pass) {
+        for (std::uint32_t n = 0; n < 12; ++n) {
+            const double base = 30.0 * static_cast<double>(n);
+            PlantSensorScan s = scan(static_cast<std::uint8_t>(pass * 12U + n), {},
+                                     {{1.0, base, 5.0}, {2.0, base + 6.0, 5.0}, {3.0, base + 12.0, 5.0},
+                                      {4.0, base + 18.0, 5.0}, {5.0, base + 24.0, 5.0}});
+            sm.update(&s, nullptr, 10U * (pass * 12U + n));
+        }
     }
-    EXPECT_EQ(kMaxContacts, sm.contact_count());
-    EXPECT_EQ(8U, sm.dropped());
-    EXPECT_EQ(192U, sm.status().contact_count);
-    EXPECT_EQ(200U, sm.sequence());
+    EXPECT_EQ(60U, sm.contact_count());
+    EXPECT_EQ(0U, sm.dropped());
+    EXPECT_EQ(60U, sm.status().contact_count);
 }
 
 TEST(SensorManagementTest, CommandsAndTheirOutcomes) {

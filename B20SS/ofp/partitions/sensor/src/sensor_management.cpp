@@ -268,7 +268,7 @@ void SensorManagement::ingest_scan(const icd::PlantSensorScan& scan, std::uint32
         const std::size_t points = std::min<std::size_t>(scan.lidar_count, scan.lidar.size());
         for (std::size_t i = 0; i < points; ++i) {
             const icd::PlantSensorScanLidar& p = scan.lidar[i];
-            if (!std::isfinite(p.distance) || !std::isfinite(p.elevation)) {
+            if (!std::isfinite(p.distance) || !std::isfinite(p.azimuth) || !std::isfinite(p.elevation)) {
                 continue;
             }
             Contact c{};
@@ -279,7 +279,10 @@ void SensorManagement::ingest_scan(const icd::PlantSensorScan& scan, std::uint32
             c.contact_class = p.elevation > kAirAboveDeg ? ContactClass::AIR : ContactClass::GROUND;
             c.has_range = true;
             c.range_m = p.distance;
-            // The point's key is azimuth and the fusion read angle: no bearing, so a LIDAR point never merges.
+            // The point's key is azimuth and the Python fusion read angle, so a LIDAR point had no bearing and never
+            // merged; the port gives it its azimuth as the bearing (README section 2).
+            c.has_bearing = true;
+            c.bearing_deg = p.azimuth;
             c.has_elevation = true;
             c.elevation_deg = p.elevation;
             c.has_speed = true;  // det.get("speed", 0.0)

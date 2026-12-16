@@ -118,6 +118,9 @@ person may continue it in their next session; when it is green it is rebased ont
 - **2026-12-15 (later): finishing plan B3 done, no ICD change (still v1.37)**: the avionics fitness check grades at or above
   a threshold. **`ofp/docs/TICKETS.md`'s example ticket OFP-001 is that fault: it is repaired, so the example no longer
   reproduces.** Next: B4 to B6.
+- **2026-12-15 (later): finishing plan B4 done, no ICD change (still v1.37)**: a LIDAR point's bearing is its azimuth, so LIDAR
+  contacts merge by bearing and the contact table no longer fills with a hundred bearingless points. Kevin still has not been
+  told. Next: B5 and B6.
 - **Branch** `port/cpp` on `origin` = github.com/kevinanguyen/fmofp-c-port (renamed from
   `fmofp` on 2026-11-04; the old URL redirects, new clones use the new name). HEAD: see
   `git log -1`. Last milestone: `c78d4af` unit 28 scenario engine + debug CLI, ICD v1.23 (2026-11-10, section 7; CI run
@@ -4068,6 +4071,18 @@ done before this file existed are condensed from the private session notes.
   output and its "where to start" test name are stale; the document is a draft and was not rewritten. H5 of phase 3 is this.
 - *Tests*: 479 gtests pass; the gate is run before the push, see the commit.
 
+### 2026-12-15 - finishing plan B4: LIDAR points have a bearing - no ICD change - by Alee's agent
+- *What*: `SensorManagement::update` sets a LIDAR point's `has_bearing` and `bearing_deg` from its azimuth (a non-finite azimuth is
+  skipped like a non-finite distance). The Python read `det.get("angle")` of a point that carries `azimuth`, so every point had no
+  bearing, never merged and filled the table (about a hundred live contacts). Now a LIDAR point merges within the 5 degree gate, a
+  radar/infrared/ESM detection can merge into it (FUSED from a second source), and the table holds one contact per bearing sector.
+- *How*: the oracle test gives the frozen fusion the azimuth under `angle` (the key it reads) and compares the whole table with the
+  tool: the same contacts, ids, FUSED names and counts (4 after the first scan, 5 with the LIDAR off). The gtests: the LIDAR points
+  at azimuth 200 and 201 are one contact, the one at 330 corroborates the radar contact and makes it FUSED; sixty contacts after two
+  passes of points 6 degrees apart, none dropped.
+- *Not done*: the plant's LIDAR still draws uniform random azimuths, so a flight's table is the LIDAR's sectors plus the others.
+- *Tests*: 12 sensor gtests pass; the gate is run before the push, see the commit.
+
 ---
 
 ## 8. Decisions (append-only: date, who, what, why)
@@ -4455,6 +4470,9 @@ done before this file existed are condensed from the private session notes.
 
 - 2026-12-15, Alee ("Start B3"), design by Alee's agent (either human may change it): the fitness check grades at or above a threshold;
   the placeholder memory reading moves under the warning threshold so nothing reads WARNING for good. OFP-001 in `TICKETS.md` is used up.
+
+- 2026-12-15, Alee ("Start B4"), design by Alee's agent (either human may change it): a LIDAR point's bearing is its azimuth, merged by
+  the fusion's 5 degree gate; the speed stays 0.0. Kevin has not been told.
 
 ---
 
