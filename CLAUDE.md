@@ -121,6 +121,8 @@ person may continue it in their next session; when it is green it is rebased ont
 - **2026-12-15 (later): finishing plan B4 done, no ICD change (still v1.37)**: a LIDAR point's bearing is its azimuth, so LIDAR
   contacts merge by bearing and the contact table no longer fills with a hundred bearingless points. Kevin still has not been
   told. Next: B5 and B6.
+- **2026-12-15 (later): finishing plan B5 done, no ICD change (still v1.37)**: a software data load applies every component it
+  names, and each periodic test stores only its own results (`pbit_comm_stored` reads 3, was 5). Kevin still has not been told. Next: B6.
 - **Branch** `port/cpp` on `origin` = github.com/kevinanguyen/fmofp-c-port (renamed from
   `fmofp` on 2026-11-04; the old URL redirects, new clones use the new name). HEAD: see
   `git log -1`. Last milestone: `c78d4af` unit 28 scenario engine + debug CLI, ICD v1.23 (2026-11-10, section 7; CI run
@@ -4083,6 +4085,15 @@ done before this file existed are condensed from the private session notes.
 - *Not done*: the plant's LIDAR still draws uniform random azimuths, so a flight's table is the LIDAR's sectors plus the others.
 - *Tests*: 12 sensor gtests pass; the gate is run before the push, see the commit.
 
+### 2026-12-15 - finishing plan B5: data loads and periodic test results - no ICD change - by Alee's agent
+- *What*: `SoftwareConfig::perform_update` applies every component of a load (`kLoads` now holds each load's specs: 20190601 sets
+  5.2, 3.8, 2.5; 20191015 sets 5.2.1 only); the Python parser kept the first component. `BuiltInTest::run_due` adds a test's own
+  result count to its stored count, not everything the call had produced so far.
+- *How*: the oracle asserts both Python faults (one-component specs; stored 4 and 8 when both tests are due) and compares the
+  tool with the results each test produced and with the XML's full load list. gtests, `test_avionics_e2e.py` (stored 2 and 3) follow.
+- *Not done*: nothing feeds real readings to the fitness check (still open from B3).
+- *Tests*: avionics gtests and oracle pass; the gate is run before the push, see the commit.
+
 ---
 
 ## 8. Decisions (append-only: date, who, what, why)
@@ -4473,6 +4484,9 @@ done before this file existed are condensed from the private session notes.
 
 - 2026-12-15, Alee ("Start B4"), design by Alee's agent (either human may change it): a LIDAR point's bearing is its azimuth, merged by
   the fusion's 5 degree gate; the speed stays 0.0. Kevin has not been told.
+
+- 2026-12-15, Alee ("Start B5"), design by Alee's agent (either human may change it): a data load applies every component the file
+  names; a periodic test stores only its own results. Kevin has not been told.
 
 ---
 

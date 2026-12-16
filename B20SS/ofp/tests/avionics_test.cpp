@@ -247,10 +247,10 @@ TEST(AvionicsBuiltInTest, PowerOnPeriodicAndInitiated) {
     EXPECT_EQ(3U, t.stored(1));
     EXPECT_EQ(2U, t.run_due(5400.0, v)) << "BIT-AVIONICS, 90 minutes";
     EXPECT_EQ(2U, t.stored(0));
-    // Both due in one call: BIT-COMM stores BIT-AVIONICS's two results as well as its own three.
+    // Both due in one call: each test stores its own results (the Python's BIT-COMM also stored BIT-AVIONICS's two).
     EXPECT_EQ(5U, t.run_due(5400.0 + 5400.0, v));
     EXPECT_EQ(4U, t.stored(0));
-    EXPECT_EQ(8U, t.stored(1));
+    EXPECT_EQ(6U, t.stored(1));
     EXPECT_EQ(BitStatus::PASS, t.periodic_results()[4]);
 
     const InitiatedSummary all = t.run_all(v);
@@ -259,7 +259,7 @@ TEST(AvionicsBuiltInTest, PowerOnPeriodicAndInitiated) {
     EXPECT_EQ(2U, all.aborted) << "IFT-WPN-FCR: neither side is on this aircraft";
     EXPECT_EQ(BitStatus::FAIL, all.results[12]) << "IFT-FLT-NAV, navigationSystem";
     EXPECT_EQ(1U, t.initiated_runs());
-    EXPECT_EQ(8U, t.stored(1)) << "an initiated run stores nothing under the periodic tests";
+    EXPECT_EQ(6U, t.stored(1)) << "an initiated run stores nothing under the periodic tests";
 }
 
 TEST(AvionicsFmFitness, AReadingAtOrAboveAThresholdGrades) {
@@ -287,7 +287,7 @@ TEST(AvionicsFmFitness, AReadingAtOrAboveAThresholdGrades) {
     EXPECT_TRUE(f.backup_active());
 }
 
-TEST(AvionicsSoftwareConfig, ADataLoadSetsTheFirstComponentOfItsSpecs) {
+TEST(AvionicsSoftwareConfig, ADataLoadSetsEveryComponentOfItsSpecs) {
     SoftwareConfig s;
     s.init();
     EXPECT_EQ(5U, s.version(0).major);
@@ -296,9 +296,12 @@ TEST(AvionicsSoftwareConfig, ADataLoadSetsTheFirstComponentOfItsSpecs) {
     EXPECT_EQ(0U, s.loads_applied());
     EXPECT_TRUE(s.perform_update(20190601));
     EXPECT_FALSE(s.version(0).has_patch) << "5.2";
-    EXPECT_EQ(8U, s.version(1).minor) << "missionComputer 3.8, untouched";
+    EXPECT_EQ(8U, s.version(1).minor) << "missionComputer 3.8";
+    EXPECT_EQ(2U, s.version(2).major) << "commsSoftware 2.5: the load's third component is applied too";
+    EXPECT_EQ(5U, s.version(2).minor);
     EXPECT_TRUE(s.perform_update(20191015));
     EXPECT_EQ(1U, s.version(0).patch);
+    EXPECT_EQ(8U, s.version(1).minor) << "a load that names one component leaves the others";
     EXPECT_EQ(20191015U, s.last_load());
     EXPECT_EQ(2U, s.loads_applied());
 }
@@ -338,14 +341,14 @@ TEST(AvionicsTerminal, RunsTheOneHertzPassOncePerReport) {
     EXPECT_EQ(11U, a.status().lru_count);
     EXPECT_EQ(BitStatus::PASS, a.status().pbit_radios) << "the first pass finds every periodic test due";
     EXPECT_EQ(2U, a.status().pbit_avionics_stored);
-    EXPECT_EQ(5U, a.status().pbit_comm_stored);
+    EXPECT_EQ(3U, a.status().pbit_comm_stored);
     EXPECT_EQ(FitnessStatus::OK, a.status().fitness_avionics);
     EXPECT_EQ(5U, a.status().sw_flight_control_major);
     EXPECT_TRUE(a.status().sw_flight_control_has_patch);
 
     // The same epoch again is the same report: no second pass.
     a.step(&report, 4);
-    EXPECT_EQ(5U, a.status().pbit_comm_stored);
+    EXPECT_EQ(3U, a.status().pbit_comm_stored);
     // The power-on test is not run again by a later report, whatever it says.
     BusView worse = healthy_view();
     worse.answering &= ~bit(5);

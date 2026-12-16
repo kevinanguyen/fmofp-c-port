@@ -159,16 +159,23 @@ constexpr int kWarningMemory = 75;
 constexpr int kCriticalCpu = 90;
 constexpr int kCriticalMemory = 90;
 
-// swcmConfig.xml as SoftwareConfigManager parsed it: of each load's <loadSpecs> only the first component and
-// version were read (README section 2), and both loads' first is fltControlComp.
-struct DataLoad {
-    std::uint32_t id{0};
+// swcmConfig.xml: each load names the components it sets and their versions. The Python's parser kept only the
+// first component of each load (README section 2); the port applies them all.
+struct LoadSpec {
     std::size_t component{0};
     SwVersion version{};
 };
+struct DataLoad {
+    std::uint32_t id{0};
+    std::size_t count{0};
+    std::array<LoadSpec, kSwComponents> specs{};
+};
 
 constexpr std::array<SwVersion, kSwComponents> kInitialVersions = {{{5, 2, 1, true}, {3, 8, 0, false}, {2, 5, 0, false}}};
-constexpr std::array<DataLoad, kDataLoads> kLoads = {{{20190601U, 0, {5, 2, 0, false}}, {20191015U, 0, {5, 2, 1, true}}}};
+constexpr std::array<DataLoad, kDataLoads> kLoads = {{
+    {20190601U, 3, {{{0, {5, 2, 0, false}}, {1, {3, 8, 0, false}}, {2, {2, 5, 0, false}}}}},
+    {20191015U, 1, {{{0, {5, 2, 1, true}}, {}, {}}}},
+}};
 
 std::uint8_t terminal_of(BitSystem system) noexcept {
     switch (system) {
@@ -515,8 +522,9 @@ std::size_t BuiltInTest::run_due(double now_s, const BusView& view) noexcept {
             periodic_[test.first + i] = probe_system(kPeriodicProbes[test.first + i], view);
             ++new_results;
         }
-        // extend(new_results): everything this call has produced so far, the earlier tests' results included.
-        stored_[t] += static_cast<std::uint32_t>(new_results);
+        // Each test keeps its own results (the Python extended every test's list with everything the call had
+        // produced so far, the earlier test's results included: README section 2).
+        stored_[t] += static_cast<std::uint32_t>(test.count);
         last_run_[t] = now_s;
     }
     return new_results;
@@ -583,7 +591,9 @@ bool SoftwareConfig::perform_update(std::uint32_t load_id) noexcept {
     if (load == kLoads.end()) {
         return false;
     }
-    versions_[load->component] = load->version;
+    for (std::size_t i = 0; i < load->count; ++i) {
+        versions_[load->specs[i].component] = load->specs[i].version;
+    }
     last_load_ = load_id;
     if (loads_applied_ < 255U) {
         ++loads_applied_;

@@ -294,6 +294,7 @@ class BuiltInTestOracleTest(unittest.TestCase):
         self.controller = bitControl.BuiltInTestController()
         self.tool = AvionicsTool(self)
         self.last = {}  # (test id, component) -> the last periodic status
+        self.own = {"BIT-AVIONICS": 0, "BIT-COMM": 0}  # results each test produced itself
 
     def set_view(self, view):
         self.world.view = view
@@ -304,12 +305,15 @@ class BuiltInTestOracleTest(unittest.TestCase):
         results = self.controller.run_periodic_tests()
         for r in results:
             self.last[(r.test_id, r.component)] = r.status.value
+            self.own[r.test_id] += 1
         pbit = self.controller._get_pbit()
         order = (("BIT-AVIONICS", "flightControlComputer"), ("BIT-AVIONICS", "missionComputer"),
                  ("BIT-COMM", "datalink"), ("BIT-COMM", "satcom"), ("BIT-COMM", "radios"))
         self.tool.send(f"periodic {now!r}",
                        "%d | %s | %d %d" % (len(results), " ".join(self.last.get(key, "PENDING") for key in order),
-                                            len(pbit.get_results("BIT-AVIONICS")), len(pbit.get_results("BIT-COMM"))))
+                                            self.own["BIT-AVIONICS"], self.own["BIT-COMM"]))
+        # The Python stores more than a test produced: both tests due in one call, BIT-COMM keeps BIT-AVIONICS's too.
+        self.python_stored = (len(pbit.get_results("BIT-AVIONICS")), len(pbit.get_results("BIT-COMM")))
 
     def test_the_configuration_is_the_tables(self):
         c = self.controller
@@ -338,7 +342,8 @@ class BuiltInTestOracleTest(unittest.TestCase):
         self.periodic(5399.0)
         self.periodic(5400.0)    # BIT-AVIONICS, 90 minutes
         self.set_view(healthy_view(answering=(6,)))
-        self.periodic(10800.0)   # both: BIT-COMM stores BIT-AVIONICS's results with its own
+        self.periodic(10800.0)   # both: the Python's BIT-COMM stores BIT-AVIONICS's results with its own
+        self.assertEqual((4, 8), self.python_stored)
         self.periodic(10801.0)
         self.set_view(healthy_view(valid=False))
         self.periodic(21600.0)
@@ -349,7 +354,8 @@ class BuiltInTestOracleTest(unittest.TestCase):
         self.set_view(healthy_view())
         self.periodic(1.0e9)
         self.periodic(1.0e9 + 1.0)
-        self.assertEqual(5, len(self.controller._get_pbit().get_results("BIT-COMM")))
+        self.assertEqual(5, len(self.controller._get_pbit().get_results("BIT-COMM")), "the Python's stored count")
+        self.assertEqual(3, self.own["BIT-COMM"])
         self.tool.check()
 
     def test_initiated_test(self):
@@ -412,10 +418,20 @@ class FitnessAndSoftwareOracleTest(unittest.TestCase):
         from FMOFP.Systems.configurationManagement import swConfigure
         manager = swConfigure.SoftwareConfigManager()
         self.assertEqual(["fltControlComp", "missionComputer", "commsSoftware"], [c["name"] for c in manager.components])
-        # Of each load's specs the parser kept the first component only (three are written for 20190601).
+        # Of each load's specs the Python parser kept the first component only (three are written for 20190601).
         self.assertEqual([("20190601", [{"component": "fltControlComp", "version": "5.2"}]),
                           ("20191015", [{"component": "fltControlComp", "version": "5.2.1"}])],
                          [(load["id"], load["specs"]) for load in manager.data_loads])
+        # The port applies every component the file names: read them from the XML, as the parser should have.
+        import xml.etree.ElementTree as ET
+        root = ET.parse(swConfigure._CONFIG_PATH).getroot()
+        for load in manager.data_loads:
+            element = next(e for e in root.findall("dataLoads/load") if e.find("id").text == load["id"])
+            spec = element.find("loadSpecs")
+            names = [c.text for c in spec.findall("component")]
+            versions_named = [v.text for v in spec.findall("version")]
+            load["specs"] = [{"component": n, "version": v} for n, v in zip(names, versions_named)]
+        self.assertEqual(3, len(manager.data_loads[0]["specs"]))
         tool = AvionicsTool(self)
 
         def versions():

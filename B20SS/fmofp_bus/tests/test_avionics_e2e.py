@@ -223,7 +223,7 @@ class AvionicsEndToEndTest(unittest.TestCase):
         self.assertEqual((BitStatus.PASS, BitStatus.FAIL, BitStatus.FAIL, BitStatus.FAIL, BitStatus.FAIL),
                          (status.pbit_flight_control, status.pbit_mission, status.pbit_datalink, status.pbit_satcom,
                           status.pbit_radios))
-        self.assertEqual((2, 5), (status.pbit_avionics_stored, status.pbit_comm_stored),
+        self.assertEqual((2, 3), (status.pbit_avionics_stored, status.pbit_comm_stored),
                          "BIT-COMM holds BIT-AVIONICS's two results with its own three")
         self.assertEqual((LruHealth.DEGRADED, 11, 0, 0),
                          (status.overall_health, status.lru_count, status.fault_count, status.forced_count))
@@ -255,7 +255,7 @@ class AvionicsEndToEndTest(unittest.TestCase):
                          (status.overall_health, status.lru_count, status.fault_count, status.forced_count))
         self.assertEqual((0, 0x0800, 0x0800), (status.lru_fault_mask, status.lru_degraded_mask, status.lru_forced_mask))
         self.assertEqual((1, 5, 8, 2), (status.ibit_runs, status.ibit_pass, status.ibit_fail, status.ibit_abort))
-        self.assertEqual((2, 5), (status.pbit_avionics_stored, status.pbit_comm_stored),
+        self.assertEqual((2, 3), (status.pbit_avionics_stored, status.pbit_comm_stored),
                          "neither the initiated run nor the later reports run a periodic test again")
         # Frames 360-400: data load 20190601 takes the flight control software to 5.2.
         status = self.last_in_window(framed, m.AvnStatus, 360, 400)
