@@ -28,6 +28,16 @@ constexpr double kTemperatureToleranceC = 0.5;      // abs(current - target) > 0
 constexpr double kTargetPressureKpa = 101.3;        // adjust_pressure: target_pressure
 constexpr double kPressureToleranceKpa = 0.5;
 constexpr double kMinAirQualityPct = 95.0;          // adjust_air_quality: current_quality < 95
+constexpr double kMinTemperatureC = 18.0;           // ecsConfig.xml's allowed ranges, judged since ICD v1.40
+constexpr double kMaxTemperatureC = 26.0;
+constexpr double kMinPressureKpa = 95.0;
+constexpr double kMaxPressureKpa = 105.0;
+constexpr double kMinHumidityPct = 30.0;
+constexpr double kMaxHumidityPct = 70.0;
+constexpr double kMinOxygenPct = 19.5;
+constexpr double kMaxOxygenPct = 23.5;
+constexpr double kEffortPerUnit = 100.0;            // % of effort asked per C or kPa from the target (v1.40)
+constexpr double kEffortLimit = 100.0;
 constexpr double kInitialOxygenPct = 21.0;          // OxygenControl.oxygen_level
 constexpr double kOxygenStepPct = 0.1;              // generate_oxygen: += 0.1
 constexpr double kOxygenCapPct = 23.0;              // capped at 23 to prevent hyperoxia
@@ -79,6 +89,8 @@ public:
     [[nodiscard]] bool temperature_adjusting() const noexcept { return temperature_adjusting_; }
     [[nodiscard]] bool pressure_adjusting() const noexcept { return pressure_adjusting_; }
     [[nodiscard]] bool purification_active() const noexcept { return purification_active_; }
+    [[nodiscard]] double temperature_effort() const noexcept { return temperature_effort_; }
+    [[nodiscard]] double pressure_effort() const noexcept { return pressure_effort_; }
 
 private:
     [[nodiscard]] bool cabin_fresh(std::uint32_t frame) const noexcept;
@@ -95,6 +107,8 @@ private:
     bool temperature_adjusting_{false};
     bool pressure_adjusting_{false};
     bool purification_active_{false};
+    double temperature_effort_{0.0};
+    double pressure_effort_{0.0};
     icd::CmdStatus cmd_status_{icd::CmdStatus::NONE};
     icd::EcsStatus status_{};
     std::uint32_t self_test_started_{0};

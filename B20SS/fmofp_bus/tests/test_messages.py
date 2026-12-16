@@ -12,8 +12,8 @@ from fmofp_bus.status import Status
 class GeneratedMessagesTest(unittest.TestCase):
     def test_version_and_table(self):
         self.assertEqual(1, m.ICD_MAJOR)
-        self.assertEqual(39, m.ICD_MINOR)
-        self.assertEqual(61, len(m.RELAYS))
+        self.assertEqual(40, m.ICD_MINOR)
+        self.assertEqual(62, len(m.RELAYS))
         self.assertEqual(("PLANT_SENSORS", "BCAST_PLANT_SENSORS", 27, 1, 31, 20, 11, 50, (5, 7, 9, 12, 20, 21)),
                          tuple(m.RELAYS[0]))
         broadcast = [r for r in m.RELAYS if r.to_rt == 31]
@@ -75,7 +75,7 @@ class GeneratedMessagesTest(unittest.TestCase):
         self.assertEqual({("MFD_RDR_TGT_TRACKS", 20, 21), ("MFD_RDR_AEWC_TRACKS", 22, 23), ("MFD_RDR_SAR_IMAGE", 26, 27)},
                          {(r.to_id, r.to_descriptor_subaddress, r.to_segment_subaddress)
                           for r in b.BLOCK_RELAYS if r.to_rt == 13})
-        self.assertEqual(171, len(m.MESSAGES))
+        self.assertEqual(172, len(m.MESSAGES))
         self.assertIs(m.FcsAttitude, m.MESSAGE_CLASSES["FCS_ATTITUDE"])
         self.assertEqual(m.EVERY_TERMINAL, m.TermStatus.RT)
 

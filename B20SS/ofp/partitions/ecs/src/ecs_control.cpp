@@ -64,6 +64,10 @@ void EcsControl::monitor(double temperature_c, double pressure_kpa, double air_q
     temperature_adjusting_ = std::fabs(temperature_c - kTargetTemperatureC) > kTemperatureToleranceC;
     pressure_adjusting_ = std::fabs(pressure_kpa - kTargetPressureKpa) > kPressureToleranceKpa;
     purification_active_ = air_quality_pct < kMinAirQualityPct;
+    // What the Python's checks only logged, the port asks of the plant (ICD v1.40): effort proportional to the
+    // distance from the target, positive to heat or pressurise.
+    temperature_effort_ = std::clamp(kEffortPerUnit * (kTargetTemperatureC - temperature_c), -kEffortLimit, kEffortLimit);
+    pressure_effort_ = std::clamp(kEffortPerUnit * (kTargetPressureKpa - pressure_kpa), -kEffortLimit, kEffortLimit);
     // oxygen.generate_oxygen(): += 0.1, capped at 23.
     oxygen_level_ += kOxygenStepPct;
     if (oxygen_level_ > kOxygenCapPct) {
@@ -117,10 +121,12 @@ bool EcsControl::known_answer_test() noexcept {
     EcsControl t;
     (void)t.init();  // cannot fail: it only sets members
     t.monitor(25.0, 98.0, 90.0);
-    const bool all_on = t.temperature_adjusting() && t.pressure_adjusting() && t.purification_active();
+    const bool all_on = t.temperature_adjusting() && t.pressure_adjusting() && t.purification_active() &&
+                        t.temperature_effort() == -kEffortLimit && t.pressure_effort() == kEffortLimit;
     t.monitor(22.0, 101.3, 98.0);
     const bool all_off = !t.temperature_adjusting() && !t.pressure_adjusting() && !t.purification_active();
-    return all_on && all_off && std::fabs(t.oxygen_level() - 21.2) < 1e-9 && t.passes() == 2U &&
+    return all_on && all_off && std::fabs(t.temperature_effort()) < 1e-9 && std::fabs(t.pressure_effort()) < 1e-6 &&
+           std::fabs(t.oxygen_level() - 21.2) < 1e-9 && t.passes() == 2U &&
            std::fabs(t.climate_temperature() - 22.0) < 1e-9;
 }
 
@@ -192,6 +198,12 @@ void EcsControl::fill_status(std::uint32_t frame) noexcept {
     status_.temperature_adjusting = temperature_adjusting_;
     status_.pressure_adjusting = pressure_adjusting_;
     status_.purification_active = purification_active_;
+    status_.temperature_effort = temperature_effort_;
+    status_.pressure_effort = pressure_effort_;
+    status_.temperature_out_of_limits = have_reading_ && (reading_.temperature < kMinTemperatureC || reading_.temperature > kMaxTemperatureC);
+    status_.pressure_out_of_limits = have_reading_ && (reading_.pressure < kMinPressureKpa || reading_.pressure > kMaxPressureKpa);
+    status_.oxygen_out_of_limits = oxygen_level_ < kMinOxygenPct || oxygen_level_ > kMaxOxygenPct;
+    status_.humidity_out_of_limits = humidity_ < kMinHumidityPct || humidity_ > kMaxHumidityPct;
     status_.healthy = !bit_.failed();
     status_.temperature = reading_.temperature;
     status_.pressure = reading_.pressure;

@@ -160,3 +160,32 @@ class PlantCarriesTheUtilitiesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CabinRegulationTest(unittest.TestCase):
+    """v1.40: the cabin soaks toward a hot, thin, stale state unless the ECS regulates it."""
+
+    def test_an_unregulated_cabin_leaves_the_configs_limits_and_a_regulated_one_stays_in_them(self):
+        loose = CabinWorld(random.Random(7))
+        regulated = CabinWorld(random.Random(7))
+        for _ in range(2000):
+            loose.step()
+            # The ECS's own law (EcsControl::monitor): effort 100 per unit from the target, clamped to +-100.
+            t = max(-100.0, min(100.0, 100.0 * (22.0 - regulated.temperature)))
+            p = max(-100.0, min(100.0, 100.0 * (101.3 - regulated.pressure)))
+            regulated.step(t, p, regulated.air_quality < 95.0)
+        self.assertGreater(loose.temperature, 24.0, "heat-soaked")
+        self.assertLess(loose.pressure, 99.0, "thin")
+        self.assertLess(loose.air_quality, 95.0, "stale")
+        self.assertAlmostEqual(22.0, regulated.temperature, delta=0.6)
+        self.assertAlmostEqual(101.3, regulated.pressure, delta=0.6)
+        self.assertGreater(regulated.air_quality, 94.0)
+
+    def test_the_plant_follows_the_relayed_effort(self):
+        model = PlantModel(seed=3, traffic=False, ground=False, weather=False)
+        self.assertEqual((0.0, 0.0, False), model.ecs_effort)
+        status, words = m.PlantEcsCmd(payload=m.EcsStatus(temperature_effort=40.0, pressure_effort=-20.0,
+                                                          purification_active=True)).encode()
+        self.assertIn(status, (Status.OK, Status.CLAMPED))
+        self.assertTrue(model.ecs_command(words))
+        self.assertEqual((40.0, -20.0, True), model.ecs_effort)

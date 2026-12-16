@@ -48,7 +48,7 @@ from fmofp_bus.block import BlockPublisher
 from fmofp_bus.icd.blocks import PlantGround, PlantSensorScan, PlantTerrain, PlantTraffic
 from fmofp_bus.icd.enums import GearPosition, GearState, Ssm, TerminalState
 from fmofp_bus.icd.messages import ICD_MAJOR, ICD_MINOR, TermStatus
-from fmofp_bus.icd.messages import (PlantAirframe, PlantCabin, PlantElectrical, PlantEsm, PlantFcsSurfaces, PlantGearCmd, PlantSurfacePositions,
+from fmofp_bus.icd.messages import (PlantAirframe, PlantCabin, PlantEcsCmd, PlantElectrical, PlantEsm, PlantFcsSurfaces, PlantGearCmd, PlantSurfacePositions,
                                     PlantGenCmd, PlantGps,
                                     PlantHydraulics, PlantInjectContact, PlantInjectWeather, PlantRf, PlantSensors,
                                     PlantThrustCmd, PlantWeather)
@@ -242,6 +242,7 @@ class PlantModel:
         self.gps_epoch = 0
         self.gps_noise = None  # per satellite, drawn by new_gps_epoch()
         self.hold = {}
+        self.ecs_effort = (0.0, 0.0, False)   # temperature %, pressure %, purification (PLANT_ECS_CMD)
         if self.traffic is not None:
             self.traffic.populate(self.ownship_enu())
 
@@ -293,6 +294,15 @@ class PlantModel:
             self.landing_gear = "transit"
         if self.dynamics is not None:
             self.dynamics.gear_drag_kt = GEAR_DRAG_KT * self.gear_down
+
+    def ecs_command(self, words):
+        """A PLANT_ECS_CMD (ECS_STATUS) received (v1.40): the regulation the cabin follows. True when applied."""
+        status, message = PlantEcsCmd.decode(words)
+        if status != Status.OK:
+            return False
+        p = message.payload
+        self.ecs_effort = (p.temperature_effort, p.pressure_effort, bool(p.purification_active))
+        return True
 
     def gear_command(self, words):
         """A PLANT_GEAR_CMD (AFR_STATUS) received: the airframe terminal's commanded gear. True when applied."""
@@ -428,7 +438,7 @@ class PlantModel:
         """The utility worlds' passes: the cabin's (2 Hz) and the hydraulics' and airframe's (1 Hz), from the
         flight state now."""
         if cabin and self.cabin is not None:
-            self.cabin.step()
+            self.cabin.step(*self.ecs_effort)
         if others and self.hydraulics is not None:
             self.hydraulics.step()
         if others and self.airframe is not None:
@@ -600,6 +610,12 @@ class PlantTerminal:
         if status == Status.OK and fresh:
             self.model.surface_positions(words)
 
+    def take_ecs_command(self):
+        """Applies a PLANT_ECS_CMD that arrived since the last frame."""
+        status, words, fresh = self.process.terminal.get_received(PlantEcsCmd.SUBADDRESS)
+        if status == Status.OK and fresh:
+            self.model.ecs_command(words)
+
     def take_gear_command(self):
         """Applies a PLANT_GEAR_CMD that arrived since the last frame."""
         status, words, fresh = self.process.terminal.get_received(PlantGearCmd.SUBADDRESS)
@@ -714,6 +730,7 @@ class PlantTerminal:
         self.take_thrust_command()
         self.take_surface_command()
         self.take_gear_command()
+        self.take_ecs_command()
         self.take_generator_command()
         self.take_injections()
         if self.syncs % SYNCS_PER_ECU_STEP == 0:

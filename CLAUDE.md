@@ -131,6 +131,7 @@ person may continue it in their next session; when it is green it is rebased ont
   take a track's identity from it; no message added; 171 message definitions, 61 relays). **The next ICD change takes v1.39.**
   Next: C2 to C5.
 - **2026-12-15 (later): finishing plan C5 done, ICD v1.39** (the plant's utility hydraulic system and oxygen bottle fill the EICAS's SYS C and OXY PSI rows; 171 message definitions, 61 relays). **The next ICD change takes v1.40.** Next: C2 to C4.
+- **2026-12-16: finishing plan C2 done, ICD v1.40** (the ECS regulates the plant's cabin, the ECS and the airframe judge limits; 172 message definitions, 62 relays). **The next ICD change takes v1.41.** Next: C3, C4.
 - **Branch** `port/cpp` on `origin` = github.com/kevinanguyen/fmofp-c-port (renamed from
   `fmofp` on 2026-11-04; the old URL redirects, new clones use the new name). HEAD: see
   `git log -1`. Last milestone: `c78d4af` unit 28 scenario engine + debug CLI, ICD v1.23 (2026-11-10, section 7; CI run
@@ -4135,6 +4136,11 @@ done before this file existed are condensed from the private session notes.
 - *Tests*: hydraulics and ECS gtests, the crew alerting fixture, plant tests (own generators, holds), the feed, render, CAS and display e2e expectations; gate as in the commit.
 - *Not done*: the holographic EICAS-less displays read neither; nothing alerts on a low oxygen bottle (the Python's rule is `oxy < 500` in the display's row colour only).
 
+### 2026-12-16 - finishing plan C2: the ECS regulates, the airframe judges limits - ICD v1.40 - by Alee's agent
+- *What*: `ECS_STATUS` carries `temperature_effort` and `pressure_effort` (the check's finding as a proportional effort, +-100 %) and four `*_out_of_limits` bits from ecsConfig.xml's ranges; it is relayed to the plant (`PLANT_ECS_CMD`, 27/26). The plant's cabin soaks toward 25 C, 98 kPa, 93 % and follows the efforts back (the walk stays). `AFR_STATUS` flags a wing root over 1500 microstrain, a fuselage over 900 and a leading edge outside -60 to 120 C: limits the config lists none of, so chosen here.
+- *Not done*: no display or crew alert reads the new bits; the power terminal's HVAC cabin model is still a second, unconnected cabin; the airframe's health does not change on an overstress.
+- *Tests*: ECS and airframe gtests, plant cabin regulation tests; gate as in the commit.
+
 ---
 
 ## 8. Decisions (append-only: date, who, what, why)
@@ -4537,6 +4543,8 @@ done before this file existed are condensed from the private session notes.
   reply in the traffic block (ICD v1.38) and the radars interrogate it; silence is UNKNOWN, never HOSTILE. Kevin has not been told.
 
 - 2026-12-15, Alee ("address C1-C5"), design by Alee's agent (either human may change it): C5 adds the utility system and the oxygen bottle as plant readings reported and not judged; the row colours the frozen EICAS already applies (red below 2000 psi, 500 psi) are the only judgement. Kevin has not been told.
+
+- 2026-12-16, Alee ("address C1-C5"), design by Alee's agent (either human may change it): C2's regulation is a proportional effort, the cabin's unregulated state is heat-soaked, thin and stale, and the airframe's limits (1500 and 900 microstrain, -60 to 120 C) are the port's own. Kevin has not been told.
 
 ---
 

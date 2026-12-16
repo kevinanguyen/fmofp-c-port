@@ -28,6 +28,11 @@ constexpr std::uint32_t kGearStaleFrames = 10;     // PLANT_SENSORS is 50 Hz
 constexpr std::uint32_t kFmsStaleFrames = 30;      // FMS_CONTROL_STATUS is 5 Hz
 constexpr std::uint32_t kSelfTestFrames = 10;
 constexpr std::size_t kSensorCount = 3;
+// The limits the config lists none of, chosen for ICD v1.40: the readings are judged against them.
+constexpr double kWingRootLimitUe = 1500.0;        // about 8.3 g at the plant's 180 microstrain per g
+constexpr double kFuselageLimitUe = 900.0;
+constexpr double kLeadingEdgeMinC = -60.0;
+constexpr double kLeadingEdgeMaxC = 120.0;
 
 // asmConfig.xml's sensors table: id, type, location.
 struct SensorInfo {

@@ -237,3 +237,29 @@ TEST(EcsControl, TheOxygenBottlePressureIsReported) {
     ecs.step(&cabin, 1);
     EXPECT_EQ(1234.0, ecs.status().oxygen_psi);
 }
+
+// ICD v1.40: the efforts the ECS asks of the cabin and the limits it judges.
+TEST(EcsControl, TheEffortsAreProportionalAndClampedAndTheLimitsAreJudged) {
+    EcsControl ecs;
+    ASSERT_EQ(Status::kOk, ecs.init());
+    ecs.monitor(21.5, 101.0, 98.0);  // half a degree cold, 0.3 kPa thin
+    EXPECT_NEAR(50.0, ecs.temperature_effort(), 1e-9);
+    EXPECT_NEAR(30.0, ecs.pressure_effort(), 1e-9);
+    ecs.monitor(30.0, 110.0, 98.0);  // far too hot and over-pressurised: cool, bleed off, clamped
+    EXPECT_EQ(-100.0, ecs.temperature_effort());
+    EXPECT_EQ(-100.0, ecs.pressure_effort());
+    const PlantCabin hot = [] { PlantCabin c = reading(1, 30.0, 110.0, 98.0); return c; }();
+    ecs.step(&hot, 1);
+    EXPECT_TRUE(ecs.status().temperature_out_of_limits);
+    EXPECT_TRUE(ecs.status().pressure_out_of_limits);
+    EXPECT_FALSE(ecs.status().oxygen_out_of_limits);
+    EXPECT_EQ(-100.0, ecs.status().temperature_effort);
+    ecs.set_humidity(80.0);
+    ecs.monitor(22.0, 101.3, 98.0);
+    ecs.set_humidity(80.0);
+    const PlantCabin fine = reading(2, 22.0, 101.3, 98.0);
+    ecs.step(&fine, 2);
+    EXPECT_FALSE(ecs.status().temperature_out_of_limits);
+    EXPECT_FALSE(ecs.status().pressure_out_of_limits);
+    EXPECT_TRUE(ecs.status().humidity_out_of_limits);
+}

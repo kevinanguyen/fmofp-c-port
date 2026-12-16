@@ -189,3 +189,27 @@ TEST(AirframeManager, TheSensedGearIsReportedBesideTheCommand) {
     afr.step(nullptr, nullptr, 1 + kGearStaleFrames);
     EXPECT_EQ(GearPosition::UNKNOWN, afr.status().gear_position);
 }
+
+// ICD v1.40: the structural limits the config lists none of.
+TEST(AirframeManager, AStrainOverItsLimitAndATemperatureOffTheRangeAreFlagged) {
+    AirframeManager afr;
+    ASSERT_EQ(Status::kOk, afr.init());
+    PlantAirframe over{};
+    over.epoch = 1;
+    over.wing_root_strain = 1600.0;
+    over.fuselage_strain = 400.0;
+    over.leading_edge_temp = -70.0;
+    afr.step(&over, nullptr, 1);
+    EXPECT_TRUE(afr.status().wing_root_overstress);
+    EXPECT_FALSE(afr.status().fuselage_overstress);
+    EXPECT_TRUE(afr.status().leading_edge_out_of_range);
+    PlantAirframe fine{};
+    fine.epoch = 2;
+    fine.wing_root_strain = 1500.0;  // on the limit is not over it
+    fine.fuselage_strain = 901.0;
+    fine.leading_edge_temp = 10.0;
+    afr.step(&fine, nullptr, 2);
+    EXPECT_FALSE(afr.status().wing_root_overstress);
+    EXPECT_TRUE(afr.status().fuselage_overstress);
+    EXPECT_FALSE(afr.status().leading_edge_out_of_range);
+}

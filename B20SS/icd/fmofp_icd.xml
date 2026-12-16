@@ -8,7 +8,7 @@
   bits="11-8" means (word >> 8) & 0xF. A field may span two consecutive words
   (word="3-4" bits="31-0", most significant word first) for one 32-bit value.
 -->
-<icd name="FMOFP MIL-STD-1553B Bus ICD" version_major="1" version_minor="39" status="DRAFT" date="2026-12-15">
+<icd name="FMOFP MIL-STD-1553B Bus ICD" version_major="1" version_minor="40" status="DRAFT" date="2026-12-16">
   <revision version="1.0-draft" date="2026-10-04" owner="Alee (TubAleeLo)" author="Claude, for Kevin Nguyen">First draft, derived from FMOFP/rtAddressConfig.xml and FMOFP/MIL_STD_1553B/message_schemas.py.</revision>
   <revision version="1.0-draft.2" date="2026-10-10" owner="Alee (TubAleeLo)" author="Claude, for Kevin Nguyen">Alee's answers 1-3: display addresses accepted; BIT merged into avionics (RT 1), FM fitness and SW configuration folded in as well; bus controller confirmed as its own process. RT 24-26 freed.</revision>
   <revision version="1.0-draft.3" date="2026-10-10" owner="Alee (TubAleeLo)" author="Claude, for Kevin Nguyen">Alee's answers 4-10: UDP transport accepted; legacy WEATHER mode dropped as unnecessary; every TBD value defined from the code that uses it; heading and yaw are true. Command parameters nothing consumed were removed.</revision>
@@ -27,6 +27,7 @@
     <revision version="1.35-draft" date="2026-12-14" owner="Kevin Nguyen" author="Claude, for Alee">The autopilot follows the flight plan: FMS_NAV_UPDATE_CMD gains route, FMS_NAV_UPDATE_STATUS route_engaged, MSN_STATUS altitude_to_next; RT 12 hears BCAST_MSN_STATUS; MSN_AUTOPILOT (6/12).</revision>
     <revision version="1.36-draft" date="2026-12-14" owner="Kevin Nguyen" author="Claude, for Alee">The flight surfaces in the loop: FCS_SURFACE_STATUS to the surfaces terminal (21/11) with ailerons_steered and elevator_steered, FSF_POSITIONS to the plant (27/24).</revision>
     <revision version="1.37-draft" date="2026-12-14" owner="Kevin Nguyen" author="Claude, for Alee">The gear moves and is sensed: PLANT_GEAR_CMD (27/25), AFR_STATUS.gear_position.</revision>
+    <revision version="1.40-draft" date="2026-12-16" owner="Kevin Nguyen" author="Claude, for Alee">The ECS regulates the cabin and the airframe judges limits: PLANT_ECS_CMD (27/26), ECS_STATUS efforts and limit bits, AFR_STATUS limit bits.</revision>
     <revision version="1.39-draft" date="2026-12-15" owner="Kevin Nguyen" author="Claude, for Alee">A third hydraulic system and the oxygen bottle: PLANT_HYDRAULICS and HYD_STATUS utility_psi, PLANT_CABIN and ECS_STATUS oxygen_psi.</revision>
     <revision version="1.38-draft" date="2026-12-15" owner="Kevin Nguyen" author="Claude, for Alee">IFF: the traffic block carries each aircraft's transponder reply (PLANT_TRAFFIC target.transponder); the radars take a track's identity from it.</revision>
   <bus word_bits="16" byte_order="big-endian" bit_numbering="15=MSB" bit_rate_mbps="1"
@@ -1977,20 +1978,23 @@
     </message>
 
     <!-- ===== RT 4 environmental control (v1.22): ECSControl on the bus ===== -->
-    <message id="ECS_STATUS" rt="4" sa="10" dir="T" words="11" rate="5" title="Environmental control status">
+    <message id="ECS_STATUS" rt="4" sa="10" dir="T" words="13" rate="5" title="Environmental control status">
       <doc>The terminal's state and command handling as the other subsystems report them, plus ECSControl.get_status(): the cabin temperature, pressure and air quality as last read (PLANT_CABIN relayed as ECS_CABIN), the climate sub-component's temperature (which monitor_ecs sets to each reading) and humidity (50 % until SET_HUMIDITY), the oxygen generator's level (21 % at start, up 0.1 a pass, capped at 23) and rate (1 L/min until SET_OXYGEN_RATE; it changes nothing: generate_oxygen adds 0.1 regardless), and what monitor_ecs's three checks found on the last reading: the temperature more than 0.5 C from the 22 C target, the pressure more than 0.5 kPa from 101.3, the air quality under 95 % (the Python logged "Adjusting ..." and "Activating air purification"; nothing moved, and ecsConfig.xml's limits were never read). sensors_valid is 1 while readings arrive: 0 before the first and after three periods without one (75 frames), when the checks and the generator stand still, as monitor_ecs returned early without sensor data. passes counts the passes with a reading.</doc>
       <field name="state" word="0" bits="15-12" type="enum" enum="terminal_state"/>
       <field name="spare_0" word="0" bits="11-8" type="spare"/>
       <field name="last_cmd_seq" word="0" bits="7-0" type="uint" doc="cmd_seq of the last ECS_MODE_CMD processed (see Command sequence rule)"/>
       <field name="cmd_rejected" word="1" bits="15" type="bool" doc="1 = the last ECS_MODE_CMD was rejected"/>
       <field name="mode_transition" word="1" bits="14" type="bool" doc="1 = a commanded mode change is still in progress"/>
-      <field name="spare_1" word="1" bits="13-12" type="spare"/>
+      <field name="humidity_out_of_limits" word="1" bits="13" type="bool" doc="1 = the climate humidity is outside ecsConfig.xml's 30 to 70 % (v1.40)"/>
+      <field name="spare_1" word="1" bits="12" type="spare"/>
       <field name="ecs_cmd_status" word="1" bits="11-8" type="enum" enum="cmd_status" doc="Outcome of the last ECS_CMD"/>
       <field name="sensors_valid" word="1" bits="7" type="bool" doc="1 = ECS_CABIN arrived within the last 75 frames"/>
       <field name="temperature_adjusting" word="1" bits="6" type="bool" doc="adjust_temperature: |temperature - 22| > 0.5 on the last reading"/>
       <field name="pressure_adjusting" word="1" bits="5" type="bool" doc="adjust_pressure: |pressure - 101.3| > 0.5"/>
       <field name="purification_active" word="1" bits="4" type="bool" doc="adjust_air_quality: air quality under 95 %"/>
-      <field name="spare_2" word="1" bits="3-1" type="spare"/>
+      <field name="temperature_out_of_limits" word="1" bits="3" type="bool" doc="1 = the cabin temperature is outside ecsConfig.xml's 18 to 26 C (v1.40)"/>
+      <field name="pressure_out_of_limits" word="1" bits="2" type="bool" doc="1 = the cabin pressure is outside 95 to 105 kPa (v1.40)"/>
+      <field name="oxygen_out_of_limits" word="1" bits="1" type="bool" doc="1 = the oxygen level is outside 19.5 to 23.5 % (v1.40)"/>
       <field name="healthy" word="1" bits="0" type="bool" doc="1 = healthy (legacy health_status, bit 0)"/>
       <field name="temperature" word="2" bits="15-0" type="sint" lsb="1/100" units="C" min="-327.68" max="327.67" doc="The last reading"/>
       <field name="pressure" word="3" bits="15-0" type="uint" lsb="1/100" units="kPa" min="0" max="655.35"/>
@@ -2001,6 +2005,11 @@
       <field name="oxygen_rate" word="8" bits="15-0" type="sint" lsb="1/100" units="L/min" min="-327.68" max="327.67" doc="OxygenControl.oxygen_generation_rate: 1 until SET_OXYGEN_RATE, as given"/>
       <field name="passes" word="9" bits="15-0" type="uint" lsb="1" min="0" max="65535" doc="monitor_ecs passes with a reading (the generator's steps), saturating"/>
       <field name="oxygen_psi" word="10" bits="15-0" type="uint" lsb="1" units="psi" min="0" max="65535" doc="The crew oxygen bottle's last reading (v1.39); reported, not judged"/>
+      <field name="temperature_effort" word="11" bits="15-0" type="sint" lsb="1/100" units="%" min="-327.68" max="327.67" doc="What the ECS asks of the cabin's heating (positive) or cooling (negative), proportional to the distance from 22 C and clamped to +-100 (v1.40)"/>
+      <field name="pressure_effort" word="12" bits="15-0" type="sint" lsb="1/100" units="%" min="-327.68" max="327.67" doc="What the ECS asks of the pressurisation (positive) or its bleed-off (negative), proportional to the distance from 101.3 kPa and clamped to +-100 (v1.40)"/>
+    </message>
+    <message id="PLANT_ECS_CMD" rt="27" sa="26" dir="R" layout_of="ECS_STATUS" rate="5" title="Cabin regulation, as received by the plant">
+      <doc>ECS_STATUS relayed: the plant's cabin follows temperature_effort, pressure_effort and purification_active (v1.40). The cabin drifts toward a heat-soaked, thin, stale state on its own, so a cabin nobody regulates leaves its limits.</doc>
     </message>
     <message id="ECS_MODE_CMD" rt="4" sa="10" dir="R" words="1" rate="aperiodic" title="Environmental control mode command">
       <field name="requested_state" word="0" bits="15-12" type="enum" enum="terminal_state"/>
@@ -2066,7 +2075,10 @@
       <field name="afr_cmd_status" word="1" bits="11-8" type="enum" enum="cmd_status" doc="Outcome of the last AFR_CMD"/>
       <field name="sensors_valid" word="1" bits="7" type="bool" doc="1 = AFR_SENSORS arrived within the last 150 frames"/>
       <field name="gear_position" word="1" bits="6-5" type="enum" enum="gear_position" doc="The gear as sensed (PLANT_SENSORS gear, v1.37); UNKNOWN when the flight state is stale"/>
-      <field name="spare_1" word="1" bits="4-1" type="spare"/>
+      <field name="wing_root_overstress" word="1" bits="4" type="bool" doc="1 = the wing root strain is over 1500 microstrain (about 8 g at 180 per g; v1.40)"/>
+      <field name="fuselage_overstress" word="1" bits="3" type="bool" doc="1 = the fuselage strain is over 900 microstrain (v1.40)"/>
+      <field name="leading_edge_out_of_range" word="1" bits="2" type="bool" doc="1 = the leading-edge temperature is outside -60 to 120 C (v1.40)"/>
+      <field name="spare_1" word="1" bits="1" type="spare"/>
       <field name="healthy" word="1" bits="0" type="bool" doc="1 = healthy (legacy health_status, bit 0)"/>
       <field name="wing_root_strain" word="2" bits="15-0" type="uint" lsb="1" units="ue" min="0" max="65535" doc="Sensor 1, the last reading"/>
       <field name="fuselage_strain" word="3" bits="15-0" type="uint" lsb="1" units="ue" min="0" max="65535" doc="Sensor 2"/>
@@ -2542,6 +2554,7 @@
     <relay from="FMS_CONTROL_STATUS" to="AFR_FMS_CONTROL"/>
     <relay from="HYD_STATUS" to="EICAS_HYD_STATUS"/>
     <relay from="ECS_STATUS" to="EICAS_ECS_STATUS"/>
+    <relay from="ECS_STATUS" to="PLANT_ECS_CMD"/>
     <relay from="AVN_STATUS" to="EICAS_AVN_STATUS"/>
     <relay from="DEF_STATUS" to="CAS_DEF_STATUS"/>
     <relay from="SNS_STATUS" to="CAS_SNS_STATUS"/>

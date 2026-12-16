@@ -1,6 +1,6 @@
 # FMOFP 1553B ICD — tables
 
-> Generated from `fmofp_icd.xml` by `tools/icd_tool.py render`. **Do not edit by hand.** ICD version 1.39 (DRAFT, 2026-12-15). Conventions, timing and transport are in [README.md](README.md).
+> Generated from `fmofp_icd.xml` by `tools/icd_tool.py render`. **Do not edit by hand.** ICD version 1.40 (DRAFT, 2026-12-16). Conventions, timing and transport are in [README.md](README.md).
 
 ## Terminals
 
@@ -60,7 +60,7 @@ RT 31 is broadcast. Unused: 24, 25, 29, 30.
 | [`ENG_FUEL_STATUS`](#eng_fuel_status) | 3 | 16 | T | 7 | 1 | Fuel status | DRAFT |
 | [`ENG_AUTOPILOT`](#eng_autopilot) | 3 | 17 | R | 6 | 5 | Autopilot targets as received by the engine computer | DRAFT |
 | [`ECS_MODE_CMD`](#ecs_mode_cmd) | 4 | 10 | R | 1 | aperiodic | Environmental control mode command | DRAFT |
-| [`ECS_STATUS`](#ecs_status) | 4 | 10 | T | 11 | 5 | Environmental control status | DRAFT |
+| [`ECS_STATUS`](#ecs_status) | 4 | 10 | T | 13 | 5 | Environmental control status | DRAFT |
 | [`ECS_CABIN`](#ecs_cabin) | 4 | 11 | R | 5 | 5 | Cabin environment, as received by the environmental control terminal | DRAFT |
 | [`ECS_CMD`](#ecs_cmd) | 4 | 12 | R | 2 | aperiodic | Environmental control command | DRAFT |
 | [`FCS_MODE_CMD`](#fcs_mode_cmd) | 5 | 10 | R | 1 | aperiodic | Flight control mode command | DRAFT |
@@ -127,7 +127,7 @@ RT 31 is broadcast. Unused: 24, 25, 29, 30.
 | [`EICAS_SNS_STATUS`](#eicas_sns_status) | 14 | 3 | R | 5 | 5 | Sensor management status, for the EICAS | DRAFT |
 | [`EICAS_PWR_STATUS`](#eicas_pwr_status) | 14 | 4 | R | 16 | 5 | Power management status, for the EICAS | DRAFT |
 | [`EICAS_HYD_STATUS`](#eicas_hyd_status) | 14 | 6 | R | 5 | 5 | Hydraulics status, for the EICAS | DRAFT |
-| [`EICAS_ECS_STATUS`](#eicas_ecs_status) | 14 | 7 | R | 11 | 5 | Environmental control status, for the EICAS | DRAFT |
+| [`EICAS_ECS_STATUS`](#eicas_ecs_status) | 14 | 7 | R | 13 | 5 | Environmental control status, for the EICAS | DRAFT |
 | [`EICAS_AVN_STATUS`](#eicas_avn_status) | 14 | 8 | R | 18 | 5 | Avionics status, for the EICAS | DRAFT |
 | [`EICAS_CAS_ALERTS`](#eicas_cas_alerts) | 14 | 9 | R | 13 | 5 | Crew alerts, for the EICAS | DRAFT |
 | [`DSP_EICAS_MODE_CMD`](#dsp_eicas_mode_cmd) | 14 | 13 | R | 1 | aperiodic | EICAS mode command | DRAFT |
@@ -191,6 +191,7 @@ RT 31 is broadcast. Unused: 24, 25, 29, 30.
 | [`PLANT_FCS_SURFACES`](#plant_fcs_surfaces) | 27 | 23 | R | 7 | 10 | Commanded control surfaces as received by the plant | DRAFT |
 | [`PLANT_SURFACE_POSITIONS`](#plant_surface_positions) | 27 | 24 | R | 12 | 10 | Surface positions as received by the plant | DRAFT |
 | [`PLANT_GEAR_CMD`](#plant_gear_cmd) | 27 | 25 | R | 5 | 1 | Landing gear command, as received by the plant | DRAFT |
+| [`PLANT_ECS_CMD`](#plant_ecs_cmd) | 27 | 26 | R | 13 | 5 | Cabin regulation, as received by the plant | DRAFT |
 | [`SMS_MODE_CMD`](#sms_mode_cmd) | 28 | 10 | R | 1 | aperiodic | Stores management mode command | DRAFT |
 | [`SMS_STATUS`](#sms_status) | 28 | 10 | T | 16 | 5 | Stores management status | DRAFT |
 | [`SMS_CMD`](#sms_cmd) | 28 | 11 | R | 2 | aperiodic | Stores management command | DRAFT |
@@ -316,7 +317,8 @@ A relay between two block streams forwards the descriptor and each segment the s
 | [`PLANT_AIRFRAME`](#plant_airframe) | [`AFR_SENSORS`](#afr_sensors) | 4 | 1 |
 | [`FMS_CONTROL_STATUS`](#fms_control_status) | [`AFR_FMS_CONTROL`](#afr_fms_control) | 3 | 5 |
 | [`HYD_STATUS`](#hyd_status) | [`EICAS_HYD_STATUS`](#eicas_hyd_status) | 5 | 5 |
-| [`ECS_STATUS`](#ecs_status) | [`EICAS_ECS_STATUS`](#eicas_ecs_status) | 11 | 5 |
+| [`ECS_STATUS`](#ecs_status) | [`EICAS_ECS_STATUS`](#eicas_ecs_status) | 13 | 5 |
+| [`ECS_STATUS`](#ecs_status) | [`PLANT_ECS_CMD`](#plant_ecs_cmd) | 13 | 5 |
 | [`AVN_STATUS`](#avn_status) | [`EICAS_AVN_STATUS`](#eicas_avn_status) | 18 | 5 |
 | [`DEF_STATUS`](#def_status) | [`CAS_DEF_STATUS`](#cas_def_status) | 6 | 5 |
 | [`SNS_STATUS`](#sns_status) | [`CAS_SNS_STATUS`](#cas_sns_status) | 5 | 5 |
@@ -3426,7 +3428,7 @@ What asmConfig.xml's three sensors would measure (v1.22): AirframeSystemManager 
 
 ### ECS_STATUS
 
-**Environmental control status** — RT 4 · SA 10 · transmit (terminal to bus) · 11 words · 5 Hz
+**Environmental control status** — RT 4 · SA 10 · transmit (terminal to bus) · 13 words · 5 Hz
 
 The terminal's state and command handling as the other subsystems report them, plus ECSControl.get_status(): the cabin temperature, pressure and air quality as last read (PLANT_CABIN relayed as ECS_CABIN), the climate sub-component's temperature (which monitor_ecs sets to each reading) and humidity (50 % until SET_HUMIDITY), the oxygen generator's level (21 % at start, up 0.1 a pass, capped at 23) and rate (1 L/min until SET_OXYGEN_RATE; it changes nothing: generate_oxygen adds 0.1 regardless), and what monitor_ecs's three checks found on the last reading: the temperature more than 0.5 C from the 22 C target, the pressure more than 0.5 kPa from 101.3, the air quality under 95 % (the Python logged "Adjusting ..." and "Activating air purification"; nothing moved, and ecsConfig.xml's limits were never read). sensors_valid is 1 while readings arrive: 0 before the first and after three periods without one (75 frames), when the checks and the generator stand still, as monitor_ecs returned early without sensor data. passes counts the passes with a reading.
 
@@ -3437,13 +3439,16 @@ The terminal's state and command handling as the other subsystems report them, p
 | 0 | 7-0 | `last_cmd_seq` | uint | raw counts | cmd_seq of the last ECS_MODE_CMD processed (see Command sequence rule) |
 | 1 | 15 | `cmd_rejected` | bool |  | 1 = the last ECS_MODE_CMD was rejected |
 | 1 | 14 | `mode_transition` | bool |  | 1 = a commanded mode change is still in progress |
-| 1 | 13-12 | `spare_1` | spare |  |  |
+| 1 | 13 | `humidity_out_of_limits` | bool |  | 1 = the climate humidity is outside ecsConfig.xml's 30 to 70 % (v1.40) |
+| 1 | 12 | `spare_1` | spare |  |  |
 | 1 | 11-8 | `ecs_cmd_status` | enum | enum `cmd_status` | Outcome of the last ECS_CMD |
 | 1 | 7 | `sensors_valid` | bool |  | 1 = ECS_CABIN arrived within the last 75 frames |
 | 1 | 6 | `temperature_adjusting` | bool |  | adjust_temperature: \|temperature - 22\| > 0.5 on the last reading |
 | 1 | 5 | `pressure_adjusting` | bool |  | adjust_pressure: \|pressure - 101.3\| > 0.5 |
 | 1 | 4 | `purification_active` | bool |  | adjust_air_quality: air quality under 95 % |
-| 1 | 3-1 | `spare_2` | spare |  |  |
+| 1 | 3 | `temperature_out_of_limits` | bool |  | 1 = the cabin temperature is outside ecsConfig.xml's 18 to 26 C (v1.40) |
+| 1 | 2 | `pressure_out_of_limits` | bool |  | 1 = the cabin pressure is outside 95 to 105 kPa (v1.40) |
+| 1 | 1 | `oxygen_out_of_limits` | bool |  | 1 = the oxygen level is outside 19.5 to 23.5 % (v1.40) |
 | 1 | 0 | `healthy` | bool |  | 1 = healthy (legacy health_status, bit 0) |
 | 2 | 15-0 | `temperature` | sint | LSB 1/100 C, range -327.68 to 327.67 | The last reading |
 | 3 | 15-0 | `pressure` | uint | LSB 1/100 kPa, range 0 to 655.35 |  |
@@ -3454,6 +3459,16 @@ The terminal's state and command handling as the other subsystems report them, p
 | 8 | 15-0 | `oxygen_rate` | sint | LSB 1/100 L/min, range -327.68 to 327.67 | OxygenControl.oxygen_generation_rate: 1 until SET_OXYGEN_RATE, as given |
 | 9 | 15-0 | `passes` | uint | LSB 1, range 0 to 65535 | monitor_ecs passes with a reading (the generator's steps), saturating |
 | 10 | 15-0 | `oxygen_psi` | uint | LSB 1 psi, range 0 to 65535 | The crew oxygen bottle's last reading (v1.39); reported, not judged |
+| 11 | 15-0 | `temperature_effort` | sint | LSB 1/100 %, range -327.68 to 327.67 | What the ECS asks of the cabin's heating (positive) or cooling (negative), proportional to the distance from 22 C and clamped to +-100 (v1.40) |
+| 12 | 15-0 | `pressure_effort` | sint | LSB 1/100 %, range -327.68 to 327.67 | What the ECS asks of the pressurisation (positive) or its bleed-off (negative), proportional to the distance from 101.3 kPa and clamped to +-100 (v1.40) |
+
+### PLANT_ECS_CMD
+
+**Cabin regulation, as received by the plant** — RT 27 · SA 26 · receive (bus to terminal) · 13 words · 5 Hz
+
+ECS_STATUS relayed: the plant's cabin follows temperature_effort, pressure_effort and purification_active (v1.40). The cabin drifts toward a heat-soaked, thin, stale state on its own, so a cabin nobody regulates leaves its limits.
+
+Same layout as [`ECS_STATUS`](#ecs_status).
 
 ### ECS_MODE_CMD
 
@@ -3564,7 +3579,10 @@ The terminal's state and command handling, plus AirframeSystemManager.get_status
 | 1 | 11-8 | `afr_cmd_status` | enum | enum `cmd_status` | Outcome of the last AFR_CMD |
 | 1 | 7 | `sensors_valid` | bool |  | 1 = AFR_SENSORS arrived within the last 150 frames |
 | 1 | 6-5 | `gear_position` | enum | enum `gear_position` | The gear as sensed (PLANT_SENSORS gear, v1.37); UNKNOWN when the flight state is stale |
-| 1 | 4-1 | `spare_1` | spare |  |  |
+| 1 | 4 | `wing_root_overstress` | bool |  | 1 = the wing root strain is over 1500 microstrain (about 8 g at 180 per g; v1.40) |
+| 1 | 3 | `fuselage_overstress` | bool |  | 1 = the fuselage strain is over 900 microstrain (v1.40) |
+| 1 | 2 | `leading_edge_out_of_range` | bool |  | 1 = the leading-edge temperature is outside -60 to 120 C (v1.40) |
+| 1 | 1 | `spare_1` | spare |  |  |
 | 1 | 0 | `healthy` | bool |  | 1 = healthy (legacy health_status, bit 0) |
 | 2 | 15-0 | `wing_root_strain` | uint | LSB 1 ue, range 0 to 65535 | Sensor 1, the last reading |
 | 3 | 15-0 | `fuselage_strain` | uint | LSB 1 ue, range 0 to 65535 | Sensor 2 |
@@ -3666,7 +3684,7 @@ Same layout as [`HYD_STATUS`](#hyd_status).
 
 ### EICAS_ECS_STATUS
 
-**Environmental control status, for the EICAS** — RT 14 · SA 7 · receive (bus to terminal) · 11 words · 5 Hz
+**Environmental control status, for the EICAS** — RT 14 · SA 7 · receive (bus to terminal) · 13 words · 5 Hz
 
 ECS_STATUS relayed to the EICAS, its one consumer: the ECS rows CAB TEMP (the cabin temperature) and CAB ALT (the pressure altitude of the cabin pressure, computed by the feed); OXY PSI stays unknown, since the Python's OxygenControl models a concentration, not a bottle pressure (README section 2).
 

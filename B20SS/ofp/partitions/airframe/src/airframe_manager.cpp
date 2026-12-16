@@ -122,7 +122,19 @@ bool AirframeManager::known_answer_test() noexcept {
     (void)t.control_landing_gear(GearCommand::DEPLOY);
     fms.gear = icd::GearPosition::UP;
     t.follow_fms_gear(&fms);
-    return deployed && retracted && unchanged && t.gear_state() == icd::GearState::RETRACTED;
+    // The limits: a strain over its limit and a temperature off the range raise their flags, a nominal reading none.
+    t.have_reading_ = true;
+    t.reading_.wing_root_strain = 1600.0;
+    t.reading_.fuselage_strain = 950.0;
+    t.reading_.leading_edge_temp = 130.0;
+    t.fill_status(1);
+    const bool judged = t.status_.wing_root_overstress && t.status_.fuselage_overstress && t.status_.leading_edge_out_of_range;
+    t.reading_.wing_root_strain = 400.0;
+    t.reading_.fuselage_strain = 300.0;
+    t.reading_.leading_edge_temp = 10.0;
+    t.fill_status(2);
+    const bool nominal = !t.status_.wing_root_overstress && !t.status_.fuselage_overstress && !t.status_.leading_edge_out_of_range;
+    return deployed && retracted && unchanged && t.gear_state() == icd::GearState::RETRACTED && judged && nominal;
 }
 
 void AirframeManager::command_mode(const icd::AfrModeCmd& cmd) noexcept {
@@ -169,6 +181,10 @@ void AirframeManager::fill_status(std::uint32_t frame) noexcept {
     status_.wing_root_strain = reading_.wing_root_strain;
     status_.fuselage_strain = reading_.fuselage_strain;
     status_.leading_edge_temp = reading_.leading_edge_temp;
+    status_.wing_root_overstress = have_reading_ && reading_.wing_root_strain > kWingRootLimitUe;
+    status_.fuselage_overstress = have_reading_ && reading_.fuselage_strain > kFuselageLimitUe;
+    status_.leading_edge_out_of_range = have_reading_ && (reading_.leading_edge_temp < kLeadingEdgeMinC ||
+                                                           reading_.leading_edge_temp > kLeadingEdgeMaxC);
 }
 
 }  // namespace fmofp::airframe

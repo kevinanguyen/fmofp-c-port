@@ -30,6 +30,13 @@ BACKUP_PSI = 2950.0               # the backup system, unloaded
 HYDRAULIC_WALK = 5.0              # psi a step
 HYDRAULIC_RANGE = (2700.0, 3100.0)
 UTILITY_PSI = 3000.0              # the utility system (system C, v1.39): a third, lightly loaded
+CABIN_SOAK_TEMPERATURE_C = 25.0   # where the cabin goes if nobody regulates it (v1.40): heat-soaked,
+CABIN_SOAK_PRESSURE_KPA = 98.0    # thin,
+CABIN_SOAK_AIR_QUALITY_PCT = 93.0  # and stale
+CABIN_SOAK_RATE = 0.01            # of the distance, a step
+HEATING_C_PER_STEP_PER_PCT = 0.001    # what 100 % of heating does in a step
+PRESSURISATION_KPA_PER_STEP_PER_PCT = 0.002
+PURIFICATION_PCT_PER_STEP = 0.3
 OXYGEN_PSI = 1850.0               # the crew oxygen bottle (v1.39)
 OXYGEN_WALK = 0.5                 # psi a step; the bottle only drifts
 OXYGEN_RANGE = (1700.0, 2000.0)
@@ -58,11 +65,15 @@ class CabinWorld:
         self.air_quality = CABIN_AIR_QUALITY_PCT
         self.oxygen_psi = OXYGEN_PSI
 
-    def step(self):
-        """One pass of the environmental control system's 2 Hz loop: a new reading of each."""
-        self.temperature = _walk(self.rng, self.temperature, CABIN_TEMPERATURE_WALK, *CABIN_TEMPERATURE_RANGE)
-        self.pressure = _walk(self.rng, self.pressure, CABIN_PRESSURE_WALK, *CABIN_PRESSURE_RANGE)
-        self.air_quality = _walk(self.rng, self.air_quality, CABIN_AIR_QUALITY_WALK, *CABIN_AIR_QUALITY_RANGE)
+    def step(self, temperature_effort=0.0, pressure_effort=0.0, purification=False):
+        """One pass of the environmental control system's 2 Hz loop: a new reading of each. The cabin soaks toward
+        the state it would settle in unregulated, the ECS's efforts (v1.40) push it back, and the slow walk stays."""
+        t = self.temperature + CABIN_SOAK_RATE * (CABIN_SOAK_TEMPERATURE_C - self.temperature) + HEATING_C_PER_STEP_PER_PCT * temperature_effort
+        p = self.pressure + CABIN_SOAK_RATE * (CABIN_SOAK_PRESSURE_KPA - self.pressure) + PRESSURISATION_KPA_PER_STEP_PER_PCT * pressure_effort
+        q = self.air_quality + CABIN_SOAK_RATE * (CABIN_SOAK_AIR_QUALITY_PCT - self.air_quality) + (PURIFICATION_PCT_PER_STEP if purification else 0.0)
+        self.temperature = _walk(self.rng, t, CABIN_TEMPERATURE_WALK, *CABIN_TEMPERATURE_RANGE)
+        self.pressure = _walk(self.rng, p, CABIN_PRESSURE_WALK, *CABIN_PRESSURE_RANGE)
+        self.air_quality = _walk(self.rng, q, CABIN_AIR_QUALITY_WALK, *CABIN_AIR_QUALITY_RANGE)
         # The bottle has a generator of its own, so the readings drawn before v1.39 are the same readings.
         self.oxygen_psi = _walk(self.oxygen_rng, self.oxygen_psi, OXYGEN_WALK, *OXYGEN_RANGE)
         self.epoch = self.epoch % 255 + 1
