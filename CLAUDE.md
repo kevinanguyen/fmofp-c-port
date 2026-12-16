@@ -123,6 +123,10 @@ person may continue it in their next session; when it is green it is rebased ont
   told. Next: B5 and B6.
 - **2026-12-15 (later): finishing plan B5 done, no ICD change (still v1.37)**: a software data load applies every component it
   names, and each periodic test stores only its own results (`pbit_comm_stored` reads 3, was 5). Kevin still has not been told. Next: B6.
+- **2026-12-15 (later): finishing plan B6 done, no ICD change (still v1.37). Group B is complete.** The four display faults are
+  repaired from the port's side (`fmofp_display/display_repairs.py`): the MFD's ENGINE page is in the menu, the terrain page's health
+  is NORMAL not the clearance level, the TSD's metrics panel is no longer flooded red, the PFD's Mach number is beside the speed box.
+  **Kevin still has not been told group B was done.** Next: group C, one item at a time.
 - **Branch** `port/cpp` on `origin` = github.com/kevinanguyen/fmofp-c-port (renamed from
   `fmofp` on 2026-11-04; the old URL redirects, new clones use the new name). HEAD: see
   `git log -1`. Last milestone: `c78d4af` unit 28 scenario engine + debug CLI, ICD v1.23 (2026-11-10, section 7; CI run
@@ -4094,6 +4098,20 @@ done before this file existed are condensed from the private session notes.
 - *Not done*: nothing feeds real readings to the fitness check (still open from B3).
 - *Tests*: avionics gtests and oracle pass; the gate is run before the push, see the commit.
 
+### 2026-12-15 - finishing plan B6: four display faults repaired from the port's side - no ICD change - by Alee's agent
+- *What*: `fmofp_display/display_repairs.py` (new). (1) The MFD's ENGINE page is added to `pages` after SYSTEMS and dispatched from
+  `draw_page_content`. (2) `_read_tfr_clearance` returns NORMAL (or UNKNOWN) as the health, not the clearance level. (3) The TSD's
+  `_draw_metrics` runs with no brush. (4) The PFD's `draw_airspeed_tape` gets a painter wrapper that moves the `M0.710` text to the
+  right of the speed box. The frozen display files are not edited; the MFD repairs are set on `BusMultiFunctionDisplay` itself (the
+  render tests expect that class directly over the frozen one), the TSD and PFD get subclasses in the window factories.
+- *How*: the Mach position was found by grabbing the PFD (offscreen: glyph boxes, layout visible) before and after. The existing
+  render test that asserted the terrain page's health `CAUTION` (the fault) now asserts NORMAL. `test_display_repairs.py` (5 tests):
+  the ENGINE menu item and click, the health mapping, the TSD's pixel with the red brush left set (frozen red, repaired not), the
+  Mach rectangle beside the box on the real frozen draw, the painter wrapper alone.
+- *Not done*: the MFD ENGINE page shows engine 1 only (the feed's engine data is engine 1); the holographic MFD and PFD (MODERN
+  theme) are untouched; a picture of the MFD ENGINE page was not taken.
+- *Tests*: the display tests pass; the gate is run before the push, see the commit.
+
 ---
 
 ## 8. Decisions (append-only: date, who, what, why)
@@ -4487,6 +4505,10 @@ done before this file existed are condensed from the private session notes.
 
 - 2026-12-15, Alee ("Start B5"), design by Alee's agent (either human may change it): a data load applies every component the file
   names; a periodic test stores only its own results. Kevin has not been told.
+
+- 2026-12-15, Alee ("Start B6"), design by Alee's agent (either human may change it): the display faults are repaired in subclasses and
+  a painter wrapper in `fmofp_display`, never in the frozen display files; the terrain page's health is NORMAL whenever a clearance is
+  reported; the Mach number moves beside the speed box. Kevin has not been told.
 
 ---
 

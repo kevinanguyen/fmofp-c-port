@@ -270,7 +270,7 @@ class DisplayWindowsTest(unittest.TestCase):
             self.assertEqual(100, len(mfd.radar_data.tfr_data))
             clearance_m, level = mfd._read_tfr_clearance()
             self.assertAlmostEqual(600.0 * 0.3048, clearance_m)
-            self.assertEqual("CAUTION", level)
+            self.assertEqual("NORMAL", level, "the terrain page's health is the radar's (CAUTION is the clearance's level)")
 
             # The targeting picture: standby until the radar reports, then its tracks in the display's vocabulary.
             mfd.current_radar_type = kinds.TARGETING

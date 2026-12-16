@@ -29,7 +29,7 @@ sections 2 (faults kept) and 12 (backlog), and the code.
 | B3 | ~~Fitness check is an equality: 99 % load reads OK~~ **Done 2026-12-15**: at or above a threshold grades; the placeholder memory reading is 70 | 0.25 |
 | B4 | ~~Infrared and LIDAR points: LIDAR has no bearing and never merges with a track~~ **Done 2026-12-15**: a LIDAR point's bearing is its azimuth, so it merges by bearing like the others | 0.25 |
 | B5 | ~~A software data load records one of its three components; the periodic test stores results twice~~ **Done 2026-12-15**: a load applies every component it names; each periodic test stores only its own results | 0.25 |
-| B6 | Display faults: MFD ENGINE page unreachable, terrain page shows "CLEAR" as health in red, TSD panel floods red, Mach overlaps the speed tape (repaired from the port's side; the frozen files stay) | 1 |
+| B6 | ~~Display faults: MFD ENGINE page unreachable, terrain page shows "CLEAR" as health in red, TSD panel floods red, Mach overlaps the speed tape~~ **Done 2026-12-15**: repaired from the port's side in `fmofp_display/display_repairs.py`; the frozen files stay | 1 |
 
 ## C. Functions that are missing
 

@@ -120,5 +120,7 @@ def bus_mfd_class(base):
             painter.restore()
 
     BusMultiFunctionDisplay.draw_nav_page = rebuilt["draw_nav_page"]
+    from fmofp_display.display_repairs import apply_mfd_repairs
+    apply_mfd_repairs(BusMultiFunctionDisplay, base)  # the ENGINE page and the terrain page's health (B6)
     _classes[base] = BusMultiFunctionDisplay
     return BusMultiFunctionDisplay

@@ -409,7 +409,8 @@ def make_pfd(feed):
     import FMOFP.Interfaces.userInterface.displays.pfd as pfd_module
     pfd_module.get_flightManagementSystem = lambda: feed
     pfd_module.get_fms_control = lambda: feed
-    pfd = pfd_module.PrimaryFlightDisplay()
+    from fmofp_display.display_repairs import bus_pfd_class
+    pfd = bus_pfd_class(pfd_module.PrimaryFlightDisplay)()
     pfd.start()
     return pfd
 
@@ -872,7 +873,8 @@ def make_tsd(systems_feed):
     bootstrap()
     install_system_sources(systems_feed)
     import FMOFP.Interfaces.userInterface.displays.tsd as tsd_module
-    tsd = tsd_module.TacticalSituationDisplay()
+    from fmofp_display.display_repairs import bus_tsd_class
+    tsd = bus_tsd_class(tsd_module.TacticalSituationDisplay)()
     tsd.start()
     return tsd
 
