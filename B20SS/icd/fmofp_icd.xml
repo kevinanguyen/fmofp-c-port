@@ -8,7 +8,7 @@
   bits="11-8" means (word >> 8) & 0xF. A field may span two consecutive words
   (word="3-4" bits="31-0", most significant word first) for one 32-bit value.
 -->
-<icd name="FMOFP MIL-STD-1553B Bus ICD" version_major="1" version_minor="42" status="DRAFT" date="2026-12-16">
+<icd name="FMOFP MIL-STD-1553B Bus ICD" version_major="1" version_minor="43" status="DRAFT" date="2026-12-16">
   <revision version="1.0-draft" date="2026-10-04" owner="Alee (TubAleeLo)" author="Claude, for Kevin Nguyen">First draft, derived from FMOFP/rtAddressConfig.xml and FMOFP/MIL_STD_1553B/message_schemas.py.</revision>
   <revision version="1.0-draft.2" date="2026-10-10" owner="Alee (TubAleeLo)" author="Claude, for Kevin Nguyen">Alee's answers 1-3: display addresses accepted; BIT merged into avionics (RT 1), FM fitness and SW configuration folded in as well; bus controller confirmed as its own process. RT 24-26 freed.</revision>
   <revision version="1.0-draft.3" date="2026-10-10" owner="Alee (TubAleeLo)" author="Claude, for Kevin Nguyen">Alee's answers 4-10: UDP transport accepted; legacy WEATHER mode dropped as unnecessary; every TBD value defined from the code that uses it; heading and yaw are true. Command parameters nothing consumed were removed.</revision>
@@ -28,6 +28,7 @@
     <revision version="1.36-draft" date="2026-12-14" owner="Kevin Nguyen" author="Claude, for Alee">The flight surfaces in the loop: FCS_SURFACE_STATUS to the surfaces terminal (21/11) with ailerons_steered and elevator_steered, FSF_POSITIONS to the plant (27/24).</revision>
     <revision version="1.37-draft" date="2026-12-14" owner="Kevin Nguyen" author="Claude, for Alee">The gear moves and is sensed: PLANT_GEAR_CMD (27/25), AFR_STATUS.gear_position.</revision>
     <revision version="1.42-draft" date="2026-12-16" owner="Kevin Nguyen" author="Claude, for Alee">The last displays of finishing plan C4: PFD_AUTOPILOT (11/12), the MSN_BRIEF block and its relay TSD_MSN_BRIEF, the FDM_RECORDS block and FDM_CMD DUMP.</revision>
+    <revision version="1.43-draft" date="2026-12-16" owner="Kevin Nguyen" author="Claude, for Alee">The known product limits: MSN_STATUS steer_course (turn anticipation and leg intercept).</revision>
     <revision version="1.41-draft" date="2026-12-16" owner="Kevin Nguyen" author="Claude, for Alee">Wind: the sensed flight state carries the ground speed and the ground track (PLANT_SENSORS, BCAST_PLANT_SENSORS).</revision>
     <revision version="1.40-draft" date="2026-12-16" owner="Kevin Nguyen" author="Claude, for Alee">The ECS regulates the cabin and the airframe judges limits: PLANT_ECS_CMD (27/26), ECS_STATUS efforts and limit bits, AFR_STATUS limit bits.</revision>
     <revision version="1.39-draft" date="2026-12-15" owner="Kevin Nguyen" author="Claude, for Alee">A third hydraulic system and the oxygen bottle: PLANT_HYDRAULICS and HYD_STATUS utility_psi, PLANT_CABIN and ECS_STATUS oxygen_psi.</revision>
@@ -1536,7 +1537,7 @@
     </message>
 
     <!-- ===== v1.16: the mission computer (RT 6), the communications terminal (RT 2) and the RF environment in the plant ===== -->
-    <message id="MSN_STATUS" rt="6" sa="10" dir="T" words="9" rate="5" title="Mission computer status">
+    <message id="MSN_STATUS" rt="6" sa="10" dir="T" words="10" rate="5" title="Mission computer status">
       <doc>The terminal's state and command handling as the other subsystems report them, plus what missionService.get_data() summarised: the phase (MissionControl), the route's progress (RouteManager.get_nav_data: the active waypoint's index, the distance and bearing to it), and the counts of waypoints, active targets and units by affiliation. The plan itself is the MSN_PLAN block. mission_cmd_status is the outcome of the last MSN_CMD.</doc>
       <field name="state" word="0" bits="15-12" type="enum" enum="terminal_state"/>
       <field name="spare_0" word="0" bits="11-8" type="spare"/>
@@ -1566,6 +1567,7 @@
       <field name="last_brief_cmd_seq" word="7" bits="15-8" type="uint" doc="cmd_seq of the last MSN_BRIEF_CMD processed"/>
       <field name="nav_range" word="7" bits="7-0" type="uint" units="nm" doc="The navigation display's range scale (v1.31), one of 10, 20, 40, 80, 160 nm: the smallest that holds the distance to the next waypoint (160 beyond it); 40 when no waypoint lies ahead; 0 = no scale vouched for (the mission computer is not running), and the display then draws no range ring"/>
       <field name="altitude_to_next" word="8" bits="15-0" type="uint" lsb="1" units="ft" min="0" max="65535" doc="The active waypoint's altitude for the autopilot to fly (v1.35); 0 = none to fly: no active waypoint, a waypoint without an altitude, or a target's own waypoint"/>
+      <field name="steer_course" word="9" bits="15-0" type="uint" lsb="360/65536" units="deg" min="0" max="359.9945" doc="The course the autopilot flies when it follows the route (v1.43), true: it closes on the leg to the active waypoint (up to 45 deg of intercept); the bearing to the waypoint when no leg is being flown or the waypoint is close; 0 without one"/>
     </message>
     <message id="MSN_MODE_CMD" rt="6" sa="10" dir="R" words="1" rate="aperiodic" title="Mission computer mode command">
       <field name="requested_state" word="0" bits="15-12" type="enum" enum="terminal_state"/>
@@ -1627,7 +1629,7 @@
     <message id="PFD_AUTOPILOT" rt="11" sa="12" dir="R" layout_of="FMS_NAV_UPDATE_STATUS" rate="5" title="Autopilot targets as received by the primary flight display">
       <doc>FMS_NAV_UPDATE_STATUS relayed (v1.42): the PFD marks the engaged targets as bugs on its tapes and heading strip.</doc>
     </message>
-    <message id="BCAST_MSN_STATUS" rt="31" sa="28" dir="R" words="9" rate="5" title="Mission status, broadcast to the displays" layout_of="MSN_STATUS" listeners="9 12 13 16">
+    <message id="BCAST_MSN_STATUS" rt="31" sa="28" dir="R" words="10" rate="5" title="Mission status, broadcast to the displays" layout_of="MSN_STATUS" listeners="9 12 13 16">
       <doc>The MFD's mission page header and route progress, the TSD's route (v1.16). Subaddress 28 carried the energy maneuverability until v1.15.</doc>
     </message>
     <message id="COM_STATUS" rt="2" sa="10" dir="T" words="3" rate="1" title="Communications status">

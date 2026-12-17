@@ -183,8 +183,14 @@ void RouteManager::update_position(double lat, double lon, double alt_ft, double
     if (active_ < count_) {
         const Waypoint& wp = waypoints_[active_];
         const bool abeam = pass_abeam && passed_abeam(wp);
-        if (abeam || haversine_nm(lat, lon, wp.lat, wp.lon) < kReachedNm) {
+        const double reached = pass_abeam ? std::max(kReachedNm, turn_lead_nm(wp)) : kReachedNm;
+        if (abeam || haversine_nm(lat, lon, wp.lat, wp.lon) < reached) {
             active_ = std::min(active_ + 1, count_);
+            if (pass_abeam && active_ < count_) {  // the next leg is the planned one, waypoint to waypoint
+                leg_lat_ = wp.lat;
+                leg_lon_ = wp.lon;
+                leg_id_ = waypoints_[active_].id;
+            }
         }
     }
     if (!pass_abeam) {
@@ -207,6 +213,46 @@ bool RouteManager::passed_abeam(const Waypoint& wp) noexcept {
     const double leg_north = wp.lat - leg_lat_;
     const bool past = east * leg_east + north * leg_north > 0.0;
     return past && haversine_nm(lat_, lon_, wp.lat, wp.lon) < turn_radius_nm(groundspeed_kt_);
+}
+
+double RouteManager::turn_lead_nm(const Waypoint& wp) const noexcept {
+    if (wp.fly_over || leg_id_ != wp.id || active_ + 1 >= count_) {
+        return 0.0;
+    }
+    const Waypoint& next = waypoints_[active_ + 1];
+    const double change = std::fabs(std::remainder(
+        bearing_deg(wp.lat, wp.lon, next.lat, next.lon) - bearing_deg(leg_lat_, leg_lon_, wp.lat, wp.lon), 360.0));
+    return turn_radius_nm(groundspeed_kt_) * std::tan(radians(std::min(change, kMaxTurnAnticipatedDeg) / 2.0));
+}
+
+double RouteManager::steer_course_deg() const noexcept {
+    if (active_ >= count_) {
+        return 0.0;
+    }
+    const Waypoint& wp = waypoints_[active_];
+    if (leg_id_ != wp.id) {
+        return bearing_to_next_deg();
+    }
+    // Flat offsets in nm from the start of the leg.
+    constexpr double kNmPerDegree = kEarthRadiusNm * 3.14159265358979323846 / 180.0;
+    const double scale = std::cos(radians(wp.lat)) * kNmPerDegree;
+    const double leg_east = std::remainder(wp.lon - leg_lon_, 360.0) * scale;
+    const double leg_north = (wp.lat - leg_lat_) * kNmPerDegree;
+    const double length = std::hypot(leg_east, leg_north);
+    if (length <= kReachedNm) {
+        return bearing_to_next_deg();
+    }
+    const double east = std::remainder(lon_ - leg_lon_, 360.0) * scale;
+    const double north = (lat_ - leg_lat_) * kNmPerDegree;
+    const double along = (east * leg_east + north * leg_north) / length;
+    const double right = (east * leg_north - north * leg_east) / length;  // positive: right of the leg
+    if (length - along <= std::fabs(right)) {  // too close to intercept: straight at the waypoint
+        return bearing_to_next_deg();
+    }
+    const double intercept = std::min(degrees(std::atan(std::fabs(right) / turn_radius_nm(groundspeed_kt_))),
+                                      kMaxInterceptDeg);
+    const double course = bearing_deg(leg_lat_, leg_lon_, wp.lat, wp.lon) + (right > 0.0 ? -intercept : intercept);
+    return std::fmod(course + 360.0, 360.0);
 }
 
 std::uint8_t RouteManager::insert_target(const Name& name, double lat, double lon, double alt_ft) noexcept {
@@ -982,6 +1028,7 @@ void MissionComputer::fill_status() noexcept {
     status_.phase = phase_;
     status_.mission_cmd_status = cmd_status_;
     status_.position_valid = position_valid_;
+    status_.steer_course = route_.steer_course_deg();
     status_.route_active = route_.has_next();
     status_.waypoint_count = static_cast<std::uint8_t>(route_.count());
     status_.active_index = static_cast<std::uint8_t>(route_.active_index());

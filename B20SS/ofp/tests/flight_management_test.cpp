@@ -797,7 +797,7 @@ TEST(FlightManagement, TheRouteIsFollowedUntilItEndsOrIsTakenOver) {
     fmofp::icd::BcastMsnStatus msn{};
     msn.payload.route_active = true;
     msn.payload.position_valid = true;
-    msn.payload.bearing_to_next = 90.0;
+    msn.payload.steer_course = 90.0;
     msn.payload.altitude_to_next = 24000.0;
 
     fmofp::icd::FmsNavUpdateCmd c{};
@@ -820,7 +820,7 @@ TEST(FlightManagement, TheRouteIsFollowedUntilItEndsOrIsTakenOver) {
     EXPECT_TRUE(fm.nav_update_status().route_engaged);
     EXPECT_TRUE(fm.nav_update_status().heading_engaged);
     EXPECT_TRUE(fm.nav_update_status().altitude_engaged);
-    msn.payload.bearing_to_next = 135.0;
+    msn.payload.steer_course = 135.0;
     msn.payload.altitude_to_next = 26000.0;
     fm.step(&s, nullptr, nullptr, 2, &msn);
     EXPECT_DOUBLE_EQ(135.0, fm.nav_update_status().heading);
@@ -832,7 +832,7 @@ TEST(FlightManagement, TheRouteIsFollowedUntilItEndsOrIsTakenOver) {
     c.altitude_present = true;
     c.altitude = 15000.0;
     fm.command_nav_update(c);
-    msn.payload.bearing_to_next = 180.0;
+    msn.payload.steer_course = 180.0;
     fm.step(&s, nullptr, nullptr, 3, &msn);
     EXPECT_TRUE(fm.nav_update_status().route_engaged);
     EXPECT_DOUBLE_EQ(180.0, fm.nav_update_status().heading);
@@ -840,7 +840,7 @@ TEST(FlightManagement, TheRouteIsFollowedUntilItEndsOrIsTakenOver) {
 
     // The route flown to its end: the last heading and altitude are held.
     msn.payload.route_active = false;
-    msn.payload.bearing_to_next = 0.0;
+    msn.payload.steer_course = 0.0;
     fm.step(&s, nullptr, nullptr, 4, &msn);
     EXPECT_FALSE(fm.nav_update_status().route_engaged);
     EXPECT_TRUE(fm.nav_update_status().heading_engaged);
@@ -866,7 +866,7 @@ TEST(FlightManagement, AHeadingOrARollEndsTheRouteAndDisengageStopsIt) {
     fmofp::icd::BcastMsnStatus msn{};
     msn.payload.route_active = true;
     msn.payload.position_valid = true;
-    msn.payload.bearing_to_next = 90.0;
+    msn.payload.steer_course = 90.0;
     fm.step(&s, nullptr, nullptr, 1, &msn);
     std::uint8_t seq = 0;
     const auto engage = [&fm, &seq]() {

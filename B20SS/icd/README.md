@@ -142,6 +142,8 @@ FRIENDLY branch (which the Python could never reach) works. No message, relay or
 
 **v1.42** gives a display to the data that had none (finishing plan C4). `PFD_AUTOPILOT` (11/12) relays the autopilot's targets to the PFD, which marks the engaged ones as bugs. The mission computer publishes the briefing's texts as the `MSN_BRIEF` block, relayed to the TSD (`TSD_MSN_BRIEF`; the MFD has only one free receive subaddress and a block needs two). `FDM_CMD DUMP` publishes the flight data recorder's ring as the `FDM_RECORDS` block, which the debug prompt's `fdr` collects. 173 message definitions, 63 relays.
 
+**v1.43** adds `MSN_STATUS.steer_course` (10 words): the mission computer's course along the route, which the FMS now takes for the autopilot's heading in place of `bearing_to_next` (still the displays' figure). While the route is followed a waypoint without `fly_over` is left early (turn radius times tan of half the course change, up to 90 degrees) and the course closes on the leg at up to 45 degrees. New behaviour: the Python had no autopilot.
+
 ## 2. Decisions this draft is built on
 
 | Decision | From | Effect in the ICD |
@@ -989,3 +991,4 @@ Done since v1: the C++ and Python code generators (`gen-cpp`, `gen-py`), the rel
 | 1.40-draft | 2026-12-16 | The ECS regulates the cabin (`PLANT_ECS_CMD`, efforts) and both the ECS and the airframe judge limits. |
 | 1.41-draft | 2026-12-16 | Wind: the sensed flight state carries the ground speed and the track; the plant's engines spool, burn afterburner fuel, and the loads draw power. |
 | 1.42-draft | 2026-12-16 | The autopilot's targets on the PFD, the briefing texts on the TSD, the flight data recorder's dump. |
+| 1.43-draft | 2026-12-16 | The known product limits: `MSN_STATUS.steer_course`, the course along the route (turn anticipation and leg intercept). |

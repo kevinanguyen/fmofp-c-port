@@ -109,10 +109,12 @@ fmofp> msg MSN_STATUS
 fmofp> do autopilot route=1 disengage=1
 ```
 
-It steers straight at the active waypoint and flies that waypoint's altitude (a waypoint with altitude 0, and the
+It flies the leg to the active waypoint, closing on it at up to 45 degrees when off it (straight at the waypoint
+when close, or when it has no leg yet), and flies that waypoint's altitude (a waypoint with altitude 0, and the
 waypoint a designated target inserts, leave the altitude alone). A waypoint is passed when the aircraft comes within
-0.5 nm of it, or passes abeam of it within its turn radius (about 5 nm at 450 kt), so it never circles one. There is no
-turn anticipation and no leg intercept.
+0.5 nm of it, or passes abeam of it within its turn radius (about 5 nm at 450 kt), so it never circles one. A waypoint
+added without `fly_over=1` is left early, so the turn ends on the next leg; scenario and target waypoints are flown
+over.
 
 `route=1` is refused when no waypoint lies ahead or the mission computer has no valid position. A `heading=`, or an
 attitude command in roll or yaw, ends route following; an `altitude=`, `vertical_speed=` or pitch command takes over the

@@ -12,7 +12,7 @@ from fmofp_bus.status import Status
 class GeneratedMessagesTest(unittest.TestCase):
     def test_version_and_table(self):
         self.assertEqual(1, m.ICD_MAJOR)
-        self.assertEqual(42, m.ICD_MINOR)
+        self.assertEqual(43, m.ICD_MINOR)
         self.assertEqual(63, len(m.RELAYS))
         self.assertEqual(("PLANT_SENSORS", "BCAST_PLANT_SENSORS", 27, 1, 31, 20, 13, 50, (5, 7, 9, 12, 20, 21)),
                          tuple(m.RELAYS[0]))

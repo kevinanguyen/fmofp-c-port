@@ -472,7 +472,7 @@ void FlightManagement::engage_attitude(const AttitudeRequest& request) noexcept 
 
 bool FlightManagement::route_available() const noexcept {
     return mission_fresh_ && mission_.route_active && mission_.position_valid &&
-           std::isfinite(mission_.bearing_to_next) && std::isfinite(mission_.altitude_to_next);
+           std::isfinite(mission_.steer_course) && std::isfinite(mission_.altitude_to_next);
 }
 
 void FlightManagement::follow_route() noexcept {
@@ -484,7 +484,7 @@ void FlightManagement::follow_route() noexcept {
         route_altitude_ = false;
         return;
     }
-    targets_.heading_deg = std::fmod(mission_.bearing_to_next, 360.0);
+    targets_.heading_deg = std::fmod(mission_.steer_course, 360.0);
     nav_update_status_.heading_engaged = true;
     if (route_altitude_ && mission_.altitude_to_next > 0.0) {
         targets_.altitude_ft = std::min(mission_.altitude_to_next, 60000.0);

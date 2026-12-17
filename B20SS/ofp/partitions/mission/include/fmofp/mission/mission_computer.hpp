@@ -40,6 +40,11 @@ constexpr double kDeviationGain = 1.1;
 // While the autopilot follows the route (v1.35) a waypoint is also passed abeam, within the turn radius at this bank
 // (the flight control computer's limit): closer than that the aircraft cannot turn onto it.
 constexpr double kPassBankDeg = 30.0;
+// Turn anticipation and leg intercept (v1.43). A waypoint that is not fly-over is left early enough to roll onto the
+// next leg (the turn radius times tan(half the course change), the change counted up to 90 degrees), and the course
+// steered closes on the leg at up to kMaxInterceptDeg, one turn radius off the leg giving 45 degrees.
+constexpr double kMaxTurnAnticipatedDeg = 90.0;
+constexpr double kMaxInterceptDeg = 45.0;
 // missionControl.py MissionControl.optimise_route_for_threats: enemy units at or above this level.
 constexpr std::uint8_t kOptimiseMinThreatLevel = 2;
 // targeting.py
@@ -130,12 +135,16 @@ public:
     [[nodiscard]] std::size_t remaining() const noexcept { return count_ - active_; }
     [[nodiscard]] double distance_to_next_nm() const noexcept;  // 0 without a waypoint ahead
     [[nodiscard]] double bearing_to_next_deg() const noexcept;  // 0 without a waypoint ahead
+    // The course to steer along the route (see kMaxInterceptDeg); 0 without a waypoint ahead.
+    [[nodiscard]] double steer_course_deg() const noexcept;
     // The altitude the autopilot flies to the active waypoint; 0 without one, or for a target's own waypoint.
     [[nodiscard]] double altitude_to_next_ft() const noexcept;
 
 private:
     void compute_etes() noexcept;
     [[nodiscard]] bool passed_abeam(const Waypoint& wp) noexcept;
+    // How far before the active waypoint the turn onto the next leg starts; 0 where there is none to anticipate.
+    [[nodiscard]] double turn_lead_nm(const Waypoint& wp) const noexcept;
 
     std::array<Waypoint, kMaxWaypoints> waypoints_{};
     std::size_t count_{0};

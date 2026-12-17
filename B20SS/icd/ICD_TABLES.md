@@ -1,6 +1,6 @@
 # FMOFP 1553B ICD — tables
 
-> Generated from `fmofp_icd.xml` by `tools/icd_tool.py render`. **Do not edit by hand.** ICD version 1.42 (DRAFT, 2026-12-16). Conventions, timing and transport are in [README.md](README.md).
+> Generated from `fmofp_icd.xml` by `tools/icd_tool.py render`. **Do not edit by hand.** ICD version 1.43 (DRAFT, 2026-12-16). Conventions, timing and transport are in [README.md](README.md).
 
 ## Terminals
 
@@ -74,7 +74,7 @@ RT 31 is broadcast. Unused: 24, 25, 29, 30.
 | [`FCS_TERRAIN`](#fcs_terrain) | 5 | 16 | R | 8 | 10 | Terrain clearance as received by the flight control computer | DRAFT |
 | [`FCS_ATTITUDE_HOLD`](#fcs_attitude_hold) | 5 | 17 | R | 8 | 10 | Held attitude as received by the flight control computer | DRAFT |
 | [`MSN_MODE_CMD`](#msn_mode_cmd) | 6 | 10 | R | 1 | aperiodic | Mission computer mode command | DRAFT |
-| [`MSN_STATUS`](#msn_status) | 6 | 10 | T | 9 | 5 | Mission computer status | DRAFT |
+| [`MSN_STATUS`](#msn_status) | 6 | 10 | T | 10 | 5 | Mission computer status | DRAFT |
 | [`MSN_CMD`](#msn_cmd) | 6 | 11 | R | 13 | aperiodic | Mission command | DRAFT |
 | [`MSN_AUTOPILOT`](#msn_autopilot) | 6 | 12 | R | 6 | 5 | Autopilot targets as received by the mission computer | DRAFT |
 | [`MSN_BRIEF_CMD`](#msn_brief_cmd) | 6 | 14 | R | 17 | aperiodic | Mission briefing command | DRAFT |
@@ -211,7 +211,7 @@ RT 31 is broadcast. Unused: 24, 25, 29, 30.
 | [`BCAST_FMS_FLIGHT_DATA`](#bcast_fms_flight_data) | 31 | 25 | R | 25 | 10 | FMS flight data, broadcast | DRAFT |
 | [`BCAST_FMS_STATUS`](#bcast_fms_status) | 31 | 26 | R | 3 | 5 | FMS status, broadcast to the displays | DRAFT |
 | [`BCAST_FMS_ATTITUDE_STATUS`](#bcast_fms_attitude_status) | 31 | 27 | R | 8 | 10 | Attitude command status, broadcast to the displays | DRAFT |
-| [`BCAST_MSN_STATUS`](#bcast_msn_status) | 31 | 28 | R | 9 | 5 | Mission status, broadcast to the displays | DRAFT |
+| [`BCAST_MSN_STATUS`](#bcast_msn_status) | 31 | 28 | R | 10 | 5 | Mission status, broadcast to the displays | DRAFT |
 | [`TERM_CMD`](#term_cmd) | all | 29 | R | 1 | aperiodic | Terminal command | DRAFT |
 | [`TERM_STATUS`](#term_status) | all | 29 | T | 5 | 1 | Terminal status | DRAFT |
 
@@ -306,7 +306,7 @@ A relay between two block streams forwards the descriptor and each segment the s
 | [`RDR_SAR_IMAGE`](#rdr_sar_image) | `MFD_RDR_SAR_IMAGE` | block: 4 + 32 per frame | 25 |
 | [`PLANT_RF`](#plant_rf) | [`COM_RF`](#com_rf) | 7 | 1 |
 | [`COM_LINK_STATUS`](#com_link_status) | [`MFD_COM_LINK_STATUS`](#mfd_com_link_status) | 11 | 1 |
-| [`MSN_STATUS`](#msn_status) | [`BCAST_MSN_STATUS`](#bcast_msn_status) (broadcast, heard by RT 9, 12, 13, 16) | 9 | 5 |
+| [`MSN_STATUS`](#msn_status) | [`BCAST_MSN_STATUS`](#bcast_msn_status) (broadcast, heard by RT 9, 12, 13, 16) | 10 | 5 |
 | [`MSN_PLAN`](#msn_plan) | `BCAST_MSN_PLAN` (broadcast, heard by RT 13, 16) | block: 4 + 32 per frame | 10 |
 | [`PLANT_ESM`](#plant_esm) | [`DEF_ESM`](#def_esm) | 26 | 5 |
 | [`DEF_STATUS`](#def_status) | [`EICAS_DEF_STATUS`](#eicas_def_status) | 6 | 5 |
@@ -2778,7 +2778,7 @@ The tanks of fuelControl.FuelManagementSystem.setup_aircraft (Main Left and Main
 
 ### MSN_STATUS
 
-**Mission computer status** — RT 6 · SA 10 · transmit (terminal to bus) · 9 words · 5 Hz
+**Mission computer status** — RT 6 · SA 10 · transmit (terminal to bus) · 10 words · 5 Hz
 
 The terminal's state and command handling as the other subsystems report them, plus what missionService.get_data() summarised: the phase (MissionControl), the route's progress (RouteManager.get_nav_data: the active waypoint's index, the distance and bearing to it), and the counts of waypoints, active targets and units by affiliation. The plan itself is the MSN_PLAN block. mission_cmd_status is the outcome of the last MSN_CMD.
 
@@ -2812,6 +2812,7 @@ The terminal's state and command handling as the other subsystems report them, p
 | 7 | 15-8 | `last_brief_cmd_seq` | uint | raw counts | cmd_seq of the last MSN_BRIEF_CMD processed |
 | 7 | 7-0 | `nav_range` | uint | raw counts | The navigation display's range scale (v1.31), one of 10, 20, 40, 80, 160 nm: the smallest that holds the distance to the next waypoint (160 beyond it); 40 when no waypoint lies ahead; 0 = no scale vouched for (the mission computer is not running), and the display then draws no range ring |
 | 8 | 15-0 | `altitude_to_next` | uint | LSB 1 ft, range 0 to 65535 | The active waypoint's altitude for the autopilot to fly (v1.35); 0 = none to fly: no active waypoint, a waypoint without an altitude, or a target's own waypoint |
+| 9 | 15-0 | `steer_course` | uint | LSB 360/65536 deg, range 0 to 359.9945 | The course the autopilot flies when it follows the route (v1.43), true: it closes on the leg to the active waypoint (up to 45 deg of intercept); the bearing to the waypoint when no leg is being flown or the waypoint is close; 0 without one |
 
 ### MSN_MODE_CMD
 
@@ -2902,7 +2903,7 @@ Same layout as [`FMS_NAV_UPDATE_STATUS`](#fms_nav_update_status).
 
 ### BCAST_MSN_STATUS
 
-**Mission status, broadcast to the displays** — RT 31 · SA 28 · receive (bus to terminal) · 9 words · 5 Hz
+**Mission status, broadcast to the displays** — RT 31 · SA 28 · receive (bus to terminal) · 10 words · 5 Hz
 
 The MFD's mission page header and route progress, the TSD's route (v1.16). Subaddress 28 carried the energy maneuverability until v1.15.
 

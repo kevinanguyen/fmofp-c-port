@@ -582,6 +582,45 @@ TEST(MissionRoute, AWaypointBehindOrFarAbeamIsNotPassed) {
     EXPECT_EQ(1U, r.active_index());
 }
 
+TEST(MissionRoute, AFollowedRouteTurnsEarlyOntoTheNextLegUnlessTheWaypointIsFlyOver) {
+    // North to WP1 at 1 degree, then east: a 90 degree turn, so the lead is one turn radius.
+    const double lead = fmofp::mission::turn_radius_nm(450.0) / 60.04;  // degrees
+    fmofp::mission::RouteManager by;
+    fmofp::mission::RouteManager over;
+    for (auto* r : {&by, &over}) {
+        r->init();
+        const bool fly_over = r == &over;
+        ASSERT_NE(0, r->add(fmofp::mission::make_name("WP1"), 1.0, 0.0, 0.0, fmofp::icd::WaypointType::NAV, fly_over));
+        ASSERT_NE(0, r->add(fmofp::mission::make_name("WP2"), 1.0, 1.0, 0.0, fmofp::icd::WaypointType::NAV, fly_over));
+        r->update_position(0.5, 0.0, 20000.0, 450.0, true);
+        r->update_position(1.0 - lead * 1.1, 0.0, 20000.0, 450.0, true);
+        EXPECT_EQ(0U, r->active_index());
+        r->update_position(1.0 - lead * 0.9, 0.0, 20000.0, 450.0, true);
+    }
+    EXPECT_EQ(1U, by.active_index());
+    EXPECT_EQ(0U, over.active_index());
+    // Short of the new leg (south of it), the course steered turns east and a little north of the leg's.
+    EXPECT_GT(by.steer_course_deg(), 45.0 - 1.0);
+    EXPECT_LT(by.steer_course_deg(), 90.0);
+}
+
+TEST(MissionRoute, TheCourseSteeredClosesOnTheLeg) {
+    fmofp::mission::RouteManager r;
+    r.init();
+    ASSERT_NE(0, r.add(fmofp::mission::make_name("WP1"), 1.0, 0.0, 0.0, fmofp::icd::WaypointType::NAV, true));
+    r.update_position(0.2, 0.0, 20000.0, 450.0, true);  // the leg starts here, due south
+    EXPECT_NEAR(0.0, std::remainder(r.steer_course_deg(), 360.0), 1e-9);
+    const double radius = fmofp::mission::turn_radius_nm(450.0) / 60.04;
+    r.update_position(0.4, radius, 20000.0, 450.0, true);  // one turn radius right of it
+    EXPECT_NEAR(315.0, r.steer_course_deg(), 0.5);
+    r.update_position(0.4, -radius, 20000.0, 450.0, true);
+    EXPECT_NEAR(45.0, r.steer_course_deg(), 0.5);
+    r.update_position(0.99, radius, 20000.0, 450.0, true);  // too close to intercept
+    EXPECT_DOUBLE_EQ(r.bearing_to_next_deg(), r.steer_course_deg());
+    r.update_position(0.4, radius, 20000.0, 450.0);  // only watched: no leg
+    EXPECT_DOUBLE_EQ(r.bearing_to_next_deg(), r.steer_course_deg());
+}
+
 TEST(MissionComputerTest, TheStatusGivesTheNextWaypointsAltitudeAndHearsTheAutopilot) {
     MissionComputer mc;
     ASSERT_EQ(fmofp::Status::kOk, mc.init());
