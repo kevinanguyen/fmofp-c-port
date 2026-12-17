@@ -4175,6 +4175,12 @@ done before this file existed are condensed from the private session notes.
   program, `claude` (flat at 88 MB, so no leak hid in this hour). Fixed; no second hour was flown.
 - *Not done*: D3 is Kevin's and Derek's; D4 is not started.
 
+### 2026-12-16 - CI's lint red since the C4 displays: the prompt's `fdr` errors - by Alee's agent
+- *What*: `cmd_fdr` raised `CliError`, which does not exist, so a bad argument, a view with no blocks or a dump that
+  never arrived ended the prompt with a NameError. It raises ValueError like the other commands. CI's ruff step found
+  it (red from `1d67654`); the gate does not run ruff, and CI was not read after that push.
+- *Lesson*: read CI after a push before calling work done; a test of a command's success is not a test of its errors.
+
 ---
 
 ## 8. Decisions (append-only: date, who, what, why)

@@ -220,9 +220,9 @@ class DebugCli:
         try:
             count = int(args[0]) if args else 10
         except ValueError:
-            raise CliError("usage: fdr [N]") from None
+            raise ValueError("usage: fdr [N]") from None
         if not hasattr(self.view, "blocks"):
-            raise CliError("this view collects no blocks")
+            raise ValueError("this view collects no blocks")
         before = self.view.blocks.get(b.FdmRecords)
         previous = None if before is None else before[0].dump_seq
         self.send_message(m.FdmCmd(command=FdmCommand.DUMP))
@@ -236,7 +236,7 @@ class DebugCli:
                     self.out(f"  t {r.frame / 50.0:9.1f} s  altitude {r.altitude:7.0f} ft  airspeed {r.airspeed:6.1f} kt")
                 return
             time.sleep(0.05)
-        raise CliError("no dump arrived: is the flight data recorder (RT 23) flying, and was a dump not just taken?")
+        raise ValueError("no dump arrived: is the flight data recorder (RT 23) flying, and was a dump not just taken?")
 
     def cmd_help(self, args):
         self.out(HELP)

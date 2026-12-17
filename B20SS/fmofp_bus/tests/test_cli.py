@@ -184,6 +184,13 @@ class DebugCliParsingTest(unittest.TestCase):
         self.cli.execute("msg NOPE")
         self.assertIn("unknown message 'NOPE'", self.lines[-1])
 
+    def test_fdr_says_what_is_wrong(self):
+        out = []
+        cli = DebugCli(self.view, FakeClient(), out=out.append)
+        cli.execute("fdr ten")
+        cli.execute("fdr")
+        self.assertEqual(["error: usage: fdr [N]", "error: this view collects no blocks"], out)
+
     def test_help_quit_and_unknown_commands(self):
         self.assertTrue(self.cli.execute(""))
         self.assertTrue(self.cli.execute("help"))

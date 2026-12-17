@@ -1,4 +1,4 @@
-# FMOFP 2.0.0 (not yet published)
+# FMOFP 2.0.0
 
 FMOFP is a training avionics simulation: a fictional military aircraft whose flight software runs as separate C++
 programs on a simulated MIL-STD-1553B bus, with Python cockpit displays. It is not certified and must not be used to
