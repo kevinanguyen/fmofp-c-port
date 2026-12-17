@@ -484,6 +484,7 @@ def bus_holographic_pfd_class():
             targets = self.flight_feed.autopilot_targets()  # the autopilot's engaged targets (v1.42)
             self.target_altitude = targets.get("altitude", self.altitude)
             self.target_airspeed = targets.get("airspeed", self.airspeed)
+            self.target_heading = targets.get("heading")  # None: no bug
             self.tactical_data.update(picture["tactical"])
             self.picture_valid = picture["valid"]
             self.update()
@@ -492,6 +493,33 @@ def bus_holographic_pfd_class():
         def set_mode(self, mode):
             """The bus's day, night and NVG modes: the holographic displays have none; the request is kept."""
             self.lighting_mode = mode
+
+        def heading_bug(self):
+            """(x, clamped) of the engaged heading's bug on the heading strip, or None."""
+            if self.target_heading is None:
+                return None
+            error = (self.target_heading - self.heading + 180.0) % 360.0 - 180.0
+            ticks = max(-3.0, min(3.0, error / 10.0))  # the strip shows 30 degrees each side, 10 a tick
+            spacing = min(self.width() / 16, 50) * 1.2
+            return self.width() / 2 + ticks * spacing, abs(error) > 30.0
+
+        def _draw_enhanced_heading_indicator(self, painter):
+            from PyQt6.QtCore import QPointF, Qt
+            from PyQt6.QtGui import QPolygonF
+            super()._draw_enhanced_heading_indicator(painter)
+            bug = self.heading_bug()
+            if bug is None:
+                return
+            x, _ = bug
+            y = self.height() / 10 + 16.0  # just under the heading box
+            color = self._theme_manager.get_color("target_tracking")
+            painter.save()
+            painter.setPen(color)
+            painter.setBrush(color)
+            painter.drawPolygon(QPolygonF([QPointF(x, y), QPointF(x - 6, y + 10), QPointF(x + 6, y + 10)]))
+            painter.drawText(QRectF(x - 25, y + 11, 50, 14), Qt.AlignmentFlag.AlignCenter,
+                             f"{int(self.target_heading) % 360:03d}")
+            painter.restore()
 
         def draw_flight_mode_indicator(self, painter):
             from PyQt6.QtCore import Qt

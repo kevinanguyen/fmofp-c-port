@@ -327,6 +327,15 @@ class ThemedWindowsTest(unittest.TestCase):
         self.assertEqual(window.pfd.altitude, window.pfd.target_altitude, "no autopilot bug at a fixed 30000 ft")
         self.assertEqual(65, window.pfd.tactical_data["fuel_state"])
         self.assertFalse(window.pfd._paint_error)
+        self.assertIsNone(window.pfd.heading_bug(), "no heading engaged")
+        center = window.pfd.width() / 2
+        for heading, side, clamped in ((285.0, 1, False), (265.0, -1, False), (95.0, -1, True)):
+            terminal.put(m.PfdAutopilot(payload=m.FmsNavUpdateStatus(heading_engaged=True, heading=heading)))
+            window.tick()
+            self.qt.processEvents()
+            x, at_end = window.pfd.heading_bug()
+            self.assertEqual((side, clamped), (1 if x > center else -1, at_end), heading)
+        self.assertFalse(window.pfd._paint_error)
         self.assertNotEqual(silent, live)
         window.timer.stop()
         window.close()

@@ -35,6 +35,7 @@ carry.
 - The mode line is the FMS's flight mode; the status corner says `FMS OK` or `NO FMS`.
 - The fuel state is the engine computer's total as a percent of the three tanks; `--` while it is silent.
 - The threat ring is the radar warning receiver's most urgent hostile contact, at its bearing relative to the nose.
+- An engaged heading is marked under the heading strip, at the strip's end when more than 30 degrees away.
 - The altitude and airspeed tapes show a bug at an engaged autopilot target; otherwise the bug sits, hidden, on the present value.
 - The bus's DAY/NIGHT/NVG command is kept but not applied: the holographic displays have no lighting modes.
 
