@@ -138,6 +138,8 @@ person may continue it in their next session; when it is green it is rebased ont
 - **2026-12-16: finishing plan D1 and D2 done** (tested machine and hour soak; manual brought up to groups A to C;
   `RELEASE_NOTES_2.0.0.md` drafted). **The GPL was dropped the same day** (Alee, section 8): the project is proprietary
   again, D3 is gone, and D4 (tag 2.0.0, hand it to the interns) waits only on Alee's word. No ICD change (next is still v1.43).
+- **2026-12-16: 2.0.0 is tagged** (`v2.0.0` on `b8949a5`, pushed, CI green). No GitHub release or archive is published.
+  The finishing plan is done. Open: PyQt6's licence for copies handed outside the organisation.
 - **Branch** `port/cpp` on `origin` = github.com/kevinanguyen/fmofp-c-port (renamed from
   `fmofp` on 2026-11-04; the old URL redirects, new clones use the new name). HEAD: see
   `git log -1`. Last milestone: `c78d4af` unit 28 scenario engine + debug CLI, ICD v1.23 (2026-11-10, section 7; CI run
@@ -4180,6 +4182,10 @@ done before this file existed are condensed from the private session notes.
   never arrived ended the prompt with a NameError. It raises ValueError like the other commands. CI's ruff step found
   it (red from `1d67654`); the gate does not run ruff, and CI was not read after that push.
 - *Lesson*: read CI after a push before calling work done; a test of a command's success is not a test of its errors.
+
+### 2026-12-16 - 2.0.0 tagged - by Alee's agent
+- *What*: D4, at Alee's "Tag 2.0.0": annotated tag `v2.0.0` on `b8949a5` after CI passed on it; a release archive
+  built from it on Alee's machine (`dist/`, not committed or published). `main` was not moved.
 
 ---
 
