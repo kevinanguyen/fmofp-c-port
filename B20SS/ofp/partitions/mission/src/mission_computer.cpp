@@ -1024,32 +1024,6 @@ void MissionComputer::command(const icd::MsnCmd& cmd) noexcept {
     fill_status();
 }
 
-void MissionComputer::fill_status() noexcept {
-    status_.phase = phase_;
-    status_.mission_cmd_status = cmd_status_;
-    status_.position_valid = position_valid_;
-    status_.steer_course = route_.steer_course_deg();
-    status_.route_active = route_.has_next();
-    status_.waypoint_count = static_cast<std::uint8_t>(route_.count());
-    status_.active_index = static_cast<std::uint8_t>(route_.active_index());
-    std::array<std::size_t, kMaxTargets> order{};
-    status_.target_count = static_cast<std::uint8_t>(targeting_.prioritised(order));
-    status_.friendly_units = static_cast<std::uint8_t>(oob_.friendly());
-    status_.enemy_units = static_cast<std::uint8_t>(oob_.enemy());
-    status_.neutral_units = static_cast<std::uint8_t>(oob_.neutral());
-    status_.distance_to_next = route_.distance_to_next_nm();
-    status_.bearing_to_next = route_.bearing_to_next_deg();
-    status_.altitude_to_next = route_.altitude_to_next_ft();
-    status_.objective_count = static_cast<std::uint8_t>(briefing_.objective_count());
-    status_.roe_count = static_cast<std::uint8_t>(briefing_.roe_count());
-    status_.intelligence_count = static_cast<std::uint8_t>(briefing_.intelligence_count());
-    status_.brief_cmd_status = brief_status_;
-    const bool running = status_.state == TerminalState::NORMAL || status_.state == TerminalState::DEGRADED;
-    // The navigation display's range scale (MSN_STATUS.nav_range). It is vouched for only while the
-    // mission computer is running; 0 tells the display that no scale is vouched for, and it draws no ring.
-    status_.nav_range = running ? nav_display_range(status_.route_active, status_.distance_to_next) : kNavRangeNone;
-}
-
 namespace {
 
 // Two characters a word, the first in the high byte, 0 padding (the packing of MSN_BRIEF_CMD).
@@ -1098,6 +1072,32 @@ void MissionComputer::fill_brief() noexcept {
         r.key_3 = packed_word(item.key, item.key_length, 3);
         put_text(r, item.value);
     }
+}
+
+void MissionComputer::fill_status() noexcept {
+    status_.phase = phase_;
+    status_.mission_cmd_status = cmd_status_;
+    status_.position_valid = position_valid_;
+    status_.steer_course = route_.steer_course_deg();
+    status_.route_active = route_.has_next();
+    status_.waypoint_count = static_cast<std::uint8_t>(route_.count());
+    status_.active_index = static_cast<std::uint8_t>(route_.active_index());
+    std::array<std::size_t, kMaxTargets> order{};
+    status_.target_count = static_cast<std::uint8_t>(targeting_.prioritised(order));
+    status_.friendly_units = static_cast<std::uint8_t>(oob_.friendly());
+    status_.enemy_units = static_cast<std::uint8_t>(oob_.enemy());
+    status_.neutral_units = static_cast<std::uint8_t>(oob_.neutral());
+    status_.distance_to_next = route_.distance_to_next_nm();
+    status_.bearing_to_next = route_.bearing_to_next_deg();
+    status_.altitude_to_next = route_.altitude_to_next_ft();
+    status_.objective_count = static_cast<std::uint8_t>(briefing_.objective_count());
+    status_.roe_count = static_cast<std::uint8_t>(briefing_.roe_count());
+    status_.intelligence_count = static_cast<std::uint8_t>(briefing_.intelligence_count());
+    status_.brief_cmd_status = brief_status_;
+    const bool running = status_.state == TerminalState::NORMAL || status_.state == TerminalState::DEGRADED;
+    // The navigation display's range scale (MSN_STATUS.nav_range). It is vouched for only while the
+    // mission computer is running; 0 tells the display that no scale is vouched for, and it draws no ring.
+    status_.nav_range = running ? nav_display_range(status_.route_active, status_.distance_to_next) : kNavRangeNone;
 }
 
 void MissionComputer::fill_plan() noexcept {
