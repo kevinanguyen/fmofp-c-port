@@ -53,8 +53,8 @@ Free: 24, 25 (the gate tests' stub terminals), 29, 30. The bus controller is `fm
 ## C. Timing
 
 A 20 ms minor frame, 50 to a one-second major frame; terminals step on the controller's synchronise mode code. Rates
-are 50, 25, 10, 5 and 1 Hz or aperiodic. The schedule's worst minor frame is 8784 us of the 10000 us budget (ICD
-v1.29, 25 terminals).
+are 50, 25, 10, 5 and 1 Hz or aperiodic. The schedule's worst minor frame is 8204 us of the 10000 us budget (ICD
+v1.42, 25 terminals).
 
 ## D. The prompt's shortcuts (`do`)
 

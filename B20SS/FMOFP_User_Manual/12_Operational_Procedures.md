@@ -23,6 +23,7 @@ and plays the scripted flight. Ctrl-C stops everything. `py FMOFP/Main.py` does 
 | `--no-events` | no scripted flight |
 | `--hold heading=0,speed=450` | plant quantities held (the default; `--hold ""` frees them) |
 | `--walk` | the plant's random walk instead of the flight dynamics |
+| `--restarts N` | how many times a partition that exits is started again (3; 0: stop the flight instead). A restarted partition has lost its state, and the run ends with exit code 1 |
 | `--seed N` | a repeatable sky, traffic and ground |
 | `--theme classic|modern|night` | the displays' theme (modern: the holographic PFD and MFD) |
 | `--mode day|night|nvg` | every display's lighting mode at 0.5 s |

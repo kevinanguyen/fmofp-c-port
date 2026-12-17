@@ -23,7 +23,7 @@ simulated; its flight software is written to the rules of avionics code (no dyna
 exceptions, every value carrying its validity) so that interns learn on code that looks like the real thing, but it
 has not been certified and must not be used to fly anything.
 
-### Current status (2026-11-22)
+### Current status (2026-12-16)
 
 - **The C++ port is complete.** Every unit of the conversion plan is done or deliberately struck (the HUD, which
   was an empty placeholder). The flight logic is C++17 in 18 partitions; the displays, the plant, the scenario
@@ -32,9 +32,15 @@ has not been certified and must not be used to fly anything.
   Python and the C++, the same outputs required. Where the port departs from the Python (a defect that made a
   function unusable, or new behaviour), the departure is recorded with its evidence in `B20SS/icd/README.md`,
   section 2.
-- **Known limitations** are listed in the ICD README's section 12 (the backlog) and in chapter 13: among them, the MFD's
-  holographic weather
-  page is not fed.
+- **Known limitations**, the ones an operator meets:
+  - the autopilot steers straight at a waypoint, with no turn anticipation or leg intercept;
+  - a released store has no effect on the world, and no spotlight point can be designated for the SAR;
+  - there is no HUD, no inertial system, no weapon system or fire control radar;
+  - the fitness check grades placeholder processor and memory readings;
+  - a generator held at zero shows GEN FAIL but never MAIN BUS LO;
+  - the holographic PFD has no heading bug.
+
+  The full backlog is the ICD README's section 12.
 
 ---
 
@@ -50,9 +56,8 @@ use.
 
 ## Contact Information
 
-- **Development Team Lead:** [Contact Information]
-- **Technical Lead:** [Technical Contact]
-- **Documentation Lead:** [Documentation Contact]
+The maintainers are TubAleeLo and kevinanguyen, through the repository at
+`github.com/kevinanguyen/fmofp-c-port`.
 
 ---
 
@@ -69,13 +74,19 @@ use.
 ## Version History
 
 ### FMOFP 2.0.0 (in preparation)
-**Date:** 2026-12-13. **Status:** the C++ port, ICD v1.32; being finished against this manual before its release.
+**Date:** 2026-12-16. **Status:** the C++ port, ICD v1.42; finished against this manual, not yet published.
 
 - The flight software is C++: 18 partitions and the bus controller on a simulated MIL-STD-1553B bus.
 - The old Python messaging stack and boot path are retired; `py FMOFP/Main.py` starts the demo.
 - Added since the port closed: the crew alerting computer, the stores management computer, the data recorder,
   display themes and the holographic PFD and MFD, the prompt's named commands and test suites, the plant's flight
   dynamics flown by the flight control computer, the radars following the mission phase, the mission briefing.
+- Added while finishing: the autopilot, attitude commands, maneuvers and route following fly the aircraft; the
+  flight surfaces and landing gear move; wind; IFF; cabin regulation and airframe limits; a third hydraulic system
+  and oxygen pressure; displays for the autopilot's targets, the briefing, the LRUs, the SAR's changes and the
+  holographic weather page; the flight data recorder's dump.
+- Repaired from the original: the SAR change detector, the AEWC radar's range equation, the fitness check, LIDAR
+  bearings, software data loads and four display faults.
 
 ### FMOFP 1.2.0
 **Date:** August 2026. **Status:** superseded by the port. The last single-process Python release.

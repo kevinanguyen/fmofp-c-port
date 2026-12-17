@@ -25,6 +25,8 @@ class SoakBookkeepingTest(unittest.TestCase):
     def test_programs_are_named_by_executable_or_module(self):
         self.assertEqual("fmofp_fms", soak.label(r'"C:\b\partitions\fmofp_fms.exe" --port-base 51000 --quiet'))
         self.assertEqual("fmofp_bc", soak.label("/b/bc/fmofp_bc --rt 1 --report"))
+        self.assertEqual("fmofp_nav", soak.label(r'"C:\my work\partitions\fmofp_nav.exe" --port-base 51000'))
+        self.assertEqual("fmofp_nav", soak.label(r"C:\my work\partitions\fmofp_nav.exe --port-base 51000"))
         self.assertEqual("fmofp_plant", soak.label("python -m fmofp_plant --port-base 51000"))
         self.assertEqual("fmofp_display mfd", soak.label("python.exe -m fmofp_display mfd --port-base 51000"))
         self.assertEqual("python helper",

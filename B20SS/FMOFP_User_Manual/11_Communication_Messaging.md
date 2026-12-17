@@ -16,7 +16,7 @@ C++ structs, encoders and decoders (`ofp/build/<preset>/icd/generated`) and the 
 
 | File | What it is |
 |---|---|
-| `icd/fmofp_icd.xml` | the source of truth (version 1.32 today) |
+| `icd/fmofp_icd.xml` | the source of truth (version 1.42 today) |
 | `icd/ICD_TABLES.md` | every message, field by field, generated |
 | `icd/README.md` | the conventions, every decision, every departure from the frozen Python (section 2), the backlog (section 12) |
 | `icd/tools/icd_tool.py` | `check`, `render`, `gen-py`, `gen-cpp` |
@@ -25,7 +25,7 @@ C++ structs, encoders and decoders (`ofp/build/<preset>/icd/generated`) and the 
 py icd/tools/icd_tool.py check
 ```
 
-prints the counts: 28 terminals, 168 message definitions, 24 block streams, 9 mode codes.
+prints the counts: 28 terminals, 173 message definitions, 27 block streams, 9 mode codes.
 
 ## 11.2 Words, messages and blocks
 
@@ -56,6 +56,10 @@ prints the counts: 28 terminals, 168 message definitions, 24 block streams, 9 mo
 | `port_base + 34` | the command port: a client queues a command (the controller numbers it if `cmd_seq` is 0 and answers with the frame and the number given), or asks for its own copy of the monitor stream (up to four clients, renewed every second) |
 
 The port base is 51000 unless `--port-base` says otherwise.
+
+The bus is on 127.0.0.1 only, and a terminal obeys frames only from the controller's port. The command port is open
+to any program on the machine unless `FMOFP_BUS_KEY` is set in the shell that starts the aircraft; a client's shell
+then needs the same value.
 
 ## 11.5 Tools that read the bus
 

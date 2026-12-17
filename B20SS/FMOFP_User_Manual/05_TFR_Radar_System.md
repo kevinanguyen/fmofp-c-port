@@ -64,4 +64,4 @@ From the mission: every configuring phase (INGRESS, OBJECTIVE, EGRESS, COMPLETE)
 |---|---|
 | Level stays NONE | `msg RDR_TFR_STATUS`: a mode other than NONE? Does the plant publish `PLANT_TERRAIN` (`status plant`)? |
 | PULL_UP stays on | the master level only rises while any advisory remains in the profile, and drops back to CLEAR when none does, as the Python's did |
-| The MFD's terrain page says "Health: CLEAR" in red | a known display quirk: the page passes the level as the health (ICD README section 12) |
+| The MFD's terrain page says "Health: UNKNOWN" | no clearance is reported: is the radar in a mode, and is `PLANT_TERRAIN` published? |

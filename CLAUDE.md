@@ -135,6 +135,9 @@ person may continue it in their next session; when it is green it is rebased ont
 - **2026-12-16 (later): finishing plan C3 done, ICD v1.41** (the plant flies in a wind and `PLANT_SENSORS` carries the ground speed and track; its engines spool up and burn afterburner fuel; its electrical loads follow what is switched on; 172 message definitions, 62 relays). **The next ICD change takes v1.42.** Next: C4.
 - **2026-12-16 (later): finishing plan C4 partly done, no ICD change (still v1.41)**: the MFD's SAR page boxes the significant change regions (the ship that moved is two boxes). The other five displays of C4 (holographic weather page, autopilot bugs on the PFD, mission briefing texts, LRU table, recorder dump) are not done. **The next ICD change takes v1.42.** Group C is otherwise complete.
 - **2026-12-16 (later): finishing plan C4 done, ICD v1.42; group C is complete** (PFD autopilot bugs, briefing texts on the TSD, holographic weather page, LRU panel under the EICAS, `fdr` recorder dump; 173 message definitions, 63 relays). **The next ICD change takes v1.43.** Kevin has not been told groups B and C were done. Next: group D, not started.
+- **2026-12-16: finishing plan D1 and D2 done** (tested machine and hour soak; manual brought up to groups A to C;
+  `RELEASE_NOTES_2.0.0.md` drafted). **D4 (tag and publish 2.0.0) waits on D3**, Kevin's and Derek's agreement to the
+  GPL, which nobody has asked them yet as far as this file knows. No ICD change (next is still v1.43).
 - **Branch** `port/cpp` on `origin` = github.com/kevinanguyen/fmofp-c-port (renamed from
   `fmofp` on 2026-11-04; the old URL redirects, new clones use the new name). HEAD: see
   `git log -1`. Last milestone: `c78d4af` unit 28 scenario engine + debug CLI, ICD v1.23 (2026-11-10, section 7; CI run
@@ -4162,6 +4165,16 @@ done before this file existed are condensed from the private session notes.
 - *Lessons*: `app.py` and `display_repairs.py` are LF while the other display files are CRLF, and `grep -c $'\r$'` under Git Bash does not tell them apart: count bytes in Python.
 - *Tests*: two gtests, `test_c4_displays_e2e.py`, feed, render and window tests; `verify.sh` OK (icd cpp py load release), Python 463 OK on both builds, ctest 5/5, cppcheck and clang-tidy clean; 115 scheduled messages, worst minor frame 8204 us. CI not checked. Meter unchanged, 37.5 / 37.5 = 100 %.
 
+### 2026-12-16 - finishing plan D1 and D2: the tested machine, the soak, the manual - by Alee's agent
+- *What*: D1: an hour's soak (180,000 frames, six scenario runs, no leak, about 720 MB peak) and the machine it flew on
+  in the manual. D2: the manual's stale statements after groups A to C corrected; the ICD README's finished backlog
+  items removed. Release notes drafted for D4.
+- *Numbers*: 2306 late frames of 180,000 (798 starting late, worst 78 ms) with the desktop in use; 17 of 15,000 in five
+  undisturbed minutes; the 2026-12-13 hour had 101. The difference is taken to be the desktop, not shown to be.
+- *Found*: `soak.label` split a program's path at a space, so on this checkout all the C++ programs were summed as one
+  program, `claude` (flat at 88 MB, so no leak hid in this hour). Fixed; no second hour was flown.
+- *Not done*: D3 is Kevin's and Derek's; D4 is not started.
+
 ---
 
 ## 8. Decisions (append-only: date, who, what, why)
@@ -4572,6 +4585,8 @@ done before this file existed are condensed from the private session notes.
 - 2026-12-16, Alee ("address C1-C5"), design by Alee's agent (either human may change it): of C4 only the SAR change regions were built, as boxes in the feed's PGM (white addition, black removal); the other five displays are left open and said so, because each needs a design of its own. Kevin has not been told.
 
 - 2026-12-16, Alee ("Do remaining C4"), design by Alee's agent (either human may change it): each of the five gets the smallest display that shows it: bugs on the PFD, a panel under the TSD and the EICAS, a prompt command for the recorder, the standard weather display on the holographic page. Kevin has not been told.
+- 2026-12-16, Alee ("Start group D"), design by Alee's agent (either human may change it): D1's specification is the
+  one machine the soak flew on, stated as tested and not as a proven minimum. Nothing is tagged or published until D3.
 
 ---
 

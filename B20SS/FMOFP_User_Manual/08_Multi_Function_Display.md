@@ -18,7 +18,11 @@ called) and `radar_feed.py`.
 | SYSTEMS | engine, fuel, GCAS alerts, envelope exceedances | `BCAST_ENG_*`, `BCAST_FCS_GCAS_ALERTS`, `BCAST_FCS_PERF_STATUS` |
 | COMMS | radio, satcom, data link | `MFD_COM_LINK_STATUS` (the comms terminal's status relayed) |
 | MISSION | route, targets, order of battle | `BCAST_MSN_STATUS`, the `BCAST_MSN_PLAN` block |
+| ENGINE | engine 1's readings | `BCAST_ENG_*` |
 | RADAR | the weather, targeting, terrain, SAR and AEWC pictures | the radars' broadcasts and their track and image blocks |
+
+On the SAR picture a box marks each significant change since the last image: white where something appeared, black
+where something left.
 
 The Navigation page's letters N, E, S and W come from the flight management computer, which works out where each
 cardinal point lies from the aircraft's heading: at heading 000 north is at the top of the circle, and the letters turn
@@ -31,7 +35,7 @@ distance to the next waypoint, or 40 NM with no route. While the mission compute
 page draws no ring and no label; the letters do not depend on it.
 
 The MFD commands nothing; the radar window is the radars' control panel. With `--theme modern` the holographic MFD
-replaces it (chapter 9). Known quirk: the MFD's ENGINE page is unreachable, as in the Python.
+replaces it (chapter 9).
 
 ## 8.2 EICAS, RT 14
 
@@ -57,8 +61,7 @@ forced faults marked; a unit a scenario declared reads `SCENARIO-n`.
 ## 8.3 Tactical Situation Display (TSD), RT 16
 
 `py -m fmofp_display tsd`. The route and its waypoints, the fused tracks with their class symbols, the radar warning
-receiver's contacts and threat ring, the order of battle, and the energy metrics panel (`TSD_FMS_ENERGY`). Known
-quirk: the metrics panel floods red while warning contacts are drawn (ICD README section 12).
+receiver's contacts and threat ring, the order of battle, and the energy metrics panel (`TSD_FMS_ENERGY`).
 
 Under the display, a panel prints the mission briefing's texts: objectives, rules of engagement and intelligence
 (`do objective`, `do roe`, `do intel` add them).

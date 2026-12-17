@@ -102,7 +102,11 @@ def label(command):
         return module
     if "multiprocessing" in command or "spawn_main" in command:
         return "python helper"
-    exe = re.split(r"[\\/]", parts[0])[-1] if parts else "?"  # either separator, whatever the host
+    # The program's path may hold spaces: take the quoted string, or everything up to ".exe".
+    quoted = re.match(r'\s*"([^"]+)"', command)
+    unquoted = re.match(r"\s*(.+?\.exe)(?=\s|$)", command, re.IGNORECASE)
+    program = quoted.group(1) if quoted else unquoted.group(1) if unquoted else parts[0] if parts else "?"
+    exe = re.split(r"[\\/]", program)[-1]  # either separator, whatever the host
     return exe[:-4] if exe.lower().endswith(".exe") else exe
 
 

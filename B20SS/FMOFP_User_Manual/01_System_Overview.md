@@ -65,7 +65,7 @@ in `B20SS/icd/README.md`, section 2.
   Each message has a subaddress within its terminal.
 - **The frame.** The controller runs 20 ms minor frames, 50 to a major frame (one second). Messages are scheduled at
   50, 25, 10, 5 or 1 Hz, or sent once (aperiodic: commands). The controller refuses a schedule whose busiest frame
-  would exceed 10 ms; today's worst frame is estimated at 8.8 ms.
+  would exceed 10 ms; today's worst frame is estimated at 8.2 ms.
 - **Validity.** Every measured value carries a two-bit sign/status matrix (SSM): NORMAL, NO_COMPUTED_DATA (unknown or
   stale), FUNCTIONAL_TEST, FAILURE_WARNING (zero, the fail-safe value). Displays cross out what is not NORMAL.
 - **Commands** carry a sequence number (`cmd_seq`); a terminal acts on a command only when its number differs from

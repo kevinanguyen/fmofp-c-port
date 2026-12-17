@@ -45,9 +45,9 @@ sections 2 (faults kept) and 12 (backlog), and the code.
 
 | # | Item | Size |
 |---|---|---|
-| D1 | A minimum machine specification, and an hour-long soak on it | 0.5 |
-| D2 | The manual rewritten for what A to C change | 1 |
-| D3 | Kevin's and Derek's agreement to the GPL (both have code in the repository) | theirs |
+| D1 | ~~A minimum machine specification, and an hour-long soak on it~~ **Done 2026-12-16**: the tested machine is in the manual's Getting Started; no program grew in the hour | 0.5 |
+| D2 | ~~The manual rewritten for what A to C change~~ **Done 2026-12-16** | 1 |
+| D3 | Kevin's and Derek's agreement to the GPL (both have code in the repository; Luciano has one line) | theirs |
 | D4 | Tag and publish 2.0.0 | 0.25 |
 
 Total: about 18 units.

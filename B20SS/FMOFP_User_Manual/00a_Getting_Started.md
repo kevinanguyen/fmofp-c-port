@@ -10,6 +10,20 @@ This guide takes you from a fresh clone to a flying aircraft: install the tools,
 run the test gate, and start the demo with its six cockpit windows. It takes about ten minutes once the tools are
 installed.
 
+## The machine
+
+The real-time bus has been shown to hold on this machine, and on nothing smaller:
+
+| | |
+|---|---|
+| Processor | Intel Core i7-7700K (4 cores, 8 threads, 4.2 GHz) |
+| Memory | 32 GB; the whole aircraft with its six displays uses about 0.75 GB |
+| System | Windows 10, 64-bit |
+| Disk | about 1 GB for the repository and a built copy, plus the toolchain and Python packages |
+
+An hour's flight there (2026-12-16, optimised build, no windows) grew no program's memory. With the desktop in
+use about 1 frame in 80 ran long; five undisturbed minutes had 1 in 900. A long frame delays data and loses none.
+
 ## 1. Install the tools (once per machine)
 
 **Python** 3.10 or newer from python.org (with the `py` launcher on Windows), then from the repository root:

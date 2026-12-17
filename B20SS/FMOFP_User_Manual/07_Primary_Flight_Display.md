@@ -54,5 +54,5 @@ offscreen with and without data), `test_display_e2e.py` (every display terminal 
 
 ## 7.6 Known display quirks
 
-From the frozen display code, kept: the Mach number overlaps the speed tape; "LON -0.0000" at home. Both are listed in
-the ICD README's backlog.
+From the frozen display code, kept: "LON -0.0000" at home. The Mach number, which the original drew over the speed
+tape, is beside the speed box (`fmofp_display/display_repairs.py`).

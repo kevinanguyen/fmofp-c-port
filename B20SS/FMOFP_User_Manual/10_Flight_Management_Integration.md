@@ -24,13 +24,18 @@ The aircraft's flight state is flown one of two ways:
   axis' rate follows the command (roll 120, pitch 60, yaw 30 deg/s at full deflection) with a damping time constant;
   the attitude integrates the rates. The plant adds what the class left out: a banked aircraft turns (g tan(roll)/V),
   a pitched one climbs (V sin(pitch)), and the speed follows the engines' thrust (150 kt at idle plus 5 kt a percent).
-  With no command it flies straight and level.
+  With no command it flies straight and level. It flies in a wind, 15 kt from the west with a slow drift
+  (`--hold wind_speed=0` removes it), so the ground speed and track differ from the airspeed and heading.
 - **The random walk** (`--walk`, of the plant or the demo): the original flight control
   computer's walk of altitude, speed, heading and attitude at 10 Hz.
 
 The landing gear is the plant's too: `send FMS_CONTROL_CMD gear_present=1 gear=DOWN` (or `AFR_CMD`) moves it in eight
 seconds, `msg AFR_STATUS` shows the command (`gear_state`) and where it is (`gear_position`), and lowered gear slows
 the aircraft.
+
+The plant's engines take about a second and a half to follow the thrust command, and burn extra fuel above 90 % with
+the afterburner commanded. The electrical consumption rises while the cabin is being regulated and the gear is
+moving. About three in ten of the other aircraft answer IFF as friendly and one in ten as neutral.
 
 `--hold name=value,...` freezes quantities (`heading=0,speed=450` is the demo's, so the SAR's ground stays abeam).
 
@@ -194,14 +199,14 @@ only when the configuration changes, so an operator's command since then stands.
 |---|---|---|---|
 | 1 | Avionics | LRU health from the controller's bus-health report, power-on, periodic and initiated built-in tests, fitness, software configuration | `AVN_CMD` FORCE_FAULT, CLEAR_FAULT, RUN_INITIATED_BIT |
 | 2 | Communications | radio active above 20 % field, satcom connected when a satellite is in view, the data link | `COM_CMD` SET_RADIO_FREQUENCY, ACQUIRE_SATELLITE, DATALINK_SEND |
-| 4 | Environmental control | the cabin checks, the oxygen generator | `ECS_CMD` SET_OXYGEN_RATE |
+| 4 | Environmental control | regulates the cabin's temperature and pressure, flags readings out of limits, the oxygen generator | `ECS_CMD` SET_OXYGEN_RATE |
 | 8 | Power management | batteries, the generator, emergency power, cooling, HVAC | `PWR_CMD` SET_GENERATOR_OUTPUT, GENERATOR_AUTO, EMERGENCY_POWER_ON |
 | 10 | Sensor management | six sensors' states and health, the sensor fusion's contacts | `SNS_CMD` ACTIVATE, DEACTIVATE (sensor=LIDAR, ...) |
 | 19 | Hydraulics | the primary system's pressure against its thresholds, the backup | `HYD_CMD` ACTIVATE_BACKUP |
-| 20 | Airframe | the gauges, the landing gear state | `AFR_CMD` |
+| 20 | Airframe | the gauges against their limits (wing root 1500 and fuselage 900 microstrain, leading edge -60 to 120 C), the landing gear | `AFR_CMD` |
 | 21 | Flight surfaces | ten surfaces moving toward their commands at their rates; flaps, speedbrake, rudder, trim | `FSF_CMD` SET_FLAPS, SET_SPEEDBRAKE |
 | 22 | Defensive systems | the radar warning receiver's contacts, flares and chaff, the automatic flare salvo, ECM | `DEF_CMD` DISPENSE_CHAFF, DISPENSE_FLARES, SET_ECM_MODE, INJECT_THREAT |
-| 23 | Flight data monitoring | the flight data recorder's ring, the cards | `FDM_CMD` EJECT_STORAGE |
+| 23 | Flight data monitoring | the flight data recorder's ring, the cards | `FDM_CMD` EJECT_STORAGE, DUMP (the prompt's `fdr`) |
 | 26 | Crew alerting | the EICAS's alert list (chapter 8) | `CAS_MODE_CMD` |
 | 28 | Stores management | the weapon stations (chapter 8) | `SMS_CMD` |
 

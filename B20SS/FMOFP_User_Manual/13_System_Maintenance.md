@@ -43,7 +43,8 @@ a stale controller beside new Python clients answers their commands MALFORMED.
 ## 13.3 The gate
 
 ```bash
-bash B20SS/verify.sh            # icd, cpp, py, load: every step
+bash B20SS/verify.sh            # icd, cpp, py, load, release: every step
+bash B20SS/verify.sh fast       # without the release step
 bash B20SS/verify.sh icd py     # some steps, in order
 PRESET=windows-ucrt64-release bash B20SS/verify.sh cpp py load
 ```
@@ -52,10 +53,11 @@ PRESET=windows-ucrt64-release bash B20SS/verify.sh cpp py load
 |---|---|
 | `icd` | the ICD is valid and the generated files match it |
 | `cpp` | configure, build (warnings are errors), the unit tests (ctest), cppcheck |
-| `py` | the whole Python suite (`fmofp_bus/tests`, about 390 tests) against the built programs |
+| `py` | the whole Python suite (`fmofp_bus/tests`, about 460 tests) against the built programs |
 | `load` | the schedule's worst minor frame against the 10 ms budget |
+| `release` | builds the optimised preset and runs its unit tests and the Python suite against it |
 
-The gate takes about five minutes on a quiet machine. Nothing is pushed to `port/cpp` unless it is green.
+The gate takes about twenty minutes on a quiet machine, `fast` about half of that. Nothing is pushed to `port/cpp` unless it is green.
 
 Also: `cmake --build --preset coverage` (every module held to 80 % of its lines), `cmake --build
 build/<preset> --target lint` (clang-tidy over the flight code, if installed), and the legacy suites
@@ -83,11 +85,23 @@ A unit test under gdb, the stdin tools and a partition on the bus under gdb are 
 | overruns in the demo's dashboard | the machine is busy (a game, a build, a browser): measure on a quiet machine; `logs/demo/bc.log` says which terminal held each overrun frame up, and `overruns_late_start` counts frames the machine started late |
 | a command is acknowledged and nothing happens | the acknowledgement means queued; read the terminal's status: a rejected command sets `cmd_rejected`, and a number equal to the last accepted one is ignored |
 | a display window is slow | it repaints on its own timer; the bus does not wait for it. `py -m fmofp_display NAME --verbose` logs everything |
+| a partition says `no bus controller for 30 s, exiting` | the controller stopped. Under a debugger set `FMOFP_BUS_LOST_S=0` |
+| the command port refuses a client | the aircraft was started with `FMOFP_BUS_KEY`: set the same value in the client's shell |
 | a test hangs and leaves processes | stop the `fmofp_*` and `python` processes before running again, or the next run finds its ports taken |
 | `verify.sh icd` reports generated files changed with an empty `git diff` | line endings on a CRLF checkout: `git restore` them |
 | a real-time unit test fails once right after a full rebuild | the machine was busy: run `ctest` again before reading the code |
 
-## 13.6 Logs and data
+## 13.6 A release archive
+
+```bash
+py package.py
+```
+
+from `B20SS`, after the gate, zips the built programs, the Python without its tests and the documents, with a
+SHA-256 list, into `dist/`. The unpacked folder's `RUNNING.md` says how to run it. It refuses a tree with
+uncommitted changes or programs built from another commit.
+
+## 13.7 Logs and data
 
 | Where | What |
 |---|---|
