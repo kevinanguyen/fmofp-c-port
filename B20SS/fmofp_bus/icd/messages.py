@@ -652,23 +652,27 @@ class RdrSarStatus:
 
 @dataclass
 class RdrSarModeCmd:
-    """RDR_SAR_MODE_CMD - Synthetic aperture radar mode command. RT 9 · SA 3 · receive (bus to terminal) · 2 words · aperiodic.
+    """RDR_SAR_MODE_CMD - Synthetic aperture radar mode command. RT 9 · SA 3 · receive (bus to terminal) · 7 words · aperiodic.
 
-    The legacy image_type is dropped: the SAR operating mode (STRIPMAP, SPOTLIGHT, ...) already selects the image type. The resolution is the size of a native pixel (sar_radar.resolution, 1.0 m); the picture on the bus is sixteen native pixels to a pixel (RDR_SAR_IMAGE), so a finer resolution is a smaller patch of ground seen more closely. SPOTLIGHT stares at the patch abeam to the right of the aircraft when the mode is commanded (a designated point is backlog, README section 12); the other modes image the strip beside the track as the aircraft moves.
+    The legacy image_type is dropped: the SAR operating mode (STRIPMAP, SPOTLIGHT, ...) already selects the image type. The resolution is the size of a native pixel (sar_radar.resolution, 1.0 m); the picture on the bus is sixteen native pixels to a pixel (RDR_SAR_IMAGE), so a finer resolution is a smaller patch of ground seen more closely. SPOTLIGHT stares at the patch abeam to the right of the aircraft when the mode is commanded or, since v1.43, at the point designated by latitude and longitude (both present, within 30 km); the other modes image the strip beside the track as the aircraft moves.
     """
     RT: ClassVar[int] = 9
     SUBADDRESS: ClassVar[int] = 3
     DIRECTION: ClassVar[str] = "R"
     RATE_HZ: ClassVar[int] = APERIODIC
-    WORDS: ClassVar[int] = 2
+    WORDS: ClassVar[int] = 7
 
     requested_state: TerminalState = TerminalState.STANDBY
     requested_mode: SarMode = SarMode.NONE
     cmd_seq: int = 0  # Incremented by the sender for each new command
     resolution: float = 0.0  # m, LSB 1/100, 0.1 .. 10, Image resolution per pixel; sar_radar.py default 1.0 m, limits from rmConfig.xml sar_radar resolution
+    latitude_present: bool = False  # SPOTLIGHT: a point is designated (v1.43); both or neither
+    longitude_present: bool = False
+    latitude: float = 0.0  # deg, LSB 180/2147483648, -90 .. 90, The designated point, WGS-84
+    longitude: float = 0.0  # deg, LSB 180/2147483648, -180 .. 179.9999999
 
     def encode(self) -> Tuple[Status, List[int]]:
-        w = [0] * 2
+        w = [0] * 7
         result = Status.OK
         if not is_valid(TerminalState, self.requested_state):
             result = worst(result, Status.INVALID_ARGUMENT)
@@ -682,6 +686,14 @@ class RdrSarModeCmd:
         s, raw = _w.encode_scaled(self.resolution, 1, 100, 10, 1000)
         result = worst(result, s)
         w[1] = _w.set_field(w[1], 15, 0, raw)
+        w[2] = _w.set_bit(w[2], 15, bool(self.latitude_present))
+        w[2] = _w.set_bit(w[2], 14, bool(self.longitude_present))
+        s, raw = _w.encode_scaled(self.latitude, 45, 536870912, -1073741824, 1073741824)
+        result = worst(result, s)
+        w[3], w[4] = divmod(_w.to_twos32(raw), 0x10000)
+        s, raw = _w.encode_scaled(self.longitude, 45, 536870912, -2147483648, 2147483647)
+        result = worst(result, s)
+        w[5], w[6] = divmod(_w.to_twos32(raw), 0x10000)
         return result, w
 
     @classmethod
@@ -699,6 +711,10 @@ class RdrSarModeCmd:
         m.requested_mode = SarMode(raw)
         m.cmd_seq = _w.get_field(words[0], 7, 0)
         m.resolution = _w.decode_scaled(_w.get_field(words[1], 15, 0), 1, 100)
+        m.latitude_present = _w.get_bit(words[2], 15)
+        m.longitude_present = _w.get_bit(words[2], 14)
+        m.latitude = _w.decode_scaled(_w.from_twos32((words[3] << 16) | words[4]), 45, 536870912)
+        m.longitude = _w.decode_scaled(_w.from_twos32((words[5] << 16) | words[6]), 45, 536870912)
         return Status.OK, m
 
 
@@ -3181,7 +3197,7 @@ class DspRdrTfrCmd:
 
 @dataclass
 class DspRdrSarCmd:
-    """DSP_RDR_SAR_CMD - Radar display command to the synthetic aperture radar. RT 15 · SA 22 · transmit (terminal to bus) · 2 words · 10 Hz.
+    """DSP_RDR_SAR_CMD - Radar display command to the synthetic aperture radar. RT 15 · SA 22 · transmit (terminal to bus) · 7 words · 10 Hz.
 
     Relayed into RT 9 SA 3 (v1.13): the radar display window's SAR buttons with its resolution spinbox.
     """

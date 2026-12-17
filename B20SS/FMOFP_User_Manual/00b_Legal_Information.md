@@ -34,7 +34,7 @@ has not been certified and must not be used to fly anything.
   function unusable, or new behaviour), the departure is recorded with its evidence in `B20SS/icd/README.md`,
   section 2.
 - **Known limitations**, the ones an operator meets:
-  - a released store has no effect on the world, and no spotlight point can be designated for the SAR;
+  - a released store has no effect on the world;
   - there is no HUD, no inertial system, no weapon system or fire control radar;
   - the fitness check grades placeholder processor and memory readings.
 

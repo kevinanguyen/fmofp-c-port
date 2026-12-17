@@ -367,6 +367,37 @@ TEST(SarRadar, ImagesEveryHundredAndFiftyFramesOnceItHasASceneAndAFix) {
     EXPECT_EQ(r->events(), r->image_block().change_count);
 }
 
+TEST(SarRadar, ASpotlightStaresAtADesignatedPoint) {
+    auto r = std::make_unique<radar::SarRadar>();
+    ASSERT_EQ(Status::kOk, r->init());
+    const icd::PlantGround scene = road_scene();
+    icd::RdrSarModeCmd cmd = command(1, TerminalState::NORMAL, SarMode::SPOTLIGHT, 0.3);
+    cmd.latitude_present = true;
+    r->command_mode(cmd);
+    EXPECT_TRUE(r->status().cmd_rejected) << "a latitude without a longitude";
+    cmd.cmd_seq = 2;
+    cmd.longitude_present = true;
+    cmd.latitude = 0.05;
+    cmd.longitude = 0.04;
+    r->command_mode(cmd);
+    EXPECT_FALSE(r->status().cmd_rejected);
+    std::uint32_t frame = 0;
+    const icd::FmsFlightData flight = fix(0.0, 0.0, 0.0);
+    r->step(&scene, &flight, ++frame);
+    while (frame < 1 + radar::kSarImageFrames) {
+        r->step(nullptr, &flight, ++frame);
+    }
+    ASSERT_TRUE(r->take_image_update());
+    EXPECT_DOUBLE_EQ(0.05, r->geometry().latitude_deg);
+    EXPECT_DOUBLE_EQ(0.04, r->geometry().longitude_deg);
+    EXPECT_NEAR(5560.0, r->geometry().centre_along_m, 10.0) << "heading north";
+    EXPECT_NEAR(4448.0, r->geometry().centre_cross_m, 10.0);
+    cmd.cmd_seq = 3;
+    cmd.latitude = 2.0;
+    r->command_mode(cmd);
+    EXPECT_TRUE(r->status().cmd_rejected) << "further than 30 km";
+}
+
 TEST(SarRadar, ASpotlightStaysOnThePatchWhereItWasCommanded) {
     auto r = std::make_unique<radar::SarRadar>();
     ASSERT_EQ(Status::kOk, r->init());

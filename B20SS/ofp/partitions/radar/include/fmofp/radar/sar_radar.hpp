@@ -36,6 +36,7 @@ constexpr double kSarDefaultResolutionM = 1.0;                    // sar_radar.r
 constexpr double kSarMinResolutionM = 0.1;                        // rmConfig.xml sar_radar resolution
 constexpr double kSarMaxResolutionM = 10.0;
 constexpr double kSarStandoffM = 2000.0;                          // the strip's near edge, to the right of the track
+constexpr double kSarMaxSpotRangeM = 30000.0;                     // a designated spotlight point's furthest (v1.43)
 constexpr std::uint32_t kSarImageFrames = 150;                    // an image every 3 s: 67 segments take 134 frames at 25 Hz
 constexpr std::uint32_t kSarNavStaleFrames = 15;                  // the flight data comes every 5 frames
 constexpr std::uint32_t kSarSelfTestFrames = 50;
@@ -88,6 +89,10 @@ struct SarGeometry {
                                                  double from_longitude_deg) noexcept;
 [[nodiscard]] std::array<double, 2> sar_position_deg(double from_latitude_deg, double from_longitude_deg, double east_m,
                                                      double north_m) noexcept;
+
+// The picture centred on a designated point, its offsets those from the aircraft now (v1.43).
+[[nodiscard]] SarGeometry sar_spot_geometry(double resolution_m, double point_latitude_deg, double point_longitude_deg,
+                                            double latitude_deg, double longitude_deg, double heading_deg) noexcept;
 
 // The mean backscatter of one pixel before speckle: open ground, or what the
 // scene's areas, lines and points put there (areas under lines under points).
@@ -241,6 +246,9 @@ private:
     std::uint32_t last_image_frame_{0};
     SarGeometry spot_{};
     bool spot_valid_{false};
+    bool designated_{false};            // SPOTLIGHT stares at the commanded point, not abeam
+    double designated_latitude_{0.0};
+    double designated_longitude_{0.0};
     SarGeometry geometry_{};
     SarImage image_{};
     std::uint32_t images_{0};

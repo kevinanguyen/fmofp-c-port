@@ -181,6 +181,21 @@ SarGeometry sar_strip_geometry(SarMode mode, double resolution_m, double latitud
     return g;
 }
 
+SarGeometry sar_spot_geometry(double resolution_m, double point_latitude_deg, double point_longitude_deg,
+                              double latitude_deg, double longitude_deg, double heading_deg) noexcept {
+    SarGeometry g{};
+    g.pixel_m = sar_pixel_m(SarMode::SPOTLIGHT, resolution_m);
+    g.heading_deg = heading_deg;
+    g.latitude_deg = point_latitude_deg;
+    g.longitude_deg = point_longitude_deg;
+    const std::array<double, 2> to = sar_offset_m(point_latitude_deg, point_longitude_deg, latitude_deg, longitude_deg);
+    const double s = std::sin(heading_deg * kDegToRad);
+    const double c = std::cos(heading_deg * kDegToRad);
+    g.centre_along_m = to[0] * s + to[1] * c;
+    g.centre_cross_m = to[0] * c - to[1] * s;
+    return g;
+}
+
 double sar_feature_level(const icd::PlantGround& scene, const SarGeometry& g, std::size_t row, std::size_t col) noexcept {
     PlacedScene placed{};
     place_scene(scene, g, placed);
@@ -489,10 +504,32 @@ void SarRadar::apply_mode(const icd::RdrSarModeCmd& cmd) noexcept {
         status_.cmd_rejected = true;
         return;
     }
+    // A designated point (v1.43) is both numbers, on the globe, and near enough where the aircraft is known.
+    const bool point = cmd.latitude_present && cmd.longitude_present;
+    bool point_usable = cmd.latitude_present == cmd.longitude_present;
+    if (point) {
+        point_usable = std::isfinite(cmd.latitude) && std::isfinite(cmd.longitude) && std::fabs(cmd.latitude) <= 90.0 &&
+                       std::fabs(cmd.longitude) <= 180.0;
+        if (point_usable && nav_valid_) {
+            const std::array<double, 2> to =
+                sar_offset_m(cmd.latitude, cmd.longitude, nav_.latitude_deg, nav_.longitude_deg);
+            point_usable = std::hypot(to[0], to[1]) <= kSarMaxSpotRangeM;
+        }
+    }
+    if (!point_usable) {
+        status_.cmd_rejected = true;
+        return;
+    }
     status_.cmd_rejected = false;
     status_.state = cmd.requested_state;
     const SarMode requested = cmd.requested_state == TerminalState::NORMAL ? cmd.requested_mode : SarMode::NONE;
-    const bool changed = requested != mode_ || std::fabs(cmd.resolution - resolution_m_) > 1e-9;
+    const bool moved = point != designated_ || (point && (std::fabs(cmd.latitude - designated_latitude_) > 1e-7 ||
+                                                          std::fabs(cmd.longitude - designated_longitude_) > 1e-7));
+    const bool changed = requested != mode_ || std::fabs(cmd.resolution - resolution_m_) > 1e-9 ||
+                         (requested == SarMode::SPOTLIGHT && moved);
+    designated_ = point;
+    designated_latitude_ = point ? cmd.latitude : 0.0;
+    designated_longitude_ = point ? cmd.longitude : 0.0;
     mode_transition_ = requested != mode_ && requested != SarMode::NONE;
     mode_ = requested;
     resolution_m_ = cmd.resolution;
@@ -530,8 +567,10 @@ void SarRadar::step(const icd::PlantGround* scene, const icd::FmsFlightData* fli
                 imaging_ = true;  // the integration starts; the image comes kSarImageFrames later
                 last_image_frame_ = frame;
                 if (mode_ == SarMode::SPOTLIGHT && !spot_valid_) {
-                    spot_ = sar_strip_geometry(mode_, resolution_m_, nav_.latitude_deg, nav_.longitude_deg,
-                                               nav_.heading_deg);
+                    spot_ = designated_ ? sar_spot_geometry(resolution_m_, designated_latitude_, designated_longitude_,
+                                                            nav_.latitude_deg, nav_.longitude_deg, nav_.heading_deg)
+                                        : sar_strip_geometry(mode_, resolution_m_, nav_.latitude_deg,
+                                                             nav_.longitude_deg, nav_.heading_deg);
                     spot_valid_ = true;
                 }
             } else if (frame - last_image_frame_ >= kSarImageFrames) {

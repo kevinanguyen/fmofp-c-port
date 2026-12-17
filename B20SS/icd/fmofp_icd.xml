@@ -28,7 +28,7 @@
     <revision version="1.36-draft" date="2026-12-14" owner="Kevin Nguyen" author="Claude, for Alee">The flight surfaces in the loop: FCS_SURFACE_STATUS to the surfaces terminal (21/11) with ailerons_steered and elevator_steered, FSF_POSITIONS to the plant (27/24).</revision>
     <revision version="1.37-draft" date="2026-12-14" owner="Kevin Nguyen" author="Claude, for Alee">The gear moves and is sensed: PLANT_GEAR_CMD (27/25), AFR_STATUS.gear_position.</revision>
     <revision version="1.42-draft" date="2026-12-16" owner="Kevin Nguyen" author="Claude, for Alee">The last displays of finishing plan C4: PFD_AUTOPILOT (11/12), the MSN_BRIEF block and its relay TSD_MSN_BRIEF, the FDM_RECORDS block and FDM_CMD DUMP.</revision>
-    <revision version="1.43-draft" date="2026-12-16" owner="Kevin Nguyen" author="Claude, for Alee">The known product limits: MSN_STATUS steer_course (turn anticipation and leg intercept).</revision>
+    <revision version="1.43-draft" date="2026-12-16" owner="Kevin Nguyen" author="Claude, for Alee">The known product limits: MSN_STATUS steer_course (turn anticipation and leg intercept); RDR_SAR_MODE_CMD a designated spotlight point.</revision>
     <revision version="1.41-draft" date="2026-12-16" owner="Kevin Nguyen" author="Claude, for Alee">Wind: the sensed flight state carries the ground speed and the ground track (PLANT_SENSORS, BCAST_PLANT_SENSORS).</revision>
     <revision version="1.40-draft" date="2026-12-16" owner="Kevin Nguyen" author="Claude, for Alee">The ECS regulates the cabin and the airframe judges limits: PLANT_ECS_CMD (27/26), ECS_STATUS efforts and limit bits, AFR_STATUS limit bits.</revision>
     <revision version="1.39-draft" date="2026-12-15" owner="Kevin Nguyen" author="Claude, for Alee">A third hydraulic system and the oxygen bottle: PLANT_HYDRAULICS and HYD_STATUS utility_psi, PLANT_CABIN and ECS_STATUS oxygen_psi.</revision>
@@ -772,12 +772,17 @@
       <field name="spare_1" word="1" bits="3-1" type="spare"/>
       <field name="healthy" word="1" bits="0" type="bool" doc="1 = healthy (legacy health_status, bit 0)"/>
     </message>
-    <message id="RDR_SAR_MODE_CMD" rt="9" sa="3" dir="R" words="2" rate="aperiodic" title="Synthetic aperture radar mode command" replaces="sar_radarCommand sar_radarModeChangeRequest sar_radarImageRequest radarCommand">
-      <doc>The legacy image_type is dropped: the SAR operating mode (STRIPMAP, SPOTLIGHT, ...) already selects the image type. The resolution is the size of a native pixel (sar_radar.resolution, 1.0 m); the picture on the bus is sixteen native pixels to a pixel (RDR_SAR_IMAGE), so a finer resolution is a smaller patch of ground seen more closely. SPOTLIGHT stares at the patch abeam to the right of the aircraft when the mode is commanded (a designated point is backlog, README section 12); the other modes image the strip beside the track as the aircraft moves.</doc>
+    <message id="RDR_SAR_MODE_CMD" rt="9" sa="3" dir="R" words="7" rate="aperiodic" title="Synthetic aperture radar mode command" replaces="sar_radarCommand sar_radarModeChangeRequest sar_radarImageRequest radarCommand">
+      <doc>The legacy image_type is dropped: the SAR operating mode (STRIPMAP, SPOTLIGHT, ...) already selects the image type. The resolution is the size of a native pixel (sar_radar.resolution, 1.0 m); the picture on the bus is sixteen native pixels to a pixel (RDR_SAR_IMAGE), so a finer resolution is a smaller patch of ground seen more closely. SPOTLIGHT stares at the patch abeam to the right of the aircraft when the mode is commanded or, since v1.43, at the point designated by latitude and longitude (both present, within 30 km); the other modes image the strip beside the track as the aircraft moves.</doc>
       <field name="requested_state" word="0" bits="15-12" type="enum" enum="terminal_state"/>
       <field name="requested_mode" word="0" bits="11-8" type="enum" enum="sar_mode"/>
       <field name="cmd_seq" word="0" bits="7-0" type="uint" doc="Incremented by the sender for each new command"/>
       <field name="resolution" word="1" bits="15-0" type="uint" doc="Image resolution per pixel; sar_radar.py default 1.0 m, limits from rmConfig.xml sar_radar resolution" lsb="1/100" units="m" min="0.1" max="10"/>
+      <field name="latitude_present" word="2" bits="15" type="bool" doc="SPOTLIGHT: a point is designated (v1.43); both or neither"/>
+      <field name="longitude_present" word="2" bits="14" type="bool"/>
+      <field name="spare_0" word="2" bits="13-0" type="spare"/>
+      <field name="latitude" word="3-4" bits="31-0" type="sint" lsb="180/2147483648" units="deg" min="-90" max="90" doc="The designated point, WGS-84"/>
+      <field name="longitude" word="5-6" bits="31-0" type="sint" lsb="180/2147483648" units="deg" min="-180" max="179.9999999"/>
     </message>
     <message id="RDR_TGT_STATUS" rt="9" sa="4" dir="T" words="4" rate="5" title="Targeting radar status" replaces="targeting_radarStatusRequest targeting_radarStatusResponse targeting_radarModeChangeResponse radarStatusRequest radarStatusResponse">
       <doc>targeting_radar.get_status(): the state and mode, how many tracks the radar holds, the lock and the jamming flag (v1.10). The tracks themselves are the RDR_TGT_TRACKS block. The radar tracks in every operating mode (the Python answered track requests in any mode but STANDBY) and locks only in TARGET_TRACK.</doc>
@@ -1202,7 +1207,7 @@
     <message id="DSP_RDR_TFR_CMD" rt="15" sa="21" dir="T" words="2" rate="10" title="Radar display command to the terrain-following radar" layout_of="RDR_TFR_MODE_CMD">
       <doc>Relayed into RT 9 SA 2.</doc>
     </message>
-    <message id="DSP_RDR_SAR_CMD" rt="15" sa="22" dir="T" words="2" rate="10" title="Radar display command to the synthetic aperture radar" layout_of="RDR_SAR_MODE_CMD">
+    <message id="DSP_RDR_SAR_CMD" rt="15" sa="22" dir="T" words="7" rate="10" title="Radar display command to the synthetic aperture radar" layout_of="RDR_SAR_MODE_CMD">
       <doc>Relayed into RT 9 SA 3 (v1.13): the radar display window's SAR buttons with its resolution spinbox.</doc>
     </message>
     <message id="DSP_RDR_TGT_CMD" rt="15" sa="23" dir="T" words="3" rate="10" title="Radar display command to the targeting radar" layout_of="RDR_TGT_MODE_CMD">

@@ -34,7 +34,7 @@ SHORTCUTS = (
     Shortcut("tfr", "TFRRadarMessages.create_tfr_elevation_data_request", m.RdrTfrModeCmd, {"set_clearance": "1000"},
              ("requested_mode", "set_clearance?"), (), "the terrain-following radar's mode [set clearance ft]"),
     Shortcut("sar", "SARRadarMessages.create_sar_imagery_request", m.RdrSarModeCmd, {"resolution": "1"},
-             ("requested_mode", "resolution?"), (), "the SAR's mode [resolution m]"),
+             ("requested_mode", "resolution?"), (), "the SAR's mode [resolution m]; latitude= longitude= designate the SPOTLIGHT point"),
     Shortcut("tgt", "TargetingRadarMessages.create_targeting_radar_track_request", m.RdrTgtModeCmd, {},
              ("requested_mode", "track_filter?"), (), "the targeting radar's mode [track filter]"),
     Shortcut("tgt-lock", "TargetingRadarMessages.create_targeting_radar_lock_request", m.RdrTgtModeCmd,
@@ -153,8 +153,8 @@ def build(shortcut, args, parse_field):
         if name not in names:
             raise ValueError(f"do {shortcut.name}: {cls.__name__} has no field {name!r}")
         values[name] = parse_field(cls, name, text)
-    for name in shortcut.present:
-        if name in values:
+    for name in list(values):  # every field given that has a present flag (the SAR's designated point among them)
+        if f"{name}_present" in names:
             values[f"{name}_present"] = True
     if shortcut.present and not (values.get("disengage") or values.get("route")) \
             and not any(name in values for name in shortcut.present):

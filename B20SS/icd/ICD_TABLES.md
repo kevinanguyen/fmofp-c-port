@@ -89,7 +89,7 @@ RT 31 is broadcast. Unused: 24, 25, 29, 30.
 | [`RDR_WX_STATUS`](#rdr_wx_status) | 9 | 1 | T | 2 | 5 | Weather radar status | DRAFT |
 | [`RDR_TFR_MODE_CMD`](#rdr_tfr_mode_cmd) | 9 | 2 | R | 2 | aperiodic | Terrain-following radar mode command | DRAFT |
 | [`RDR_TFR_STATUS`](#rdr_tfr_status) | 9 | 2 | T | 2 | 5 | Terrain-following radar status | DRAFT |
-| [`RDR_SAR_MODE_CMD`](#rdr_sar_mode_cmd) | 9 | 3 | R | 2 | aperiodic | Synthetic aperture radar mode command | DRAFT |
+| [`RDR_SAR_MODE_CMD`](#rdr_sar_mode_cmd) | 9 | 3 | R | 7 | aperiodic | Synthetic aperture radar mode command | DRAFT |
 | [`RDR_SAR_STATUS`](#rdr_sar_status) | 9 | 3 | T | 2 | 5 | Synthetic aperture radar status | DRAFT |
 | [`RDR_TGT_MODE_CMD`](#rdr_tgt_mode_cmd) | 9 | 4 | R | 3 | aperiodic | Targeting radar mode command | DRAFT |
 | [`RDR_TGT_STATUS`](#rdr_tgt_status) | 9 | 4 | T | 4 | 5 | Targeting radar status | DRAFT |
@@ -137,7 +137,7 @@ RT 31 is broadcast. Unused: 24, 25, 29, 30.
 | [`DSP_RADAR_STATUS`](#dsp_radar_status) | 15 | 14 | T | 2 | 1 | Weather radar display status | DRAFT |
 | [`DSP_RDR_WX_CMD`](#dsp_rdr_wx_cmd) | 15 | 20 | T | 3 | 10 | Radar display command to the weather radar | DRAFT |
 | [`DSP_RDR_TFR_CMD`](#dsp_rdr_tfr_cmd) | 15 | 21 | T | 2 | 10 | Radar display command to the terrain-following radar | DRAFT |
-| [`DSP_RDR_SAR_CMD`](#dsp_rdr_sar_cmd) | 15 | 22 | T | 2 | 10 | Radar display command to the synthetic aperture radar | DRAFT |
+| [`DSP_RDR_SAR_CMD`](#dsp_rdr_sar_cmd) | 15 | 22 | T | 7 | 10 | Radar display command to the synthetic aperture radar | DRAFT |
 | [`DSP_RDR_TGT_CMD`](#dsp_rdr_tgt_cmd) | 15 | 23 | T | 3 | 10 | Radar display command to the targeting radar | DRAFT |
 | [`DSP_RDR_AEWC_CMD`](#dsp_rdr_aewc_cmd) | 15 | 24 | T | 4 | 10 | Radar display command to the AEWC radar | DRAFT |
 | [`TSD_FMS_ENERGY`](#tsd_fms_energy) | 16 | 1 | R | 6 | 1 | Energy maneuverability, for the TSD | DRAFT |
@@ -265,7 +265,7 @@ A relay between two block streams forwards the descriptor and each segment the s
 | [`NAV_SOLUTION`](#nav_solution) | [`FMS_NAV_SOLUTION`](#fms_nav_solution) | 8 | 10 |
 | [`DSP_RDR_WX_CMD`](#dsp_rdr_wx_cmd) | [`RDR_WX_MODE_CMD`](#rdr_wx_mode_cmd) | 3 | 10 |
 | [`DSP_RDR_TFR_CMD`](#dsp_rdr_tfr_cmd) | [`RDR_TFR_MODE_CMD`](#rdr_tfr_mode_cmd) | 2 | 10 |
-| [`DSP_RDR_SAR_CMD`](#dsp_rdr_sar_cmd) | [`RDR_SAR_MODE_CMD`](#rdr_sar_mode_cmd) | 2 | 10 |
+| [`DSP_RDR_SAR_CMD`](#dsp_rdr_sar_cmd) | [`RDR_SAR_MODE_CMD`](#rdr_sar_mode_cmd) | 7 | 10 |
 | [`DSP_RDR_TGT_CMD`](#dsp_rdr_tgt_cmd) | [`RDR_TGT_MODE_CMD`](#rdr_tgt_mode_cmd) | 3 | 10 |
 | [`DSP_RDR_AEWC_CMD`](#dsp_rdr_aewc_cmd) | [`RDR_AEWC_MODE_CMD`](#rdr_aewc_mode_cmd) | 4 | 10 |
 | [`RDR_TFR_GUIDANCE`](#rdr_tfr_guidance) | [`FCS_TERRAIN`](#fcs_terrain) | 8 | 10 |
@@ -1523,9 +1523,9 @@ Replaces: `sar_radarStatusRequest`, `sar_radarStatusResponse`, `sar_radarModeCha
 
 ### RDR_SAR_MODE_CMD
 
-**Synthetic aperture radar mode command** — RT 9 · SA 3 · receive (bus to terminal) · 2 words · aperiodic
+**Synthetic aperture radar mode command** — RT 9 · SA 3 · receive (bus to terminal) · 7 words · aperiodic
 
-The legacy image_type is dropped: the SAR operating mode (STRIPMAP, SPOTLIGHT, ...) already selects the image type. The resolution is the size of a native pixel (sar_radar.resolution, 1.0 m); the picture on the bus is sixteen native pixels to a pixel (RDR_SAR_IMAGE), so a finer resolution is a smaller patch of ground seen more closely. SPOTLIGHT stares at the patch abeam to the right of the aircraft when the mode is commanded (a designated point is backlog, README section 12); the other modes image the strip beside the track as the aircraft moves.
+The legacy image_type is dropped: the SAR operating mode (STRIPMAP, SPOTLIGHT, ...) already selects the image type. The resolution is the size of a native pixel (sar_radar.resolution, 1.0 m); the picture on the bus is sixteen native pixels to a pixel (RDR_SAR_IMAGE), so a finer resolution is a smaller patch of ground seen more closely. SPOTLIGHT stares at the patch abeam to the right of the aircraft when the mode is commanded or, since v1.43, at the point designated by latitude and longitude (both present, within 30 km); the other modes image the strip beside the track as the aircraft moves.
 
 Replaces: `sar_radarCommand`, `sar_radarModeChangeRequest`, `sar_radarImageRequest`, `radarCommand`
 
@@ -1535,6 +1535,11 @@ Replaces: `sar_radarCommand`, `sar_radarModeChangeRequest`, `sar_radarImageReque
 | 0 | 11-8 | `requested_mode` | enum | enum `sar_mode` |  |
 | 0 | 7-0 | `cmd_seq` | uint | raw counts | Incremented by the sender for each new command |
 | 1 | 15-0 | `resolution` | uint | LSB 1/100 m, range 0.1 to 10 | Image resolution per pixel; sar_radar.py default 1.0 m, limits from rmConfig.xml sar_radar resolution |
+| 2 | 15 | `latitude_present` | bool |  | SPOTLIGHT: a point is designated (v1.43); both or neither |
+| 2 | 14 | `longitude_present` | bool |  |  |
+| 2 | 13-0 | `spare_0` | spare |  |  |
+| 3-4 | 31-0 | `latitude` | sint | LSB 180/2147483648 deg, range -90 to 90 | The designated point, WGS-84 |
+| 5-6 | 31-0 | `longitude` | sint | LSB 180/2147483648 deg, range -180 to 179.9999999 |  |
 
 ### RDR_TGT_STATUS
 
@@ -2241,7 +2246,7 @@ Same layout as [`RDR_TFR_MODE_CMD`](#rdr_tfr_mode_cmd).
 
 ### DSP_RDR_SAR_CMD
 
-**Radar display command to the synthetic aperture radar** — RT 15 · SA 22 · transmit (terminal to bus) · 2 words · 10 Hz
+**Radar display command to the synthetic aperture radar** — RT 15 · SA 22 · transmit (terminal to bus) · 7 words · 10 Hz
 
 Relayed into RT 9 SA 3 (v1.13): the radar display window's SAR buttons with its resolution spinbox.
 

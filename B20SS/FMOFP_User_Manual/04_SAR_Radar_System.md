@@ -46,9 +46,13 @@ MFD's SAR page.
 ```
 fmofp> do sar STRIPMAP
 fmofp> do sar SPOTLIGHT 0.5
+fmofp> do sar SPOTLIGHT 0.5 latitude=0.05 longitude=0.04
 fmofp> msg RDR_SAR_STATUS
 fmofp> do imagery
 ```
+
+SPOTLIGHT stares at the patch abeam when the mode is commanded, or at the point given by `latitude` and
+`longitude` (both, within 30 km; further, or only one of them, the command is rejected).
 
 The status's `image_seq` counts the images; `scene_valid` and `nav_valid` say whether the radar has the ground and
 the aircraft's position. From the mission: INGRESS to EGRESS put the SAR in STRIPMAP, COMPLETE stands it by.
@@ -64,4 +68,4 @@ the aircraft's position. From the mission: INGRESS to EGRESS put the SAR in STRI
 |---|---|
 | No image | `msg RDR_SAR_STATUS`: `nav_valid` needs the FMS flight data, `scene_valid` the plant's ground scene |
 | The image is old on the MFD | images come every 3 s and the page keeps the last one |
-| SPOTLIGHT stares abeam | no spotlight point can be designated yet (ICD README section 12) |
+| SPOTLIGHT stares abeam | no point was designated: give `latitude=` and `longitude=` |
