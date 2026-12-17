@@ -93,7 +93,7 @@ class AvionicsEndToEndTest(unittest.TestCase):
         write_script(cls.script)
         try:
             model = PlantModel(seed=5, traffic=False, weather=False, ground=False)
-            model.hold = dict(speed=450.0, heading=0.0, altitude=5000.0, vertical_speed=0.0)
+            model.hold = dict(speed=450.0, heading=0.0, altitude=5000.0, vertical_speed=0.0, memory_load=80.0)
             cls.plant = PlantTerminal(model, PORT_BASE)
             assert cls.plant.init() == Status.OK, "plant port in use?"
             cls.plant_thread = PlantThread(cls.plant)
@@ -228,7 +228,7 @@ class AvionicsEndToEndTest(unittest.TestCase):
         self.assertEqual((LruHealth.DEGRADED, 11, 0, 0),
                          (status.overall_health, status.lru_count, status.fault_count, status.forced_count))
         self.assertEqual((0, 0, 0), (status.lru_fault_mask, status.lru_degraded_mask, status.lru_forced_mask))
-        self.assertEqual((FitnessStatus.OK,) * 3,
+        self.assertEqual((FitnessStatus.WARNING,) * 3,  # the plant's memory readings, held over the threshold
                          (status.fitness_flight_control, status.fitness_navigation, status.fitness_avionics))
         self.assertEqual((5, 2, 1, True), (status.sw_flight_control_major, status.sw_flight_control_minor,
                                            status.sw_flight_control_patch, status.sw_flight_control_has_patch))

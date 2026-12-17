@@ -7622,6 +7622,67 @@ class PlantCabin:
 
 
 @dataclass
+class PlantLoads:
+    """PLANT_LOADS - Computer loads from the plant. RT 27 · SA 27 · transmit (terminal to bus) · 4 words · 1 Hz.
+
+    The processor and memory readings the fitness check grades (v1.43), one pair for each component of fmfConfig.xml: fmStatus.py compared constants, so the plant invents them as slow walks, once a second.
+    """
+    RT: ClassVar[int] = 27
+    SUBADDRESS: ClassVar[int] = 27
+    DIRECTION: ClassVar[str] = "T"
+    RATE_HZ: ClassVar[int] = 1
+    WORDS: ClassVar[int] = 4
+
+    epoch: int = 0  # 1-255; 0 says there is no reading
+    flight_control_processor: int = 0  # %, Flight control computer's processor load
+    flight_control_memory: int = 0  # %, Flight control computer's memory use
+    navigation_processor: int = 0  # %, Navigation computer's processor load
+    navigation_memory: int = 0  # %, Navigation computer's memory use
+    avionics_processor: int = 0  # %, Avionics computer's processor load
+    avionics_memory: int = 0  # %, Avionics computer's memory use
+
+    def encode(self) -> Tuple[Status, List[int]]:
+        w = [0] * 4
+        result = Status.OK
+        s, v = _w.check_uint(self.epoch, 8)
+        result = worst(result, s)
+        w[0] = _w.set_field(w[0], 15, 8, v)
+        s, v = _w.check_uint(self.flight_control_processor, 8)
+        result = worst(result, s)
+        w[1] = _w.set_field(w[1], 15, 8, v)
+        s, v = _w.check_uint(self.flight_control_memory, 8)
+        result = worst(result, s)
+        w[1] = _w.set_field(w[1], 7, 0, v)
+        s, v = _w.check_uint(self.navigation_processor, 8)
+        result = worst(result, s)
+        w[2] = _w.set_field(w[2], 15, 8, v)
+        s, v = _w.check_uint(self.navigation_memory, 8)
+        result = worst(result, s)
+        w[2] = _w.set_field(w[2], 7, 0, v)
+        s, v = _w.check_uint(self.avionics_processor, 8)
+        result = worst(result, s)
+        w[3] = _w.set_field(w[3], 15, 8, v)
+        s, v = _w.check_uint(self.avionics_memory, 8)
+        result = worst(result, s)
+        w[3] = _w.set_field(w[3], 7, 0, v)
+        return result, w
+
+    @classmethod
+    def decode(cls, words) -> Tuple[Status, Optional["PlantLoads"]]:
+        if len(words) != cls.WORDS:
+            return Status.BAD_LENGTH, None
+        m = cls()
+        m.epoch = _w.get_field(words[0], 15, 8)
+        m.flight_control_processor = _w.get_field(words[1], 15, 8)
+        m.flight_control_memory = _w.get_field(words[1], 7, 0)
+        m.navigation_processor = _w.get_field(words[2], 15, 8)
+        m.navigation_memory = _w.get_field(words[2], 7, 0)
+        m.avionics_processor = _w.get_field(words[3], 15, 8)
+        m.avionics_memory = _w.get_field(words[3], 7, 0)
+        return Status.OK, m
+
+
+@dataclass
 class PlantHydraulics:
     """PLANT_HYDRAULICS - Hydraulic pressures from the plant. RT 27 · SA 19 · transmit (terminal to bus) · 4 words · 1 Hz.
 
@@ -9098,6 +9159,29 @@ class AvnBusHealth:
 
 
 @dataclass
+class AvnLoads:
+    """AVN_LOADS - Computer loads, to the avionics terminal. RT 1 · SA 12 · receive (bus to terminal) · 4 words · 1 Hz.
+
+    PLANT_LOADS relayed (v1.43).
+    """
+    RT: ClassVar[int] = 1
+    SUBADDRESS: ClassVar[int] = 12
+    DIRECTION: ClassVar[str] = "R"
+    RATE_HZ: ClassVar[int] = 1
+    WORDS: ClassVar[int] = PlantLoads.WORDS
+
+    payload: PlantLoads = field(default_factory=PlantLoads)
+
+    def encode(self) -> Tuple[Status, List[int]]:
+        return self.payload.encode()
+
+    @classmethod
+    def decode(cls, words) -> Tuple[Status, Optional["AvnLoads"]]:
+        status, payload = PlantLoads.decode(words)
+        return status, (cls(payload=payload) if payload is not None else None)
+
+
+@dataclass
 class AvnCmd:
     """AVN_CMD - Avionics command. RT 1 · SA 13 · receive (bus to terminal) · 16 words · aperiodic.
 
@@ -10452,6 +10536,7 @@ MESSAGES = (
     MessageInfo("FSF_CMD", FsfCmd.RT, FsfCmd.SUBADDRESS, FsfCmd.DIRECTION, FsfCmd.WORDS, FsfCmd.RATE_HZ, FsfCmd),
     MessageInfo("FSF_POSITIONS", FsfPositions.RT, FsfPositions.SUBADDRESS, FsfPositions.DIRECTION, FsfPositions.WORDS, FsfPositions.RATE_HZ, FsfPositions),
     MessageInfo("PLANT_CABIN", PlantCabin.RT, PlantCabin.SUBADDRESS, PlantCabin.DIRECTION, PlantCabin.WORDS, PlantCabin.RATE_HZ, PlantCabin),
+    MessageInfo("PLANT_LOADS", PlantLoads.RT, PlantLoads.SUBADDRESS, PlantLoads.DIRECTION, PlantLoads.WORDS, PlantLoads.RATE_HZ, PlantLoads),
     MessageInfo("PLANT_HYDRAULICS", PlantHydraulics.RT, PlantHydraulics.SUBADDRESS, PlantHydraulics.DIRECTION, PlantHydraulics.WORDS, PlantHydraulics.RATE_HZ, PlantHydraulics),
     MessageInfo("PLANT_AIRFRAME", PlantAirframe.RT, PlantAirframe.SUBADDRESS, PlantAirframe.DIRECTION, PlantAirframe.WORDS, PlantAirframe.RATE_HZ, PlantAirframe),
     MessageInfo("ECS_STATUS", EcsStatus.RT, EcsStatus.SUBADDRESS, EcsStatus.DIRECTION, EcsStatus.WORDS, EcsStatus.RATE_HZ, EcsStatus),
@@ -10477,6 +10562,7 @@ MESSAGES = (
     MessageInfo("AVN_STATUS", AvnStatus.RT, AvnStatus.SUBADDRESS, AvnStatus.DIRECTION, AvnStatus.WORDS, AvnStatus.RATE_HZ, AvnStatus),
     MessageInfo("AVN_MODE_CMD", AvnModeCmd.RT, AvnModeCmd.SUBADDRESS, AvnModeCmd.DIRECTION, AvnModeCmd.WORDS, AvnModeCmd.RATE_HZ, AvnModeCmd),
     MessageInfo("AVN_BUS_HEALTH", AvnBusHealth.RT, AvnBusHealth.SUBADDRESS, AvnBusHealth.DIRECTION, AvnBusHealth.WORDS, AvnBusHealth.RATE_HZ, AvnBusHealth),
+    MessageInfo("AVN_LOADS", AvnLoads.RT, AvnLoads.SUBADDRESS, AvnLoads.DIRECTION, AvnLoads.WORDS, AvnLoads.RATE_HZ, AvnLoads),
     MessageInfo("AVN_CMD", AvnCmd.RT, AvnCmd.SUBADDRESS, AvnCmd.DIRECTION, AvnCmd.WORDS, AvnCmd.RATE_HZ, AvnCmd),
     MessageInfo("EICAS_AVN_STATUS", EicasAvnStatus.RT, EicasAvnStatus.SUBADDRESS, EicasAvnStatus.DIRECTION, EicasAvnStatus.WORDS, EicasAvnStatus.RATE_HZ, EicasAvnStatus),
     MessageInfo("PLANT_INJECT_CONTACT", PlantInjectContact.RT, PlantInjectContact.SUBADDRESS, PlantInjectContact.DIRECTION, PlantInjectContact.WORDS, PlantInjectContact.RATE_HZ, PlantInjectContact),
@@ -10558,6 +10644,7 @@ RELAYS = (
     RelayInfo("HYD_STATUS", "EICAS_HYD_STATUS", HydStatus.RT, HydStatus.SUBADDRESS, EicasHydStatus.RT, EicasHydStatus.SUBADDRESS, HydStatus.WORDS, HydStatus.RATE_HZ, ()),
     RelayInfo("ECS_STATUS", "EICAS_ECS_STATUS", EcsStatus.RT, EcsStatus.SUBADDRESS, EicasEcsStatus.RT, EicasEcsStatus.SUBADDRESS, EcsStatus.WORDS, EcsStatus.RATE_HZ, ()),
     RelayInfo("ECS_STATUS", "PLANT_ECS_CMD", EcsStatus.RT, EcsStatus.SUBADDRESS, PlantEcsCmd.RT, PlantEcsCmd.SUBADDRESS, EcsStatus.WORDS, EcsStatus.RATE_HZ, ()),
+    RelayInfo("PLANT_LOADS", "AVN_LOADS", PlantLoads.RT, PlantLoads.SUBADDRESS, AvnLoads.RT, AvnLoads.SUBADDRESS, PlantLoads.WORDS, PlantLoads.RATE_HZ, ()),
     RelayInfo("AVN_STATUS", "EICAS_AVN_STATUS", AvnStatus.RT, AvnStatus.SUBADDRESS, EicasAvnStatus.RT, EicasAvnStatus.SUBADDRESS, AvnStatus.WORDS, AvnStatus.RATE_HZ, ()),
     RelayInfo("DEF_STATUS", "CAS_DEF_STATUS", DefStatus.RT, DefStatus.SUBADDRESS, CasDefStatus.RT, CasDefStatus.SUBADDRESS, DefStatus.WORDS, DefStatus.RATE_HZ, ()),
     RelayInfo("SNS_STATUS", "CAS_SNS_STATUS", SnsStatus.RT, SnsStatus.SUBADDRESS, CasSnsStatus.RT, CasSnsStatus.SUBADDRESS, SnsStatus.WORDS, SnsStatus.RATE_HZ, ()),

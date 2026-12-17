@@ -36,7 +36,6 @@ has not been certified and must not be used to fly anything.
 - **Known limitations**, the ones an operator meets:
   - a released store has no effect on the world;
   - there is no HUD, no inertial system, no weapon system or fire control radar;
-  - the fitness check grades placeholder processor and memory readings.
 
   The full backlog is the ICD README's section 12.
 

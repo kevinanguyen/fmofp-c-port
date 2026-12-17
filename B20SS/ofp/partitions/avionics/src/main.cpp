@@ -172,6 +172,13 @@ int main(int argc, char** argv) {
         if (take_fresh(terminal, cmd)) {
             g_avionics.command(cmd, frame);
         }
+        icd::AvnLoads loads{};
+        if (take_fresh(terminal, loads) && loads.payload.epoch != 0) {
+            const auto& p = loads.payload;
+            g_avionics.fitness().set_reading(0, p.flight_control_processor, p.flight_control_memory);
+            g_avionics.fitness().set_reading(1, p.navigation_processor, p.navigation_memory);
+            g_avionics.fitness().set_reading(2, p.avionics_processor, p.avionics_memory);
+        }
         icd::AvnBusHealth report{};
         const bool have_report = take_fresh(terminal, report);
         if (have_report) {

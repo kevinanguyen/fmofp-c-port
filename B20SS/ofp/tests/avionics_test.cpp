@@ -73,6 +73,19 @@ AvnCmd command(std::uint8_t seq, AvionicsCommand what, const char* key = "", Lru
     return c;
 }
 
+TEST(FmFitnessReadings, EachComponentIsGradedOnItsOwnReading) {
+    fmofp::avionics::FmFitness f;
+    f.init();
+    f.step();
+    EXPECT_EQ(fmofp::icd::FitnessStatus::OK, f.status(0)) << "the placeholders, before any reading";
+    f.set_reading(1, 85, 40);
+    f.set_reading(2, 20, 95);
+    f.step();
+    EXPECT_EQ(fmofp::icd::FitnessStatus::OK, f.status(0));
+    EXPECT_EQ(fmofp::icd::FitnessStatus::WARNING, f.status(1));
+    EXPECT_EQ(fmofp::icd::FitnessStatus::CRITICAL, f.status(2));
+}
+
 TEST(AvionicsDeriveHealth, FollowsThePythonsOrderOfChecks) {
     SystemStatus s;
     EXPECT_EQ(LruHealth::OFFLINE, derive_health(s, false, BitStatus::PENDING)) << "an empty status";

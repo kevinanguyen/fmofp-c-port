@@ -204,7 +204,9 @@ public:
     void init() noexcept;
     // check_thresholds(component, metrics): the status it logged.
     [[nodiscard]] static icd::FitnessStatus check_thresholds(int cpu, int memory) noexcept;
-    // One pass of run(): every component against the placeholder metrics.
+    // The readings of one component (AVN_LOADS, v1.43); the placeholders above stand until the first.
+    void set_reading(std::size_t component, int cpu, int memory) noexcept;
+    // One pass of run(): every component against its latest readings.
     void step() noexcept;
     // handle_redundancy(component): true when the component is the one with a backup.
     bool handle_redundancy(icd::FitnessComponent component) noexcept;
@@ -216,6 +218,8 @@ public:
 
 private:
     std::array<icd::FitnessStatus, kFitnessComponents> status_{};
+    std::array<int, kFitnessComponents> cpu_{};
+    std::array<int, kFitnessComponents> memory_{};
     bool backup_active_{false};
 };
 

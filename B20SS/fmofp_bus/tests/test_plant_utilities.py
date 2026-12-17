@@ -161,6 +161,21 @@ class PlantCarriesTheUtilitiesTest(unittest.TestCase):
                          (without.altitude, without.heading, without.g_force))
 
 
+class LoadWorldTest(unittest.TestCase):
+    def test_the_readings_stay_normal_unless_held_and_round_trip(self):
+        model = PlantModel(seed=4, traffic=False, ground=False, weather=False)
+        self.assertEqual(m.PlantLoads(), model.loads_message(), "no reading before the first pass")
+        for _ in range(100):
+            model.step_utilities(others=True)
+            message = model.loads_message()
+            self.assertTrue(35 <= message.navigation_processor <= 70 and 40 <= message.navigation_memory <= 68)
+        model.hold = dict(memory_load=90.0)
+        status, words = model.loads_message().encode()
+        self.assertEqual(Status.OK, status)
+        status, back = m.PlantLoads.decode(words)
+        self.assertEqual((90, 90, 90), (back.flight_control_memory, back.navigation_memory, back.avionics_memory))
+
+
 if __name__ == "__main__":
     unittest.main()
 

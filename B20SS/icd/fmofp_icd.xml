@@ -28,7 +28,7 @@
     <revision version="1.36-draft" date="2026-12-14" owner="Kevin Nguyen" author="Claude, for Alee">The flight surfaces in the loop: FCS_SURFACE_STATUS to the surfaces terminal (21/11) with ailerons_steered and elevator_steered, FSF_POSITIONS to the plant (27/24).</revision>
     <revision version="1.37-draft" date="2026-12-14" owner="Kevin Nguyen" author="Claude, for Alee">The gear moves and is sensed: PLANT_GEAR_CMD (27/25), AFR_STATUS.gear_position.</revision>
     <revision version="1.42-draft" date="2026-12-16" owner="Kevin Nguyen" author="Claude, for Alee">The last displays of finishing plan C4: PFD_AUTOPILOT (11/12), the MSN_BRIEF block and its relay TSD_MSN_BRIEF, the FDM_RECORDS block and FDM_CMD DUMP.</revision>
-    <revision version="1.43-draft" date="2026-12-16" owner="Kevin Nguyen" author="Claude, for Alee">The known product limits: MSN_STATUS steer_course (turn anticipation and leg intercept); RDR_SAR_MODE_CMD a designated spotlight point.</revision>
+    <revision version="1.43-draft" date="2026-12-16" owner="Kevin Nguyen" author="Claude, for Alee">The known product limits: MSN_STATUS steer_course (turn anticipation and leg intercept); RDR_SAR_MODE_CMD a designated spotlight point; PLANT_LOADS and AVN_LOADS, real readings for the fitness check.</revision>
     <revision version="1.41-draft" date="2026-12-16" owner="Kevin Nguyen" author="Claude, for Alee">Wind: the sensed flight state carries the ground speed and the ground track (PLANT_SENSORS, BCAST_PLANT_SENSORS).</revision>
     <revision version="1.40-draft" date="2026-12-16" owner="Kevin Nguyen" author="Claude, for Alee">The ECS regulates the cabin and the airframe judges limits: PLANT_ECS_CMD (27/26), ECS_STATUS efforts and limit bits, AFR_STATUS limit bits.</revision>
     <revision version="1.39-draft" date="2026-12-15" owner="Kevin Nguyen" author="Claude, for Alee">A third hydraulic system and the oxygen bottle: PLANT_HYDRAULICS and HYD_STATUS utility_psi, PLANT_CABIN and ECS_STATUS oxygen_psi.</revision>
@@ -1977,6 +1977,17 @@
       <field name="air_quality" word="3" bits="15-0" type="uint" lsb="1/100" units="%" min="0" max="100" doc="Clean-air percentage (get_air_quality)"/>
       <field name="oxygen_psi" word="4" bits="15-0" type="uint" lsb="1" units="psi" min="0" max="65535" doc="The crew oxygen bottle's pressure (v1.39); OxygenControl models a concentration, so the plant draws the bottle around 1850 psi"/>
     </message>
+    <message id="PLANT_LOADS" rt="27" sa="27" dir="T" words="4" rate="1" title="Computer loads from the plant">
+      <doc>The processor and memory readings the fitness check grades (v1.43), one pair for each component of fmfConfig.xml: fmStatus.py compared constants, so the plant invents them as slow walks, once a second.</doc>
+      <field name="epoch" word="0" bits="15-8" type="uint" doc="1-255; 0 says there is no reading"/>
+      <field name="spare_0" word="0" bits="7-0" type="spare"/>
+      <field name="flight_control_processor" word="1" bits="15-8" type="uint" units="%" doc="Flight control computer's processor load"/>
+      <field name="flight_control_memory" word="1" bits="7-0" type="uint" units="%" doc="Flight control computer's memory use"/>
+      <field name="navigation_processor" word="2" bits="15-8" type="uint" units="%" doc="Navigation computer's processor load"/>
+      <field name="navigation_memory" word="2" bits="7-0" type="uint" units="%" doc="Navigation computer's memory use"/>
+      <field name="avionics_processor" word="3" bits="15-8" type="uint" units="%" doc="Avionics computer's processor load"/>
+      <field name="avionics_memory" word="3" bits="7-0" type="uint" units="%" doc="Avionics computer's memory use"/>
+    </message>
     <message id="PLANT_HYDRAULICS" rt="27" sa="19" dir="T" words="4" rate="1" title="Hydraulic pressures from the plant">
       <doc>What the hydraulic systems' pressure transducers would measure (v1.22): monitor_pressure read a constant 2800 psi, so the plant invents the primary and the backup system's pressures as slow random walks around 2900 psi (the primary, under load) and 2950 (the backup), once a second (the Python's loop). epoch says when a reading is new; 0 says there is none.</doc>
       <field name="epoch" word="0" bits="15-8" type="uint" doc="1-255; 0 says there is no reading"/>
@@ -2247,6 +2258,9 @@
       <field name="degraded_mask_lo" word="16" bits="15-0" type="uint" doc="Bit n = RT n reports the state DEGRADED"/>
       <field name="failure_mask_hi" word="17" bits="15-0" type="uint" doc="Bit n = RT 16+n reports the state FAILURE"/>
     <field name="failure_mask_lo" word="18" bits="15-0" type="uint" doc="Bit n = RT n reports the state FAILURE"/>
+    </message>
+    <message id="AVN_LOADS" rt="1" sa="12" dir="R" layout_of="PLANT_LOADS" rate="1" title="Computer loads, to the avionics terminal">
+      <doc>PLANT_LOADS relayed (v1.43).</doc>
     </message>
     <message id="AVN_CMD" rt="1" sa="13" dir="R" words="16" rate="aperiodic" title="Avionics command">
       <doc>RUN_INITIATED_BIT is InitiatedBIT.run_all: the six self-test probes, the five periodic probes whatever their intervals and the four interface-test probes, counted in AVN_STATUS (it does not replace the power-on results, as the Python's did not). FORCE_FAULT is LRUStatusMonitor.force_fault(key, state): key is resolved as resolve_lru_id did (an LRU id, a system key, or a part of exactly one name, whatever the case), and a key that resolves to nothing makes a scenario-declared entry named after it; CLEAR_FAULT is clear_forced_fault(key), CLEAR_ALL_FAULTS clear_forced_fault(None). APPLY_DATA_LOAD is SoftwareConfigManager.perform_update(data_load): REJECTED_INVALID for an id that is not in swcmConfig.xml. HANDLE_REDUNDANCY is FlightManagementFitness.handle_redundancy(component). The key is up to 24 characters of ASCII, two per word, the first in the high byte, padded with zeros.</doc>
@@ -2573,6 +2587,7 @@
     <relay from="HYD_STATUS" to="EICAS_HYD_STATUS"/>
     <relay from="ECS_STATUS" to="EICAS_ECS_STATUS"/>
     <relay from="ECS_STATUS" to="PLANT_ECS_CMD"/>
+    <relay from="PLANT_LOADS" to="AVN_LOADS"/>
     <relay from="AVN_STATUS" to="EICAS_AVN_STATUS"/>
     <relay from="DEF_STATUS" to="CAS_DEF_STATUS"/>
     <relay from="SNS_STATUS" to="CAS_SNS_STATUS"/>

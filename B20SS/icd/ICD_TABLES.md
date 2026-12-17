@@ -44,6 +44,7 @@ RT 31 is broadcast. Unused: 24, 25, 29, 30.
 | [`AVN_MODE_CMD`](#avn_mode_cmd) | 1 | 10 | R | 1 | aperiodic | Avionics mode command | DRAFT |
 | [`AVN_STATUS`](#avn_status) | 1 | 10 | T | 18 | 5 | Avionics status | DRAFT |
 | [`AVN_BUS_HEALTH`](#avn_bus_health) | 1 | 11 | R | 19 | 1 | Bus health report from the bus controller | DRAFT |
+| [`AVN_LOADS`](#avn_loads) | 1 | 12 | R | 4 | 1 | Computer loads, to the avionics terminal | DRAFT |
 | [`AVN_CMD`](#avn_cmd) | 1 | 13 | R | 16 | aperiodic | Avionics command | DRAFT |
 | [`COM_MODE_CMD`](#com_mode_cmd) | 2 | 10 | R | 1 | aperiodic | Communications mode command | DRAFT |
 | [`COM_STATUS`](#com_status) | 2 | 10 | T | 3 | 1 | Communications status | DRAFT |
@@ -193,6 +194,7 @@ RT 31 is broadcast. Unused: 24, 25, 29, 30.
 | [`PLANT_SURFACE_POSITIONS`](#plant_surface_positions) | 27 | 24 | R | 12 | 10 | Surface positions as received by the plant | DRAFT |
 | [`PLANT_GEAR_CMD`](#plant_gear_cmd) | 27 | 25 | R | 5 | 1 | Landing gear command, as received by the plant | DRAFT |
 | [`PLANT_ECS_CMD`](#plant_ecs_cmd) | 27 | 26 | R | 13 | 5 | Cabin regulation, as received by the plant | DRAFT |
+| [`PLANT_LOADS`](#plant_loads) | 27 | 27 | T | 4 | 1 | Computer loads from the plant | DRAFT |
 | [`SMS_MODE_CMD`](#sms_mode_cmd) | 28 | 10 | R | 1 | aperiodic | Stores management mode command | DRAFT |
 | [`SMS_STATUS`](#sms_status) | 28 | 10 | T | 16 | 5 | Stores management status | DRAFT |
 | [`SMS_CMD`](#sms_cmd) | 28 | 11 | R | 2 | aperiodic | Stores management command | DRAFT |
@@ -324,6 +326,7 @@ A relay between two block streams forwards the descriptor and each segment the s
 | [`HYD_STATUS`](#hyd_status) | [`EICAS_HYD_STATUS`](#eicas_hyd_status) | 5 | 5 |
 | [`ECS_STATUS`](#ecs_status) | [`EICAS_ECS_STATUS`](#eicas_ecs_status) | 13 | 5 |
 | [`ECS_STATUS`](#ecs_status) | [`PLANT_ECS_CMD`](#plant_ecs_cmd) | 13 | 5 |
+| [`PLANT_LOADS`](#plant_loads) | [`AVN_LOADS`](#avn_loads) | 4 | 1 |
 | [`AVN_STATUS`](#avn_status) | [`EICAS_AVN_STATUS`](#eicas_avn_status) | 18 | 5 |
 | [`DEF_STATUS`](#def_status) | [`CAS_DEF_STATUS`](#cas_def_status) | 6 | 5 |
 | [`SNS_STATUS`](#sns_status) | [`CAS_SNS_STATUS`](#cas_sns_status) | 5 | 5 |
@@ -3423,6 +3426,23 @@ What the environmental control system's sensors would measure (v1.22, fmofp_plan
 | 3 | 15-0 | `air_quality` | uint | LSB 1/100 %, range 0 to 100 | Clean-air percentage (get_air_quality) |
 | 4 | 15-0 | `oxygen_psi` | uint | LSB 1 psi, range 0 to 65535 | The crew oxygen bottle's pressure (v1.39); OxygenControl models a concentration, so the plant draws the bottle around 1850 psi |
 
+### PLANT_LOADS
+
+**Computer loads from the plant** — RT 27 · SA 27 · transmit (terminal to bus) · 4 words · 1 Hz
+
+The processor and memory readings the fitness check grades (v1.43), one pair for each component of fmfConfig.xml: fmStatus.py compared constants, so the plant invents them as slow walks, once a second.
+
+| Word | Bits | Field | Type | Scaling | Notes |
+|---|---|---|---|---|---|
+| 0 | 15-8 | `epoch` | uint | raw counts | 1-255; 0 says there is no reading |
+| 0 | 7-0 | `spare_0` | spare |  |  |
+| 1 | 15-8 | `flight_control_processor` | uint | raw counts | Flight control computer's processor load |
+| 1 | 7-0 | `flight_control_memory` | uint | raw counts | Flight control computer's memory use |
+| 2 | 15-8 | `navigation_processor` | uint | raw counts | Navigation computer's processor load |
+| 2 | 7-0 | `navigation_memory` | uint | raw counts | Navigation computer's memory use |
+| 3 | 15-8 | `avionics_processor` | uint | raw counts | Avionics computer's processor load |
+| 3 | 7-0 | `avionics_memory` | uint | raw counts | Avionics computer's memory use |
+
 ### PLANT_HYDRAULICS
 
 **Hydraulic pressures from the plant** — RT 27 · SA 19 · transmit (terminal to bus) · 4 words · 1 Hz
@@ -3822,6 +3842,14 @@ What the bus controller knows about every terminal, written by the controller it
 | 16 | 15-0 | `degraded_mask_lo` | uint | raw counts | Bit n = RT n reports the state DEGRADED |
 | 17 | 15-0 | `failure_mask_hi` | uint | raw counts | Bit n = RT 16+n reports the state FAILURE |
 | 18 | 15-0 | `failure_mask_lo` | uint | raw counts | Bit n = RT n reports the state FAILURE |
+
+### AVN_LOADS
+
+**Computer loads, to the avionics terminal** — RT 1 · SA 12 · receive (bus to terminal) · 4 words · 1 Hz
+
+PLANT_LOADS relayed (v1.43).
+
+Same layout as [`PLANT_LOADS`](#plant_loads).
 
 ### AVN_CMD
 

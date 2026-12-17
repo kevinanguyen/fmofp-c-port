@@ -553,6 +553,8 @@ InitiatedSummary BuiltInTest::run_all(const BusView& view) noexcept {
 
 void FmFitness::init() noexcept {
     status_.fill(FitnessStatus::OK);
+    cpu_.fill(kFitnessCpu);
+    memory_.fill(kFitnessMemory);
     backup_active_ = false;
 }
 
@@ -567,7 +569,18 @@ FitnessStatus FmFitness::check_thresholds(int cpu, int memory) noexcept {
     return FitnessStatus::OK;
 }
 
-void FmFitness::step() noexcept { status_.fill(check_thresholds(kFitnessCpu, kFitnessMemory)); }
+void FmFitness::set_reading(std::size_t component, int cpu, int memory) noexcept {
+    if (component < kFitnessComponents) {
+        cpu_[component] = cpu;
+        memory_[component] = memory;
+    }
+}
+
+void FmFitness::step() noexcept {
+    for (std::size_t i = 0; i < kFitnessComponents; ++i) {
+        status_[i] = check_thresholds(cpu_[i], memory_[i]);
+    }
+}
 
 bool FmFitness::handle_redundancy(icd::FitnessComponent component) noexcept {
     if (component != icd::FitnessComponent::FLIGHT_CONTROL_FITNESS) {

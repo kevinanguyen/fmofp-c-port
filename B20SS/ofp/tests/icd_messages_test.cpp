@@ -180,8 +180,8 @@ TEST(MessageTable, NoTwoMessagesShareAnAddress) {
             EXPECT_FALSE(clash) << a.id << " and " << b.id;
         }
     }
-    EXPECT_EQ(173U, kMessages.size());
-    EXPECT_EQ(63U, kRelays.size());
+    EXPECT_EQ(175U, kMessages.size());
+    EXPECT_EQ(64U, kRelays.size());
 }
 
 }  // namespace

@@ -48,13 +48,14 @@ from fmofp_bus.block import BlockPublisher
 from fmofp_bus.icd.blocks import PlantGround, PlantSensorScan, PlantTerrain, PlantTraffic
 from fmofp_bus.icd.enums import GearPosition, GearState, Ssm, TerminalState
 from fmofp_bus.icd.messages import ICD_MAJOR, ICD_MINOR, TermStatus
-from fmofp_bus.icd.messages import (PlantAirframe, PlantCabin, PlantEcsCmd, PlantElectrical, PlantEsm, PlantFcsSurfaces, PlantGearCmd, PlantSurfacePositions,
+from fmofp_bus.icd.messages import (PlantAirframe, PlantCabin, PlantEcsCmd, PlantElectrical, PlantEsm, PlantFcsSurfaces, PlantGearCmd, PlantLoads, PlantSurfacePositions,
                                     PlantGenCmd, PlantGps,
                                     PlantHydraulics, PlantInjectContact, PlantInjectWeather, PlantRf, PlantSensors,
                                     PlantThrustCmd, PlantWeather)
 from fmofp_bus.rt_process import RtProcess
 from fmofp_bus.status import Status
 from fmofp_plant.electrical import ElectricalWorld
+from fmofp_plant.loads import LoadWorld
 from fmofp_plant.utilities import AirframeWorld, CabinWorld, HydraulicsWorld
 from fmofp_plant.engine import ECU_DT, ECU_HZ, EngineWorld
 from fmofp_plant.ground import GroundScene
@@ -226,6 +227,7 @@ class PlantModel:
         self.hydraulics = HydraulicsWorld(random.Random(None if seed is None else seed ^ 0x485944),
                                          utility_rng=random.Random(None if seed is None else seed ^ 0x555449)) if utilities else None
         self.airframe = AirframeWorld(random.Random(None if seed is None else seed ^ 0x414652)) if utilities else None
+        self.loads = LoadWorld(random.Random(None if seed is None else seed ^ 0x4C4F41)) if utilities else None
         self.altitude = 10000.0       # feet
         self.speed = 500.0            # knots
         self.heading = 0.0            # degrees true
@@ -461,6 +463,10 @@ class PlantModel:
         """PLANT_AIRFRAME: the last reading; epoch 0 without the model."""
         return self.airframe.message(self.hold) if self.airframe is not None else PlantAirframe()
 
+    def loads_message(self):
+        """PLANT_LOADS: the last reading; epoch 0 without the model."""
+        return self.loads.message(self.hold) if self.loads is not None else PlantLoads()
+
     def step_utilities(self, cabin=False, others=False):
         """The utility worlds' passes: the cabin's (2 Hz) and the hydraulics' and airframe's (1 Hz), from the
         flight state now."""
@@ -470,6 +476,8 @@ class PlantModel:
             self.hydraulics.step()
         if others and self.airframe is not None:
             self.airframe.step(self.value("g_force"), self.value("altitude"))
+        if others and self.loads is not None:
+            self.loads.step()
 
     def electrical_extra_kw(self):
         """What is switched on beyond the Python's baseline draw (v1.41): the cabin's heating and pressurisation efforts the
@@ -695,6 +703,7 @@ class PlantTerminal:
         self._load(self.model.cabin_message())
         self._load(self.model.hydraulics_message())
         self._load(self.model.airframe_message())
+        self._load(self.model.loads_message())
 
     def take_generator_command(self):
         """Applies a PLANT_GEN_CMD that arrived since the last frame."""

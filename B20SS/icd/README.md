@@ -144,6 +144,8 @@ FRIENDLY branch (which the Python could never reach) works. No message, relay or
 
 **v1.43** adds `MSN_STATUS.steer_course` (10 words): the mission computer's course along the route, which the FMS now takes for the autopilot's heading in place of `bearing_to_next` (still the displays' figure). While the route is followed a waypoint without `fly_over` is left early (turn radius times tan of half the course change, up to 90 degrees) and the course closes on the leg at up to 45 degrees. New behaviour: the Python had no autopilot.
 `RDR_SAR_MODE_CMD` (7 words) may designate the SPOTLIGHT point by latitude and longitude, within 30 km.
+`PLANT_LOADS` -> `AVN_LOADS`: the processor and memory readings the fitness check grades, one pair a component, in
+place of the Python's constants (which still stand until the first reading).
 
 ## 2. Decisions this draft is built on
 
@@ -936,7 +938,7 @@ Done since v1: the C++ and Python code generators (`gen-cpp`, `gen-py`), the rel
 - A mission phase the radars could be told not to follow.
 - The surfaces' measured positions reported beside the commands in `FCS_SURFACE_STATUS` and the slats' effect on the flight (the loop itself is closed since v1.36).
 - More flight data recorder parameters than the three fdmsConfig.xml lists (the ring is dumped over the bus since v1.42).
-- Avionics (v1.20): the names of the scenario-declared LRUs on the bus (the EICAS panel numbers them), real metrics behind the fitness check, a weapon system and a fire control radar for IFT-WPN-FCR to probe, and the legacy `bitDataResponse` (detailed results as a block) still deferred.
+- Avionics (v1.20): the names of the scenario-declared LRUs on the bus (the EICAS panel numbers them), a weapon system and a fire control radar for IFT-WPN-FCR to probe, and the legacy `bitDataResponse` (detailed results as a block) still deferred.
 - The weather display's particle bookkeeping. With the drawing repaired (v1.24) the radar window still spends about 0.27 s per animation step moving its particles through the spatial grid (26 microseconds a particle, in a grid only the drawing consults), and it makes every reading's particles anew at each scan, because the feed names the readings by scan (`wx<scan>v<version>_vil_<i>`), so some ten thousand particles are alive where one generation is about four thousand. Names that last from scan to scan and a cheaper grid would take the window from three repaints a second to ten.
 - ~~A terminal that outlives the bus controller~~: repaired 2026-12-13. A terminal that sees the controller's first synchronise word (major 0, minor 0) after any other than the last before the count's wrap forgets the command numbers it took (`bus::bus_epoch`, `CommandSequence`), so the new controller's first command is never read as a repeat. Its frame-based timers never froze: every partition counts its own frames. A partition still exits after 30 s with no controller.
 - ~~Two senders on one command subaddress~~: repaired 2026-11-16, the display withdraws its command after a second (section 2). What is left of it: a display window started again counts from 1 again, so its first click is dropped if the radar's last command was the old window's number 1 and nothing was sent in between; a first number taken from the synchronise word, as the controller's is from its frame count, would make that one chance in a hundred.
