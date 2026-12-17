@@ -52,7 +52,7 @@ class ScriptedFlightTest(unittest.TestCase):
 
     def test_the_demo_flies_the_optimised_build_when_there_is_one(self):
         """`<preset>-release` (unit 30) is preferred once its bus controller exists; otherwise the debug build."""
-        preset = "windows-ucrt64" if sys.platform == "win32" else "linux-gcc"
+        preset = {"win32": "windows-ucrt64", "darwin": "macos-clang"}.get(sys.platform, "linux-gcc")
         exe = ".exe" if sys.platform == "win32" else ""
         with tempfile.TemporaryDirectory() as root:
             self.assertEqual(os.path.join(root, preset), default_build_dir(root), "nothing built: the debug directory")

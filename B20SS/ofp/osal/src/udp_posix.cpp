@@ -2,6 +2,7 @@
 #include <netinet/in.h>
 #include <poll.h>
 #include <sys/socket.h>
+#include <sys/uio.h>
 #include <unistd.h>
 
 #include <cerrno>
@@ -93,15 +94,18 @@ Status UdpSocket::receive(std::uint8_t* buffer, std::size_t capacity, std::size_
     }
 
     sockaddr_in from{};
-    socklen_t from_len = sizeof from;
-    // MSG_TRUNC reports the full datagram size even when it was cut to fit,
-    // which is how an oversized datagram is detected and dropped.
-    const ssize_t got = ::recvfrom(static_cast<int>(handle_), buffer, capacity, MSG_TRUNC,
-                                   reinterpret_cast<sockaddr*>(&from), &from_len);
+    // Darwin and Linux both report truncation in recvmsg's output flags.
+    iovec data{buffer, capacity};
+    msghdr message{};
+    message.msg_name = &from;
+    message.msg_namelen = sizeof from;
+    message.msg_iov = &data;
+    message.msg_iovlen = 1;
+    const ssize_t got = ::recvmsg(static_cast<int>(handle_), &message, 0);
     if (got < 0) {
         return Status::kIoError;
     }
-    if (static_cast<std::size_t>(got) > capacity) {
+    if ((message.msg_flags & MSG_TRUNC) != 0) {
         return Status::kBadLength;
     }
     length = static_cast<std::size_t>(got);

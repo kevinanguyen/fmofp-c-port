@@ -20,8 +20,6 @@ timespec to_timespec(Nanoseconds t) noexcept {
 
 Nanoseconds now() noexcept {
     timespec ts{};
-    // CLOCK_MONOTONIC is the same clock clock_nanosleep waits against below,
-    // so a deadline from now() is exact there, with no conversion.
     if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) {
         return 0;
     }
@@ -29,11 +27,19 @@ Nanoseconds now() noexcept {
 }
 
 Status sleep_until(Nanoseconds deadline) noexcept {
-    const timespec ts = to_timespec(deadline);
-    // A signal can interrupt the wait early; TIMER_ABSTIME makes resuming
-    // with the same deadline correct rather than cumulative.
     for (int attempt = 0; attempt < 1000; ++attempt) {
+#if defined(__APPLE__)
+        // Darwin has relative nanosleep only. Recompute after each signal.
+        const Nanoseconds current = now();
+        if (deadline <= current) {
+            return Status::kOk;
+        }
+        const timespec ts = to_timespec(deadline - current);
+        const int rc = nanosleep(&ts, nullptr) == 0 ? 0 : errno;
+#else
+        const timespec ts = to_timespec(deadline);
         const int rc = clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &ts, nullptr);
+#endif
         if (rc == 0) {
             return Status::kOk;
         }

@@ -87,6 +87,26 @@ scenario. The user manual has the procedures.
 
 On Linux, use the `linux-gcc-release` preset and `python3` in place of `py`.
 
+### macOS
+
+Use Xcode Command Line Tools, CMake 3.21 or newer, Ninja and Python 3.11–3.13.
+From the repository root:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r B20SS/requirements.txt
+cd B20SS/ofp
+cmake --preset macos-clang-release
+cmake --build --preset macos-clang-release
+cd ..
+python -m fmofp_demo --headless --seconds 5
+python -m fmofp_demo
+```
+
+The launcher prefers the release binaries. For a debug build with tests,
+install GoogleTest (`brew install googletest`) and select `macos-clang` instead.
+
 ## Testing
 
 ```bash

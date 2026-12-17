@@ -383,6 +383,8 @@ def posix_path(path: Path) -> str:
 
 
 def default_preset() -> str:
+    if sys.platform == "darwin":
+        return "macos-clang-release"
     return "windows-ucrt64-release" if IS_WINDOWS else "linux-gcc-release"
 
 

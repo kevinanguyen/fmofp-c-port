@@ -20,6 +20,17 @@
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
     },
     {
+      "name": "macos-clang",
+      "inherits": "base",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin" },
+      "cacheVariables": { "CMAKE_CXX_COMPILER": "clang++" }
+    },
+    {
+      "name": "macos-clang-release",
+      "inherits": "macos-clang",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo", "OFP_BUILD_TESTS": "OFF" }
+    },
+    {
       "name": "linux-gcc",
       "displayName": "Linux GCC",
       "inherits": "base",
@@ -63,6 +74,8 @@
     }
   ],
   "buildPresets": [
+    { "name": "macos-clang", "configurePreset": "macos-clang" },
+    { "name": "macos-clang-release", "configurePreset": "macos-clang-release" },
     { "name": "windows-ucrt64", "configurePreset": "windows-ucrt64" },
     { "name": "linux-gcc", "configurePreset": "linux-gcc" },
     { "name": "linux-asan", "configurePreset": "linux-asan" },
@@ -72,6 +85,7 @@
     { "name": "linux-clang-fuzz", "configurePreset": "linux-clang-fuzz" }
   ],
   "testPresets": [
+    { "name": "macos-clang", "configurePreset": "macos-clang", "output": { "outputOnFailure": true } },
     { "name": "windows-ucrt64", "configurePreset": "windows-ucrt64", "output": { "outputOnFailure": true } },
     { "name": "linux-gcc", "configurePreset": "linux-gcc", "output": { "outputOnFailure": true } },
     { "name": "linux-asan", "configurePreset": "linux-asan", "output": { "outputOnFailure": true } },

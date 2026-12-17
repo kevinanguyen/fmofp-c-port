@@ -304,7 +304,7 @@ def default_build_dir(build_root=None):
     """The optimised build (`<preset>-release`, unit 30) when it has been built, else the debug one: the radar
     computer's frame is several times shorter at -O2, which is what the real-time bus needs; the debug build
     stays the one the gate tests and a debugger use."""
-    preset = "windows-ucrt64" if sys.platform == "win32" else "linux-gcc"
+    preset = {"win32": "windows-ucrt64", "darwin": "macos-clang"}.get(sys.platform, "linux-gcc")
     build_root = build_root or os.path.join(B20SS, "ofp", "build")
     release = os.path.join(build_root, preset + "-release")
     exe = ".exe" if sys.platform == "win32" else ""
