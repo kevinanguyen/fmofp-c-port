@@ -4197,6 +4197,12 @@ done before this file existed are condensed from the private session notes.
   `nav-ring`'s patch, so the ticket did not apply, `v2.0.0` included. Moved; `together_check.py merge` is OK.
 - *Lesson*: run `py sstr/together_check.py merge` after any change to the mission computer, the FMS or the radar's main.
 
+### 2026-12-17 - the recorder no longer waits for the disk at each commit - by Alee's agent
+- *What*: `test_recorder_e2e` failed on a Windows CI runner (run 49978247595, 21 `fcs_data` rows of at least 60; also
+  2026-12-10, 10 rows). The recorder writes once per table per period and skips a period it was too busy to see; each
+  write committed five SQLite files with a disk flush. Measured here: 22 ms median (2.9 ms without the flush).
+  `PRAGMA synchronous=OFF`. The cause on the runner is inferred from that, not observed there.
+
 ---
 
 ## 8. Decisions (append-only: date, who, what, why)
@@ -4617,6 +4623,8 @@ done before this file existed are condensed from the private session notes.
   leg is intercepted at up to 45 degrees and a waypoint without fly_over is turned before; a spotlight point is
   designated by latitude and longitude within 30 km; the fitness readings are the plant's; a released store only makes
   a crater. The HUD, inertial system and weapon systems are left to a decision of their own. Kevin has not been told.
+- 2026-12-17, Alee ("Fix the recorder test"), design by Alee's agent (either human may change it): the recorder's
+  databases are not flushed to disk at each commit; a power cut may damage them.
 
 ---
 

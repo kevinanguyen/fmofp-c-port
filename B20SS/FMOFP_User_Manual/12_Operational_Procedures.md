@@ -94,7 +94,8 @@ py -m fmofp_recorder
 writes, beside a flying aircraft, the database tables the original services wrote (`comms_data`, `defensive_events`,
 `fuel_tanks`, `engines`, `fuel_lines`, `ecu_data`, `fcs_data`, `surface_data`, `mission_data`, `pms_data`), in their
 files and columns, under `logs/recorder/`, from the values the bus carries. `py -m fmofp_demo --record` runs it with
-the demo. Read them back from the prompt:
+the demo. The recorder does not wait for the disk at each write, so a power cut can damage the database files. Read
+them back from the prompt:
 
 ```
 fmofp> tables

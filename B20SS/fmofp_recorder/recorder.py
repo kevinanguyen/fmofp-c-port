@@ -35,6 +35,10 @@ class Recorder:
         for database in t.DATABASES:
             # One writer, but `open()` and the loop may run on different threads (a test opens, a thread steps).
             conn = sqlite3.connect(os.path.join(self.out_dir, database), check_same_thread=False)
+            # No wait for the disk at each commit: a commit across the files took 22 ms here with it, a bus frame
+            # being 20, and rows were lost on a slow disk. A program that dies loses nothing; a power cut or an
+            # operating system crash may damage the file being written.
+            conn.execute("PRAGMA synchronous=OFF")
             self.connections[database] = conn
         for table in t.TABLES:
             self.connections[table.database].execute(t.create_sql(table))
