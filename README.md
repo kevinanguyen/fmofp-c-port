@@ -89,8 +89,15 @@ On Linux, use the `linux-gcc-release` preset and `python3` in place of `py`.
 
 ### macOS
 
-Use Xcode Command Line Tools, CMake 3.21 or newer, Ninja and Python 3.11–3.13.
-From the repository root:
+1. In Terminal, run `xcode-select --install`. Click **Install** in the dialog
+   and wait for it to finish. Only the Xcode Command Line Tools are needed,
+   not the full Xcode app. If the tools are already installed, skip ahead.
+2. If you don't have Homebrew, follow the [Homebrew installation instructions](https://brew.sh/)
+   and run the **Next steps** commands printed by the installer so your shell can find `brew`.
+3. Install Ninja and CMake with `brew install ninja cmake`. Verify both with
+   `ninja --version` and `cmake --version` (CMake 3.21 or newer is required).
+
+With Python 3.11–3.13 installed, run the following from the repository root:
 
 ```bash
 python3 -m venv .venv
