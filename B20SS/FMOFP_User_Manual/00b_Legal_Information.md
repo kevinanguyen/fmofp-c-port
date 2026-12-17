@@ -37,9 +37,7 @@ has not been certified and must not be used to fly anything.
   - the autopilot steers straight at a waypoint, with no turn anticipation or leg intercept;
   - a released store has no effect on the world, and no spotlight point can be designated for the SAR;
   - there is no HUD, no inertial system, no weapon system or fire control radar;
-  - the fitness check grades placeholder processor and memory readings;
-  - a generator held at zero shows GEN FAIL but never MAIN BUS LO;
-  - the holographic PFD has no heading bug.
+  - the fitness check grades placeholder processor and memory readings.
 
   The full backlog is the ICD README's section 12.
 

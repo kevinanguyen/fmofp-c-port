@@ -67,6 +67,8 @@ class ElectricalWorldTest(unittest.TestCase):
         held.step()
         free.step()
         self.assertEqual(0.0, held.generator_output, "max(0, output), as set_generator_output had it")
+        self.assertEqual((0.0, 0.0), (held.main_bus_voltage, held.generator_frequency), "the main bus is dead")
+        self.assertEqual(free.aux_bus_voltage, held.aux_bus_voltage, "the batteries hold the auxiliary bus")
         self.assertTrue(held.command(m.PwrGenCmd(override=False, sequence=3)))
         held.step()
         free.step()

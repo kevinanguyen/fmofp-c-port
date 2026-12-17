@@ -184,6 +184,7 @@ class CasEndToEndTest(unittest.TestCase):
         # The generator held at zero: both GEN rows FAULT once the next reading reaches the power terminal.
         held = self.all_in_window(framed, m.CasAlerts, 360, FRAMES)
         self.assertTrue(all(a.elec_gen_1_fault and a.elec_gen_2_fault for a in held), held[0])
+        self.assertTrue(all(a.elec_main_bus_lo for a in held), "the main bus is the generator's")
 
         # 55 chaff released: 5 left, a caution with the number in its text.
         def_status = [msg for msg in self.all_in_window(framed, m.DefStatus, 360, FRAMES)][-1]

@@ -8,7 +8,8 @@ PLANT_ELECTRICAL once a second in the Python's draw order. The power management 
 bookkeeping: the batteries, the coolant loop, the cabin. Its SET_GENERATOR_OUTPUT (the Python's
 set_generator_output, whose value the next second's draw overwrote) holds the generator at the commanded output
 (PLANT_GEN_CMD) until GENERATOR_AUTO; the draw is made and discarded meanwhile, so a seeded run keeps its
-sequence.
+sequence. A generator at zero leaves the main bus and its frequency at zero (the Python drew them
+independently, so MAIN BUS LO could never show); the 28 V auxiliary bus is the batteries' and stays.
 """
 
 from fmofp_bus.icd import messages as m
@@ -57,6 +58,9 @@ class ElectricalWorld:
         self.aux_bus_voltage = u(*AUX_BUS_V)
         self.generator_frequency = u(*FREQUENCY_HZ)
         self.power_factor = u(*POWER_FACTOR)
+        if self.generator_output <= 0.0:  # the main bus is the generator's: the draws are made and discarded
+            self.main_bus_voltage = 0.0
+            self.generator_frequency = 0.0
         self.epoch = self.epoch % 255 + 1
 
     def message(self):
