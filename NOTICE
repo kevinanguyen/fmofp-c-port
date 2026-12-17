@@ -1,15 +1,10 @@
 FMOFP - Flight Management Operating Flight Program
-Copyright (C) 2024-2026 TubAleeLo and the FMOFP contributors
+Copyright (c) 2024-2026 TubAleeLo. All rights reserved.
 
-This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
-License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any
-later version. It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the
-implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the file LICENSE for the whole text.
-
-SPDX-License-Identifier: GPL-3.0-or-later
+This software is proprietary: see the file LICENSE.
 
 FMOFP is a simulation for training. It is not certified and must not be used to fly anything.
 
-Third-party parts keep their own licences: PyQt6 (GPL v3, Riverbank Computing) and the other packages under
-B20SS/PyQt6 and "B20SS/python packages"; the MinGW runtime libraries a Windows release archive carries (libgcc and
-libstdc++: GPL v3 with the GCC Runtime Library Exception; libwinpthread: MIT and BSD).
+Third-party parts keep their own licences: PyQt6 (GPL v3 or a commercial licence, Riverbank Computing) and the other
+packages under B20SS/PyQt6 and "B20SS/python packages"; the MinGW runtime libraries a Windows release archive carries
+(libgcc and libstdc++: GPL v3 with the GCC Runtime Library Exception; libwinpthread: MIT and BSD).

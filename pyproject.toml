@@ -36,7 +36,7 @@ requires-python = ">=3.10"
 # NOTE: no `license` field. The table form ({text = ...}) is deprecated and
 # warns on build; the SPDX string form needs setuptools>=77, which is newer
 # than CI's floor. setuptools picks up the LICENSE file automatically either
-# way (it lands in dist-info/licenses/). The project is GPL-3.0-or-later: see
+# way (it lands in dist-info/licenses/). The project is proprietary: see
 # LICENSE, NOTICE and the manual's legal chapter.
 authors = [{ name = "TubAleeLo" }]
 keywords = ["avionics", "simulation", "radar", "MIL-STD-1553B", "PyQt6"]

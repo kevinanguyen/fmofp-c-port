@@ -98,7 +98,7 @@ person may continue it in their next session; when it is green it is rebased ont
 
 ## 1. Current state (rewrite this block; keep it short and exact)
 
-- **2026-12-13: the goal is now a finished product** (Alee, section 8): the next work is `FINISHING_PLAN.md`, one item at a time, A before B. Licence GPL-3.0-or-later, release 2.0.0.
+- **2026-12-13: the goal is now a finished product** (Alee, section 8): the next work is `FINISHING_PLAN.md`, one item at a time, A before B. Release 2.0.0 (the licence: see 2026-12-16 below).
 - **2026-12-13 (later): finishing plan A1 done, ICD v1.33** (the autopilot flies heading, altitude, vertical speed and
   airspeed; 166 message definitions, 56 relays).
 - **2026-12-14: finishing plan A2 done, ICD v1.34** (attitude commands and maneuvers are flown and held until released;
@@ -136,8 +136,8 @@ person may continue it in their next session; when it is green it is rebased ont
 - **2026-12-16 (later): finishing plan C4 partly done, no ICD change (still v1.41)**: the MFD's SAR page boxes the significant change regions (the ship that moved is two boxes). The other five displays of C4 (holographic weather page, autopilot bugs on the PFD, mission briefing texts, LRU table, recorder dump) are not done. **The next ICD change takes v1.42.** Group C is otherwise complete.
 - **2026-12-16 (later): finishing plan C4 done, ICD v1.42; group C is complete** (PFD autopilot bugs, briefing texts on the TSD, holographic weather page, LRU panel under the EICAS, `fdr` recorder dump; 173 message definitions, 63 relays). **The next ICD change takes v1.43.** Kevin has not been told groups B and C were done. Next: group D, not started.
 - **2026-12-16: finishing plan D1 and D2 done** (tested machine and hour soak; manual brought up to groups A to C;
-  `RELEASE_NOTES_2.0.0.md` drafted). **D4 (tag and publish 2.0.0) waits on D3**, Kevin's and Derek's agreement to the
-  GPL, which nobody has asked them yet as far as this file knows. No ICD change (next is still v1.43).
+  `RELEASE_NOTES_2.0.0.md` drafted). **The GPL was dropped the same day** (Alee, section 8): the project is proprietary
+  again, D3 is gone, and D4 (tag 2.0.0, hand it to the interns) waits only on Alee's word. No ICD change (next is still v1.43).
 - **Branch** `port/cpp` on `origin` = github.com/kevinanguyen/fmofp-c-port (renamed from
   `fmofp` on 2026-11-04; the old URL redirects, new clones use the new name). HEAD: see
   `git log -1`. Last milestone: `c78d4af` unit 28 scenario engine + debug CLI, ICD v1.23 (2026-11-10, section 7; CI run
@@ -4587,6 +4587,10 @@ done before this file existed are condensed from the private session notes.
 - 2026-12-16, Alee ("Do remaining C4"), design by Alee's agent (either human may change it): each of the five gets the smallest display that shows it: bugs on the PFD, a panel under the TSD and the EICAS, a prompt command for the recorder, the standard weather display on the holographic page. Kevin has not been told.
 - 2026-12-16, Alee ("Start group D"), design by Alee's agent (either human may change it): D1's specification is the
   one machine the soak flew on, stated as tested and not as a proven minimum. Nothing is tagged or published until D3.
+- 2026-12-16, Alee ("Since this project is meant for an intern project lets say no on the GPL-3.0"): the licence of
+  2026-12-13 is withdrawn and the earlier proprietary `LICENSE` restored; D3 is dropped. Told to Alee: PyQt6 is GPL v3 or
+  commercial, so a copy handed outside the organisation needs a PyQt commercial licence (PySide6, LGPL, is the other
+  way); and `port/cpp` carried the GPL text publicly from 2026-12-13, which cannot be taken back for copies made then.
 
 ---
 

@@ -10,7 +10,7 @@ The analysis below is as written on 2026-12-05. Where each finding stands now:
 | Finding | Now |
 |---|---|
 | 1 What "production" means | Answered by Alee (2026-12-13): a finished product. The work list is `FINISHING_PLAN.md`. Kevin has not been asked |
-| 2 Licence beside PyQt6 | GPL-3.0-or-later (Alee, 2026-12-13). **Kevin and Derek have not yet agreed** |
+| 2 Licence beside PyQt6 | Proprietary again (Alee, 2026-12-16, for the intern program). **The conflict with PyQt6's GPL is open** for any copy handed outside the organisation |
 | 3 Empty FMS commands | Fixed |
 | 4 BIT can never fail | Fixed (2026-12-10). The fitness check's equality is left as the example intern ticket |
 | 5 Nothing recovers | Fixed: a dead partition is started again, a partition leaves a lost controller, and takes a new one's commands |

@@ -126,6 +126,6 @@ coverage floors, clang-tidy and ruff. The legacy Python suites:
 
 ## License
 
-GNU General Public License, version 3 or later: see [LICENSE](LICENSE) and [NOTICE](NOTICE). The displays are
-built on PyQt6, which is GPL v3 (or commercial), so the whole is distributed under the GPL. The software is for
-training and simulation and is not certified for flight.
+Proprietary, all rights reserved: see [LICENSE](LICENSE) and [NOTICE](NOTICE). Third-party parts keep their own
+licences; the displays are built on PyQt6, which is GPL v3 or commercial. The software is for training and
+simulation and is not certified for flight.

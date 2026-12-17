@@ -22,5 +22,4 @@ tested on. Known limitations are in the manual's legal and status chapter.
 
 ## Licence
 
-GNU General Public License, version 3 or later (`LICENSE`, `NOTICE`). The source is this repository at the release's
-tag.
+Proprietary, all rights reserved (`LICENSE`, `NOTICE`). For the intern program.

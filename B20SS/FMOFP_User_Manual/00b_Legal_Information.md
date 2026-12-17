@@ -8,11 +8,12 @@
 
 **© 2024-2026 TubAleeLo and the FMOFP contributors**
 Flight Management Operating Flight Program (FMOFP)
+All rights reserved.
 
-This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
-License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any
-later version. It comes without any warranty. The whole text is in `LICENSE` at the top of the repository, and
-`NOTICE` beside it names the third-party parts.
+This software and documentation are proprietary. No part of them may be reproduced, distributed or transmitted
+in any form or by any means without the prior written permission of the copyright holder, except for brief
+quotations in critical reviews and other noncommercial uses permitted by copyright law. The text is in `LICENSE`
+at the top of the repository, and `NOTICE` beside it names the third-party parts.
 
 ---
 

@@ -5,8 +5,8 @@
 Run from B20SS after the optimised build (`bash verify.sh` makes it). The archive unpacks to a folder that runs
 with Python and `pip install -r B20SS/requirements.txt` alone: no compiler, no git. What goes in is what git
 tracks, without the tests, plus the programs and, on Windows, the three MinGW libraries they load. PyQt6 and the
-other Python packages are not bundled. Nothing is published: whoever hands the archive on answers for the
-project's licence (GPL-3.0-or-later, LICENSE and NOTICE), which asks that the source go with it.
+other Python packages are not bundled. Nothing is published. The project is proprietary (LICENSE, NOTICE):
+whoever hands the archive on needs the copyright holder's permission.
 """
 import argparse
 import hashlib
