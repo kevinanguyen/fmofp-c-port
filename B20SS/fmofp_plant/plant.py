@@ -48,7 +48,7 @@ from fmofp_bus.block import BlockPublisher
 from fmofp_bus.icd.blocks import PlantGround, PlantSensorScan, PlantTerrain, PlantTraffic
 from fmofp_bus.icd.enums import GearPosition, GearState, Ssm, TerminalState
 from fmofp_bus.icd.messages import ICD_MAJOR, ICD_MINOR, TermStatus
-from fmofp_bus.icd.messages import (PlantAirframe, PlantCabin, PlantEcsCmd, PlantElectrical, PlantEsm, PlantFcsSurfaces, PlantGearCmd, PlantLoads, PlantSurfacePositions,
+from fmofp_bus.icd.messages import (PlantAirframe, PlantCabin, PlantEcsCmd, PlantElectrical, PlantEsm, PlantFcsSurfaces, PlantGearCmd, PlantLoads, PlantStores, PlantSurfacePositions,
                                     PlantGenCmd, PlantGps,
                                     PlantHydraulics, PlantInjectContact, PlantInjectWeather, PlantRf, PlantSensors,
                                     PlantThrustCmd, PlantWeather)
@@ -240,6 +240,7 @@ class PlantModel:
         self.landing_gear = "up"       # "up", "down" or "transit"
         self.gear_down = 0.0          # 0 up and locked, 1 down and locked
         self.gear_target = None       # where it has been commanded; None: not commanded
+        self.released_seen = None     # the stores computer's released count, once heard
         self.latitude = float(latitude)    # degrees, WGS-84
         self.longitude = float(longitude)
         self.home_latitude = float(latitude)   # the origin of the traffic's east-north-up frame
@@ -343,6 +344,28 @@ class PlantModel:
             return False
         self.dynamics.positions(message.payload)
         return True
+
+    def stores_command(self, words):
+        """A PLANT_STORES (SMS_STATUS) received: every store released since the last one falls from here and lands
+        ahead along the ground track (no drag), 30 m apart. The first status only says where the count stands.
+        Returns how many craters were made."""
+        status, message = PlantStores.decode(words)
+        if status != Status.OK:
+            return 0
+        count = message.payload.stores_released
+        new = 0 if self.released_seen is None else max(0, count - self.released_seen)
+        self.released_seen = count
+        if new == 0 or self.ground is None:
+            return 0
+        fall_s = math.sqrt(2.0 * max(0.0, self.value("altitude")) * 0.3048 / 9.81)
+        east_kt, north_kt = self.ground_velocity()
+        speed = math.hypot(east_kt, north_kt)
+        along = (east_kt / speed, north_kt / speed) if speed > 0.0 else (0.0, 1.0)
+        east, north = self.ownship_enu()[:2]
+        for n in range(new):
+            distance = speed * 0.514444 * fall_s + 30.0 * n
+            self.ground.add_crater(east + along[0] * distance, north + along[1] * distance)
+        return new
 
     def move(self, dt):
         """Advance the position by the (held) speed and heading for dt seconds.
@@ -666,6 +689,12 @@ class PlantTerminal:
         if status == Status.OK and fresh:
             self.model.gear_command(words)
 
+    def take_stores(self):
+        """Applies a PLANT_STORES that arrived since the last frame."""
+        status, words, fresh = self.process.terminal.get_received(PlantStores.SUBADDRESS)
+        if status == Status.OK and fresh:
+            self.model.stores_command(words)
+
     def publish_terrain(self):
         status, words = self.model.terrain_message().encode()
         if status not in (Status.OK, Status.CLAMPED):
@@ -775,6 +804,7 @@ class PlantTerminal:
         self.take_thrust_command()
         self.take_surface_command()
         self.take_gear_command()
+        self.take_stores()
         self.take_ecs_command()
         self.take_generator_command()
         self.take_injections()

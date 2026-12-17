@@ -21,6 +21,8 @@ OPEN_GROUND = 60  # the radar's level for ground that is nothing in particular (
 MAX_POINTS = PlantGround.MAX_POINT
 MAX_LINES = PlantGround.MAX_LINE
 MAX_AREAS = PlantGround.MAX_AREA
+CRATER_BRIGHTNESS = 12
+CRATER_SIZE_M = 40.0
 
 
 def to_latlon(east_m, north_m, home_latitude=0.0, home_longitude=0.0):
@@ -146,6 +148,13 @@ class GroundScene:
         self.home = (float(home_latitude), float(home_longitude))
         self.t = 0.0
         self.seq = 0
+        self.craters = []
+
+    def add_crater(self, east_m, north_m):
+        """A released store's crater, metres from home. The block has room for few points: the oldest crater
+        gives way."""
+        self.craters.append(Point(GroundFeature.CRATER, CRATER_BRIGHTNESS, CRATER_SIZE_M, (east_m, north_m)))
+        del self.craters[:max(0, len(self.craters) - (MAX_POINTS - len(self.points)))]
 
     def update(self, dt):
         self.t += dt
@@ -157,7 +166,7 @@ class GroundScene:
     def message(self):
         self.seq = (self.seq + 1) % 256
         block = PlantGround(scene_seq=self.seq)
-        block.point = [p.record(self.t, self.home) for p in self.points]
+        block.point = [p.record(self.t, self.home) for p in self.points + self.craters]
         block.line = [l.record(self.home) for l in self.lines]
         block.area = [a.record(self.home) for a in self.areas]
         return block

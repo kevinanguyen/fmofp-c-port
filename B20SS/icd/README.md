@@ -146,6 +146,8 @@ FRIENDLY branch (which the Python could never reach) works. No message, relay or
 `RDR_SAR_MODE_CMD` (7 words) may designate the SPOTLIGHT point by latitude and longitude, within 30 km.
 `PLANT_LOADS` -> `AVN_LOADS`: the processor and memory readings the fitness check grades, one pair a component, in
 place of the Python's constants (which still stand until the first reading).
+`SMS_STATUS` -> `PLANT_STORES`: each newly released store falls without drag and leaves a `CRATER` point in the
+ground scene.
 
 ## 2. Decisions this draft is built on
 
@@ -929,7 +931,7 @@ Done since v1: the C++ and Python code generators (`gen-cpp`, `gen-py`), the rel
 
 - ~~The HUD as a terminal, listening to the broadcasts it needs (the EICAS went on in v1.9, the TSD in v1.11, the SMS in v1.14). The EICAS's rows have all filled in that have a system behind them (the MFD's communications and mission pages and the TSD's route and order of battle with v1.16, the radar warning contacts and the EICAS's countermeasures with v1.17, its electrical rows with v1.19, its hydraulic and cabin rows with v1.22; SYS C and OXY PSI have none).~~ Struck with unit 27 (2026-11-02): the Python HUD is an empty placeholder.
 - ~~Retiring `radar_to_display_bridge.py` and the in-process messaging stack from the Python once no display reads them.~~ Done in unit 29 (2026-11-12): both deleted.
-- Periodic data messages for each remaining subsystem and display input: ~~a stores management computer for the SMS~~ (done in v1.26, RT 28), HUD. Released stores reaching the world (the plant, the targets, the mission computer's engagement) are not modelled. These come from the display and subsystem inventories, and are added partition by partition as the port reaches them.
+- Periodic data messages for each remaining subsystem and display input: ~~a stores management computer for the SMS~~ (done in v1.26, RT 28), HUD. Released stores leave craters since v1.43; their effect on targets and the mission computer's engagement is not modelled. These come from the display and subsystem inventories, and are added partition by partition as the port reaches them.
 - A radar altimeter in the plant, if a consumer ever needs the height over the ground directly below rather than the TFR's look-ahead clearance.
 - Detailed BIT results per terminal.
 - `SET_CONTROL_SURFACES` in `fmsControl.process_command()` overlaps with `FCS_SURFACE_CMD`; the FCS owns surface commands and the FMS does not forward them.

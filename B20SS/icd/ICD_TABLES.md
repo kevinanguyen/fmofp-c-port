@@ -195,6 +195,7 @@ RT 31 is broadcast. Unused: 24, 25, 29, 30.
 | [`PLANT_GEAR_CMD`](#plant_gear_cmd) | 27 | 25 | R | 5 | 1 | Landing gear command, as received by the plant | DRAFT |
 | [`PLANT_ECS_CMD`](#plant_ecs_cmd) | 27 | 26 | R | 13 | 5 | Cabin regulation, as received by the plant | DRAFT |
 | [`PLANT_LOADS`](#plant_loads) | 27 | 27 | T | 4 | 1 | Computer loads from the plant | DRAFT |
+| [`PLANT_STORES`](#plant_stores) | 27 | 28 | R | 16 | 5 | Stores status, to the plant | DRAFT |
 | [`SMS_MODE_CMD`](#sms_mode_cmd) | 28 | 10 | R | 1 | aperiodic | Stores management mode command | DRAFT |
 | [`SMS_STATUS`](#sms_status) | 28 | 10 | T | 16 | 5 | Stores management status | DRAFT |
 | [`SMS_CMD`](#sms_cmd) | 28 | 11 | R | 2 | aperiodic | Stores management command | DRAFT |
@@ -335,6 +336,7 @@ A relay between two block streams forwards the descriptor and each segment the s
 | [`CAS_ALERTS`](#cas_alerts) | [`EICAS_CAS_ALERTS`](#eicas_cas_alerts) | 13 | 5 |
 | [`SMS_STATUS`](#sms_status) | [`DSP_SMS_STORES`](#dsp_sms_stores) | 16 | 5 |
 | [`SMS_STATUS`](#sms_status) | [`MFD_SMS_STORES`](#mfd_sms_stores) | 16 | 5 |
+| [`SMS_STATUS`](#sms_status) | [`PLANT_STORES`](#plant_stores) | 16 | 5 |
 | [`MSN_BRIEF`](#msn_brief) | `TSD_MSN_BRIEF` | block: 4 + 32 per frame | 10 |
 
 ## Mode codes
@@ -765,6 +767,7 @@ What a feature of the plant's ground scene is (fmofp_plant.ground, PLANT_GROUND)
 | 6 | LAKE |  |  |
 | 7 | FOREST |  |  |
 | 8 | URBAN |  |  |
+| 9 | CRATER |  | Where a released store landed (v1.43) |
 
 ### `change_type` (2 bits)
 
@@ -3442,6 +3445,14 @@ The processor and memory readings the fitness check grades (v1.43), one pair for
 | 2 | 7-0 | `navigation_memory` | uint | raw counts | Navigation computer's memory use |
 | 3 | 15-8 | `avionics_processor` | uint | raw counts | Avionics computer's processor load |
 | 3 | 7-0 | `avionics_memory` | uint | raw counts | Avionics computer's memory use |
+
+### PLANT_STORES
+
+**Stores status, to the plant** — RT 27 · SA 28 · receive (bus to terminal) · 16 words · 5 Hz
+
+SMS_STATUS relayed (v1.43): each store newly released falls and leaves a crater in the ground scene.
+
+Same layout as [`SMS_STATUS`](#sms_status).
 
 ### PLANT_HYDRAULICS
 

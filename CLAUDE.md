@@ -140,6 +140,10 @@ person may continue it in their next session; when it is green it is rebased ont
   again, D3 is gone, and D4 (tag 2.0.0, hand it to the interns) waits only on Alee's word. No ICD change (next is still v1.43).
 - **2026-12-16: 2.0.0 is tagged** (`v2.0.0` on `b8949a5`, pushed, CI green). No GitHub release or archive is published.
   The finishing plan is done. Open: PyQt6's licence for copies handed outside the organisation.
+- **2026-12-17: the manual's smaller known limits are closed (ICD v1.43)**: holographic heading bug, MAIN BUS LO with no
+  generator, turn anticipation and leg intercept, a SAR spotlight point, fitness readings from the plant, a released
+  store's crater. Not built: HUD, inertial system, weapon system and fire control radar. **The next ICD change takes
+  v1.44.** The `v2.0.0` tag has a fault for the SSTRs: `nav-ring`'s bug patch does not apply to it (repaired after).
 - **Branch** `port/cpp` on `origin` = github.com/kevinanguyen/fmofp-c-port (renamed from
   `fmofp` on 2026-11-04; the old URL redirects, new clones use the new name). HEAD: see
   `git log -1`. Last milestone: `c78d4af` unit 28 scenario engine + debug CLI, ICD v1.23 (2026-11-10, section 7; CI run
@@ -4187,6 +4191,12 @@ done before this file existed are condensed from the private session notes.
 - *What*: D4, at Alee's "Tag 2.0.0": annotated tag `v2.0.0` on `b8949a5` after CI passed on it; a release archive
   built from it on Alee's machine (`dist/`, not committed or published). `main` was not moved.
 
+### 2026-12-17 - the manual's smaller known limits (ICD v1.43) - by Alee's agent
+- *What*: the six above, one commit each; ICD README section 2 has the v1.43 paragraph.
+- *Found*: the C4 briefing code (`1d67654`) sat between `fill_status()` and `fill_plan()`, inside the context of
+  `nav-ring`'s patch, so the ticket did not apply, `v2.0.0` included. Moved; `together_check.py merge` is OK.
+- *Lesson*: run `py sstr/together_check.py merge` after any change to the mission computer, the FMS or the radar's main.
+
 ---
 
 ## 8. Decisions (append-only: date, who, what, why)
@@ -4603,6 +4613,10 @@ done before this file existed are condensed from the private session notes.
   2026-12-13 is withdrawn and the earlier proprietary `LICENSE` restored; D3 is dropped. Told to Alee: PyQt6 is GPL v3 or
   commercial, so a copy handed outside the organisation needs a PyQt commercial licence (PySide6, LGPL, is the other
   way); and `port/cpp` carried the GPL text publicly from 2026-12-13, which cannot be taken back for copies made then.
+- 2026-12-17, Alee ("let's address the known product limits"), design by Alee's agent (either human may change it): the
+  leg is intercepted at up to 45 degrees and a waypoint without fly_over is turned before; a spotlight point is
+  designated by latitude and longitude within 30 km; the fitness readings are the plant's; a released store only makes
+  a crater. The HUD, inertial system and weapon systems are left to a decision of their own. Kevin has not been told.
 
 ---
 

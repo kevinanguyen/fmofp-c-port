@@ -316,6 +316,7 @@ class GroundFeature(enum.IntEnum):
     LAKE = 6
     FOREST = 7
     URBAN = 8
+    CRATER = 9  # Where a released store landed (v1.43)
 
 
 class ChangeType(enum.IntEnum):

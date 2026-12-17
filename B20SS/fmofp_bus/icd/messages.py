@@ -10258,6 +10258,29 @@ class SmsStatus:
 
 
 @dataclass
+class PlantStores:
+    """PLANT_STORES - Stores status, to the plant. RT 27 · SA 28 · receive (bus to terminal) · 16 words · 5 Hz.
+
+    SMS_STATUS relayed (v1.43): each store newly released falls and leaves a crater in the ground scene.
+    """
+    RT: ClassVar[int] = 27
+    SUBADDRESS: ClassVar[int] = 28
+    DIRECTION: ClassVar[str] = "R"
+    RATE_HZ: ClassVar[int] = 5
+    WORDS: ClassVar[int] = SmsStatus.WORDS
+
+    payload: SmsStatus = field(default_factory=SmsStatus)
+
+    def encode(self) -> Tuple[Status, List[int]]:
+        return self.payload.encode()
+
+    @classmethod
+    def decode(cls, words) -> Tuple[Status, Optional["PlantStores"]]:
+        status, payload = SmsStatus.decode(words)
+        return status, (cls(payload=payload) if payload is not None else None)
+
+
+@dataclass
 class SmsModeCmd:
     """SMS_MODE_CMD - Stores management mode command. RT 28 · SA 10 · receive (bus to terminal) · 1 words · aperiodic.
     """
@@ -10537,6 +10560,7 @@ MESSAGES = (
     MessageInfo("FSF_POSITIONS", FsfPositions.RT, FsfPositions.SUBADDRESS, FsfPositions.DIRECTION, FsfPositions.WORDS, FsfPositions.RATE_HZ, FsfPositions),
     MessageInfo("PLANT_CABIN", PlantCabin.RT, PlantCabin.SUBADDRESS, PlantCabin.DIRECTION, PlantCabin.WORDS, PlantCabin.RATE_HZ, PlantCabin),
     MessageInfo("PLANT_LOADS", PlantLoads.RT, PlantLoads.SUBADDRESS, PlantLoads.DIRECTION, PlantLoads.WORDS, PlantLoads.RATE_HZ, PlantLoads),
+    MessageInfo("PLANT_STORES", PlantStores.RT, PlantStores.SUBADDRESS, PlantStores.DIRECTION, PlantStores.WORDS, PlantStores.RATE_HZ, PlantStores),
     MessageInfo("PLANT_HYDRAULICS", PlantHydraulics.RT, PlantHydraulics.SUBADDRESS, PlantHydraulics.DIRECTION, PlantHydraulics.WORDS, PlantHydraulics.RATE_HZ, PlantHydraulics),
     MessageInfo("PLANT_AIRFRAME", PlantAirframe.RT, PlantAirframe.SUBADDRESS, PlantAirframe.DIRECTION, PlantAirframe.WORDS, PlantAirframe.RATE_HZ, PlantAirframe),
     MessageInfo("ECS_STATUS", EcsStatus.RT, EcsStatus.SUBADDRESS, EcsStatus.DIRECTION, EcsStatus.WORDS, EcsStatus.RATE_HZ, EcsStatus),
@@ -10653,4 +10677,5 @@ RELAYS = (
     RelayInfo("CAS_ALERTS", "EICAS_CAS_ALERTS", CasAlerts.RT, CasAlerts.SUBADDRESS, EicasCasAlerts.RT, EicasCasAlerts.SUBADDRESS, CasAlerts.WORDS, CasAlerts.RATE_HZ, ()),
     RelayInfo("SMS_STATUS", "DSP_SMS_STORES", SmsStatus.RT, SmsStatus.SUBADDRESS, DspSmsStores.RT, DspSmsStores.SUBADDRESS, SmsStatus.WORDS, SmsStatus.RATE_HZ, ()),
     RelayInfo("SMS_STATUS", "MFD_SMS_STORES", SmsStatus.RT, SmsStatus.SUBADDRESS, MfdSmsStores.RT, MfdSmsStores.SUBADDRESS, SmsStatus.WORDS, SmsStatus.RATE_HZ, ()),
+    RelayInfo("SMS_STATUS", "PLANT_STORES", SmsStatus.RT, SmsStatus.SUBADDRESS, PlantStores.RT, PlantStores.SUBADDRESS, SmsStatus.WORDS, SmsStatus.RATE_HZ, ()),
 )

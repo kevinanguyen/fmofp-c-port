@@ -34,7 +34,7 @@ has not been certified and must not be used to fly anything.
   function unusable, or new behaviour), the departure is recorded with its evidence in `B20SS/icd/README.md`,
   section 2.
 - **Known limitations**, the ones an operator meets:
-  - a released store has no effect on the world;
+  - a released store leaves a crater but damages no target (the damage assessment is by command);
   - there is no HUD, no inertial system, no weapon system or fire control radar;
 
   The full backlog is the ICD README's section 12.

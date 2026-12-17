@@ -5,6 +5,7 @@ import math
 import unittest
 
 from fmofp_bus.icd import blocks as b
+from fmofp_bus.icd import messages as m
 from fmofp_bus.icd.enums import GroundFeature
 from fmofp_bus.status import Status
 from fmofp_plant.ground import MAX_AREAS, MAX_LINES, MAX_POINTS, Area, GroundScene, Line, Point, to_latlon
@@ -99,6 +100,29 @@ class GroundSceneTest(unittest.TestCase):
         default = PlantModel(seed=3)
         self.assertEqual(8, len(default.ground_message().point))
         self.assertEqual((0.0, 0.0), default.ground.home)
+
+
+class ReleasedStoreTest(unittest.TestCase):
+    def released(self, model, count):
+        status, words = m.PlantStores(payload=m.SmsStatus(stores_released=count)).encode()
+        self.assertEqual(Status.OK, status)
+        return model.stores_command(words)
+
+    def test_each_new_release_leaves_a_crater_ahead(self):
+        model = PlantModel(seed=2, traffic=False, weather=False)
+        model.hold = dict(altitude=10000.0, speed=450.0, heading=0.0, wind_speed=0.0)
+        model.wind_speed = 0.0
+        before = len(model.ground.message().point)
+        self.assertEqual(0, self.released(model, 3), "the first status is only where the count stands")
+        self.assertEqual(0, self.released(model, 3))
+        self.assertEqual(1, self.released(model, 4))
+        points = model.ground.message().point
+        self.assertEqual(before + 1, len(points))
+        self.assertEqual(GroundFeature.CRATER, points[-1].kind)
+        # 3048 m up falls for 24.9 s; 450 kt covers 5.8 km of ground north of home.
+        self.assertAlmostEqual(5772.0, model.ground.craters[0].position(0.0)[1], delta=20.0)
+        self.assertEqual(5, self.released(model, 9))
+        self.assertEqual(model.ground.message().MAX_POINT, len(model.ground.message().point), "oldest give way")
 
 
 if __name__ == "__main__":

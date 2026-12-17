@@ -28,7 +28,7 @@
     <revision version="1.36-draft" date="2026-12-14" owner="Kevin Nguyen" author="Claude, for Alee">The flight surfaces in the loop: FCS_SURFACE_STATUS to the surfaces terminal (21/11) with ailerons_steered and elevator_steered, FSF_POSITIONS to the plant (27/24).</revision>
     <revision version="1.37-draft" date="2026-12-14" owner="Kevin Nguyen" author="Claude, for Alee">The gear moves and is sensed: PLANT_GEAR_CMD (27/25), AFR_STATUS.gear_position.</revision>
     <revision version="1.42-draft" date="2026-12-16" owner="Kevin Nguyen" author="Claude, for Alee">The last displays of finishing plan C4: PFD_AUTOPILOT (11/12), the MSN_BRIEF block and its relay TSD_MSN_BRIEF, the FDM_RECORDS block and FDM_CMD DUMP.</revision>
-    <revision version="1.43-draft" date="2026-12-16" owner="Kevin Nguyen" author="Claude, for Alee">The known product limits: MSN_STATUS steer_course (turn anticipation and leg intercept); RDR_SAR_MODE_CMD a designated spotlight point; PLANT_LOADS and AVN_LOADS, real readings for the fitness check.</revision>
+    <revision version="1.43-draft" date="2026-12-16" owner="Kevin Nguyen" author="Claude, for Alee">The known product limits: MSN_STATUS steer_course (turn anticipation and leg intercept); RDR_SAR_MODE_CMD a designated spotlight point; PLANT_LOADS and AVN_LOADS, real readings for the fitness check; PLANT_STORES, a released store's crater.</revision>
     <revision version="1.41-draft" date="2026-12-16" owner="Kevin Nguyen" author="Claude, for Alee">Wind: the sensed flight state carries the ground speed and the ground track (PLANT_SENSORS, BCAST_PLANT_SENSORS).</revision>
     <revision version="1.40-draft" date="2026-12-16" owner="Kevin Nguyen" author="Claude, for Alee">The ECS regulates the cabin and the airframe judges limits: PLANT_ECS_CMD (27/26), ECS_STATUS efforts and limit bits, AFR_STATUS limit bits.</revision>
     <revision version="1.39-draft" date="2026-12-15" owner="Kevin Nguyen" author="Claude, for Alee">A third hydraulic system and the oxygen bottle: PLANT_HYDRAULICS and HYD_STATUS utility_psi, PLANT_CABIN and ECS_STATUS oxygen_psi.</revision>
@@ -282,6 +282,7 @@
       <value name="LAKE" value="6"/>
       <value name="FOREST" value="7"/>
       <value name="URBAN" value="8"/>
+      <value name="CRATER" value="9" doc="Where a released store landed (v1.43)"/>
     </enum>
     <enum id="change_type" bits="2" doc="sar_processor.ChangeDetector's change_type: the sign of a region's mean log-ratio between two SAR images">
       <value name="NONE" value="0" doc="No change event"/>
@@ -1988,6 +1989,9 @@
       <field name="avionics_processor" word="3" bits="15-8" type="uint" units="%" doc="Avionics computer's processor load"/>
       <field name="avionics_memory" word="3" bits="7-0" type="uint" units="%" doc="Avionics computer's memory use"/>
     </message>
+    <message id="PLANT_STORES" rt="27" sa="28" dir="R" layout_of="SMS_STATUS" rate="5" title="Stores status, to the plant">
+      <doc>SMS_STATUS relayed (v1.43): each store newly released falls and leaves a crater in the ground scene.</doc>
+    </message>
     <message id="PLANT_HYDRAULICS" rt="27" sa="19" dir="T" words="4" rate="1" title="Hydraulic pressures from the plant">
       <doc>What the hydraulic systems' pressure transducers would measure (v1.22): monitor_pressure read a constant 2800 psi, so the plant invents the primary and the backup system's pressures as slow random walks around 2900 psi (the primary, under load) and 2950 (the backup), once a second (the Python's loop). epoch says when a reading is new; 0 says there is none.</doc>
       <field name="epoch" word="0" bits="15-8" type="uint" doc="1-255; 0 says there is no reading"/>
@@ -2596,6 +2600,7 @@
     <relay from="CAS_ALERTS" to="EICAS_CAS_ALERTS"/>
     <relay from="SMS_STATUS" to="DSP_SMS_STORES"/>
     <relay from="SMS_STATUS" to="MFD_SMS_STORES"/>
+    <relay from="SMS_STATUS" to="PLANT_STORES"/>
     <relay from="MSN_BRIEF" to="TSD_MSN_BRIEF"/>
   </relays>
 

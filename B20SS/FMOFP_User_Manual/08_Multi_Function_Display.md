@@ -80,7 +80,9 @@ fmofp> msg SMS_STATUS
 ```
 
 A release needs master arm ARMED and the station ARMED (SINGLE drops one store, RIPPLE two, SALVO the rest); jettison
-drops everything. While the computer is not heard the window shows its own table and says "stores computer: no data".
+drops everything. A released store falls along the ground track and leaves a crater in the plant's ground, where the
+SAR radar can see it (designate it as the SPOTLIGHT point, chapter 4). It damages no target: that is still
+`ASSESS_DAMAGE` to the mission computer. While the computer is not heard the window shows its own table and says "stores computer: no data".
 
 ## 8.5 Lighting modes and themes
 
