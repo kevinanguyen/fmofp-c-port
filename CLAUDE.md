@@ -4203,6 +4203,11 @@ done before this file existed are condensed from the private session notes.
   write committed five SQLite files with a disk flush. Measured here: 22 ms median (2.9 ms without the flush).
   `PRAGMA synchronous=OFF`. The cause on the runner is inferred from that, not observed there.
 
+### 2026-12-17 - main brought to port/cpp - by Alee's agent
+- *What*: at Alee's "Update main", `main` fast-forwarded from `dce6cfd` to this commit: ICD v1.43, the
+  recorder fix, and the repair that lets `nav-ring`'s bug patch apply again. CI passed on `926b69f` first.
+  The `v2.0.0` tag is unchanged and still has the broken patch.
+
 ---
 
 ## 8. Decisions (append-only: date, who, what, why)
