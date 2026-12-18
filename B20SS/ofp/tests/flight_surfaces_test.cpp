@@ -241,10 +241,10 @@ TEST(FlightSurfaces, StateFollowsTheSensorsAndTheSurfacesKeepMoving) {
     fs.step(nullptr, 5);
     EXPECT_EQ(TerminalState::DEGRADED, fs.state());  // three frames: stale
     EXPECT_FALSE(fs.status().sensors_valid);
-    // The last commands stand and the surfaces still move toward them (the Python's loop kept stepping on the
-    // flight control computer's last data).
-    EXPECT_DOUBLE_EQ(-10.0, cmd_of(fs, SurfaceId::AILERON_L));
-    EXPECT_NEAR(-1.2 * 4, pos_of(fs, SurfaceId::AILERON_L), 1e-12);
+    // The levelling law lets go: the ailerons, three steps out, are on their way back to neutral. The slats keep
+    // their last command.
+    EXPECT_DOUBLE_EQ(0.0, cmd_of(fs, SurfaceId::AILERON_L));
+    EXPECT_NEAR(-1.2 * 2, pos_of(fs, SurfaceId::AILERON_L), 1e-12);
     EXPECT_NEAR(0.1 * 4, pos_of(fs, SurfaceId::SLAT_L), 1e-12);
     fs.step(&s, 6);
     EXPECT_EQ(TerminalState::NORMAL, fs.state());
@@ -256,6 +256,40 @@ TEST(FlightSurfaces, StateFollowsTheSensorsAndTheSurfacesKeepMoving) {
     fs.step(&bad, 8);
     fs.step(&bad, 9);
     EXPECT_EQ(TerminalState::DEGRADED, fs.state());
+}
+
+// A levelling command held on an attitude nobody measures any more would roll and pitch the aircraft on and on.
+TEST(FlightSurfaces, WithoutAnAttitudeTheLevellingLawLetsGo) {
+    for (const bool failed : {false, true}) {  // the copies stop, or come with a roll marked failed
+        FlightSurfaces fs;
+        ASSERT_EQ(Status::kOk, fs.init());
+        const PlantSensors s = sensed(30.0, -10.0, 2.0);
+        for (std::uint32_t f = 1; f <= 50; ++f) {
+            fs.step(&s, f);
+        }
+        EXPECT_DOUBLE_EQ(-15.0, pos_of(fs, SurfaceId::AILERON_L));
+        EXPECT_DOUBLE_EQ(-8.0, pos_of(fs, SurfaceId::ELEVATOR_L));
+        PlantSensors bad = s;
+        bad.roll_ssm = Ssm::FAILURE_WARNING;
+        for (std::uint32_t f = 51; f <= 100; ++f) {
+            fs.step(failed ? &bad : nullptr, f);
+        }
+        for (const SurfaceId id :
+             {SurfaceId::AILERON_L, SurfaceId::AILERON_R, SurfaceId::ELEVATOR_L, SurfaceId::ELEVATOR_R}) {
+            EXPECT_DOUBLE_EQ(0.0, pos_of(fs, id));
+        }
+        // What the computer commands and the trim still move the surfaces.
+        fmofp::icd::FcsSurfaceStatus fcs{};
+        fcs.ailerons_ssm = Ssm::NORMAL;
+        fcs.ailerons = 40.0;
+        ASSERT_TRUE(fs.set_trim(TrimAxis::PITCH, 2.0));
+        fs.step(nullptr, 101, &fcs);
+        EXPECT_DOUBLE_EQ(10.0, cmd_of(fs, SurfaceId::AILERON_L));
+        EXPECT_DOUBLE_EQ(-2.0, cmd_of(fs, SurfaceId::ELEVATOR_L));
+        // The attitude back, the law has the hands-off axes again.
+        fs.step(&s, 102);
+        EXPECT_DOUBLE_EQ(-8.0 - 2.0, cmd_of(fs, SurfaceId::ELEVATOR_L));
+    }
 }
 
 // FCS_SURFACE_STATUS (v1.36): a commanded or steered axis is the computer's, a hands-off one the levelling law's.

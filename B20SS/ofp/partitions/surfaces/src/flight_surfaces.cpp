@@ -187,9 +187,14 @@ void FlightSurfaces::step(const icd::PlantSensors* sensors, std::uint32_t frame,
         sensor_frame_ = frame;
         sync_from_fcc(sensors->roll, sensors->pitch, sensors->angle_of_attack);
     }
+    const bool fresh = sensors_fresh(frame);
+    if (!fresh) {
+        // No attitude to level: the law lets go. Its last command, held, would go on rolling and pitching the
+        // aircraft, for the plant flies these surfaces (ICD README section 2).
+        law_roll_ = law_pitch_ = 0.0;
+    }
     mix_commands(frame);
     step_all(kDt);
-    const bool fresh = sensors_fresh(frame);
 
     if (self_test_running_) {
         if (self_test_started_ == 0) {
@@ -201,7 +206,7 @@ void FlightSurfaces::step(const icd::PlantSensors* sensors, std::uint32_t frame,
         }
     }
 
-    // The surfaces are there to be moved while the flight state arrives; without it they finish their travel.
+    // The surfaces are there to be moved while the flight state arrives; without it the state says so.
     if (status_.state == TerminalState::INITIALIZING && fresh) {
         status_.state = TerminalState::NORMAL;
     } else if (status_.state == TerminalState::NORMAL && !fresh) {

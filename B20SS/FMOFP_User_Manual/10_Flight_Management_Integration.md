@@ -142,7 +142,8 @@ fmofp> do attitude disengage=1
 The flight mode's envelope limits what is held, and a tighter mode selected later limits it again. A command names only
 some axes; the others keep what they hold. A `roll_rate` or `pitch_rate` with no angle rolls or pitches to the mode's
 limit at that rate. Naming `roll` also ends a maneuver's turn rate. `disengage=1` releases the axes named, or all; a
-released axis returns to level: the flight surfaces terminal levels the wings and nose when nothing commands them.
+released axis returns to level: the flight surfaces terminal levels the wings and nose when nothing commands them
+(and puts those surfaces to neutral when it no longer hears the attitude).
 
 The last command owns an axis: an attitude command releases the autopilot's heading (roll or yaw) or altitude and
 vertical speed (pitch), and an autopilot target releases the held attitude the same way. A held surface refuses

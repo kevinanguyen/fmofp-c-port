@@ -4241,7 +4241,19 @@ done before this file existed are condensed from the private session notes.
 - *CI*: `aa5ec13` run 50395851470 all twenty jobs green, both Windows legs among them.
 - *Tests*: a planted undefined name fails the step, a run without ruff says SKIPPED, the tree is clean.
 
- (append-only: date, who, what, why)
+### 2026-12-18 (later) - the surfaces' levelling law lets go without an attitude - by Alee's agent
+- *What*: with the sensed attitude stale or marked failed the flight surfaces terminal (RT 21) held the law's last
+  deflection, which the plant has flown since v1.36: a steady roll or pitch. The law's demand is now neutral once the
+  attitude is stale; commands, trim, flaps and slats are unchanged. ICD README section 2; no ICD change (next: v1.44).
+- *Lesson*: a gtest required the hold, as the Python did, from before anything flew the positions. Closing a loop
+  makes "keep the last value" a command: look for it in the other closed loops too.
+- *Tests*: `WithoutAnAttitudeTheLevellingLawLetsGo` (fails on the old code); not flown in the demo (the plant never
+  stops or fails its attitude there). CI: `d52facc` run 50401274374 green.
+- *Corrected*: `d52facc` had dropped section 8's heading from this file (an edit of this agent's); restored here.
+
+---
+
+## 8. Decisions (append-only: date, who, what, why)
 
 - 2026-10-03, Kevin: port the flight software to C++ (restricted C++17), per Alee's two
   documents; displays, scenario engine, CLI, storage, installer and tests stay Python; the
@@ -4664,6 +4676,8 @@ done before this file existed are condensed from the private session notes.
 - 2026-12-18, Alee ("Fix both", "proceed to fixing the bugs"), design by Alee's agent (either human may change it):
   removing the active waypoint makes the next one active, and with none ahead the route is flown; numbers are reused
   only once all 255 have been given. Kevin has not been told.
+- 2026-12-18, Alee ("fix the surfaces terminal bug"), design by Alee's agent (either human may change it): neutral, not
+  a slow return or the last value, after the three frames the terminal already calls stale. Kevin has not been told.
 
 ---
 
