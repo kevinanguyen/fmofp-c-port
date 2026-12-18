@@ -88,7 +88,8 @@ class RecorderEndToEndTest(unittest.TestCase):
         self.view.start()
         self.recorder = r.Recorder(self.view, self.out)
         self.recorder.open()
-        self.loops.append(Loop(lambda: self.recorder.step(self.view.current_frame()), 0.003))
+        self.looks = []  # when the recorder looked at the bus: a failure says how long it was away
+        self.loops.append(Loop(self.look, 0.003))
         for loop in self.loops:
             loop.start()
         time.sleep(0.3)
@@ -108,6 +109,10 @@ class RecorderEndToEndTest(unittest.TestCase):
             self.plant.shutdown()
         shutil.rmtree(self.out, ignore_errors=True)
 
+    def look(self):
+        self.looks.append((time.monotonic(), self.view.current_frame()))
+        self.recorder.step(self.looks[-1][1])
+
     def rows(self, table):
         result = r.read_table(table, 100000, self.out)
         self.assertIsNotNone(result, table)
@@ -123,7 +128,11 @@ class RecorderEndToEndTest(unittest.TestCase):
         time.sleep(0.2)
         self.assertGreater(self.view.current_frame(), FRAMES - 20, "the recorder watched the run")
 
+        self.recorder.flush()
         counts = {table: n for _, table, n in r.list_tables(self.out)}
+        pairs = list(zip(self.looks, self.looks[1:]))
+        counts["longest ms between looks"] = round(max(b[0] - a[0] for a, b in pairs) * 1e3)
+        counts["most frames between looks"] = max(b[1] - a[1] for a, b in pairs if a[1] >= 0)
         # Eight seconds of bus, the first second or two before a terminal's first answer: rates, not exact counts.
         self.assertGreaterEqual(counts["fcs_data"], 60, counts)       # 10 Hz
         self.assertGreaterEqual(counts["surface_data"], 50, counts)   # 10 Hz

@@ -32,11 +32,17 @@ inline bool bus_ports_free(std::uint16_t port_base) {
 // can (the same offsets as the Python helper); `preferred` again if none can, so the test fails with its own
 // message.
 inline std::uint16_t free_port_base(std::uint16_t preferred) {
-    constexpr std::array<int, 5> kOffsets{0, -150, -100, -200, -250};
-    for (const int offset : kOffsets) {
-        const int base = static_cast<int>(preferred) + offset;
-        if (base > 1024 && bus_ports_free(static_cast<std::uint16_t>(base))) {
-            return static_cast<std::uint16_t>(base);
+    constexpr std::array<int, 4> kOffsets{-150, -100, -200, -250};
+    constexpr int kBasesBack = 12;
+    if (bus_ports_free(preferred)) {
+        return preferred;
+    }
+    for (int back = 0; back < kBasesBack; ++back) {
+        for (const int offset : kOffsets) {
+            const int base = static_cast<int>(preferred) + offset - 500 * back;
+            if (base > 1024 && bus_ports_free(static_cast<std::uint16_t>(base))) {
+                return static_cast<std::uint16_t>(base);
+            }
         }
     }
     return preferred;

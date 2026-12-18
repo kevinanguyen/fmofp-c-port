@@ -73,6 +73,17 @@ Name make_name(const char* text) noexcept {
 
 bool same_name(const Name& a, const Name& b) noexcept { return a == b; }
 
+// The first number from `start` that `used` does not hold, wrapping 255 to 1 (0 is "none" on the bus). The tables
+// hold far fewer than 255 entries, so there always is one.
+template <typename InUse>
+std::uint8_t free_id(std::uint8_t start, InUse in_use) noexcept {
+    std::uint8_t id = start == 0 ? std::uint8_t{1} : start;
+    for (unsigned tries = 0; tries < 255U && in_use(id); ++tries) {
+        id = id == 255U ? std::uint8_t{1} : static_cast<std::uint8_t>(id + 1U);
+    }
+    return id;
+}
+
 // ---- geometry --------------------------------------------------------------------------------
 
 double haversine_nm(double lat1, double lon1, double lat2, double lon2) noexcept {
@@ -87,7 +98,8 @@ double haversine_nm(double lat1, double lon1, double lat2, double lon2) noexcept
 
 double bearing_deg(double lat, double lon, double to_lat, double to_lon) noexcept {
     const double dy = to_lat - lat;
-    const double dx = (to_lon - lon) * std::cos(radians(lat));
+    // The longitude difference the short way round, so a leg across the 180th meridian is not flown backwards.
+    const double dx = std::remainder(to_lon - lon, 360.0) * std::cos(radians(lat));
     return std::fmod(degrees(std::atan2(dx, dy)) + 360.0, 360.0);
 }
 
@@ -123,9 +135,13 @@ void RouteManager::init() noexcept {
 
 std::uint8_t RouteManager::add(const Name& name, double lat, double lon, double alt_ft, icd::WaypointType type,
                                bool fly_over, std::size_t index) noexcept {
-    if (count_ >= kMaxWaypoints || next_id_ == 0) {
+    if (count_ >= kMaxWaypoints) {
         return 0;
     }
+    const auto listed = waypoints_.begin() + static_cast<std::ptrdiff_t>(count_);
+    next_id_ = free_id(next_id_, [&](std::uint8_t id) {
+        return std::any_of(waypoints_.begin(), listed, [id](const Waypoint& w) { return w.id == id; });
+    });
     Waypoint wp{};
     wp.id = next_id_;
     wp.type = type;
@@ -157,11 +173,13 @@ bool RouteManager::remove(std::uint8_t id) noexcept {
     }
     --count_;
     waypoints_[count_] = Waypoint{};
-    // max(0, min(active, len - 1))
-    if (count_ == 0) {
-        active_ = 0;
-    } else if (active_ > count_ - 1) {
-        active_ = count_ - 1;
+    // The active waypoint stays the active one: those before it moved up a place. Removing the active one makes the
+    // next active, or ends the route when there is none (the Python only clamped the index: ICD README section 2).
+    if (at < active_) {
+        --active_;
+    }
+    if (leg_id_ == id) {
+        leg_id_ = 0;  // the number may be given to another waypoint
     }
     compute_etes();
     return true;
@@ -361,9 +379,10 @@ std::uint8_t Targeting::add(icd::TargetKind kind, double lat, double lon, double
     const auto end = targets_.begin() + static_cast<std::ptrdiff_t>(count_);
     const auto free = std::find_if(targets_.begin(), end, [](const Target& t) { return !t.used; });
     const auto slot = static_cast<std::size_t>(free - targets_.begin());
-    if (slot >= kMaxTargets || next_id_ == 0) {
+    if (slot >= kMaxTargets) {
         return 0;
     }
+    next_id_ = free_id(next_id_, [this](std::uint8_t id) { return find(id) < kMaxTargets; });
     Target t{};
     t.used = true;
     t.id = next_id_;
@@ -514,9 +533,10 @@ void OrderOfBattle::init() noexcept {
 
 std::uint8_t OrderOfBattle::add(icd::UnitKind kind, icd::Affiliation affiliation, icd::UnitStatus status,
                                 std::uint8_t threat_level, double lat, double lon, double alt_ft) noexcept {
-    if (count_ >= kMaxUnits || next_id_ == 0) {
+    if (count_ >= kMaxUnits) {
         return 0;
     }
+    next_id_ = free_id(next_id_, [this](std::uint8_t id) { return lookup(id) != nullptr; });
     Unit u{};
     u.id = next_id_;
     u.kind = kind;

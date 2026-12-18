@@ -1,10 +1,34 @@
 """The tests' own support: where an e2e test's bus goes when its usual UDP ports cannot be bound."""
 
 import socket
+import time
 import unittest
 
 from fmofp_bus.tests import _support
-from fmofp_bus.tests._support import BUS_PORTS, free_port_base
+from fmofp_bus.tests._support import BUS_PORTS, free_port_base, settle
+
+
+class LateTerminal:
+    """A display whose helper hands over its run bit by bit, dry for a moment between two reads."""
+
+    def __init__(self, *syncs):
+        self.waiting = list(syncs)
+
+    @property
+    def syncs(self):
+        return self.waiting.pop(0) if len(self.waiting) > 1 else self.waiting[0]
+
+
+class SettleTest(unittest.TestCase):
+    def test_it_waits_for_the_last_frame(self):
+        terminal = LateTerminal(250, 250, 250, 400, 400, 420)
+        settle(terminal, 420)
+        self.assertEqual([420], terminal.waiting)
+
+    def test_a_display_that_missed_frames_does_not_hang_it(self):
+        started = time.monotonic()
+        settle(LateTerminal(250, 418), 420)
+        self.assertLess(time.monotonic() - started, 5.0)
 
 
 class FreePortBaseTest(unittest.TestCase):
@@ -49,8 +73,8 @@ class FreePortBaseTest(unittest.TestCase):
         """Bases are multiples of 500 and a few tests use base+100 or base+200 as well: a bus moved below its
         base must not reach the base before's +200 bus, nor run into its own base."""
         for offset in _support._FALLBACK_OFFSETS[1:]:
-            self.assertGreater(500 + offset, 200 + BUS_PORTS, offset)
-            self.assertLess(offset + BUS_PORTS, 1, offset)
+            self.assertGreater(offset % 500, 200 + BUS_PORTS, offset)
+            self.assertLess(offset % 500 + BUS_PORTS, 501, offset)
         spans = sorted((offset + 1, offset + BUS_PORTS) for offset in _support._FALLBACK_OFFSETS)
         for (_, last), (first, _) in zip(spans, spans[1:]):
             self.assertLess(last, first, "no two candidate buses share a port")

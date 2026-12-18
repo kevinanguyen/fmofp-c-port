@@ -12,6 +12,7 @@ import json
 import os
 import shutil
 import tempfile
+import time
 import unittest
 import xml.etree.ElementTree as ET
 from types import SimpleNamespace
@@ -170,6 +171,7 @@ class RecorderTest(unittest.TestCase):
         for frame in range(first, last):
             self.clock[0] += 0.02
             self.rec.step(frame)
+        self.rec.flush()
 
     def rows(self, table):
         return r.read_table(table, 10000, self.out)[1]
@@ -195,6 +197,27 @@ class RecorderTest(unittest.TestCase):
         surfaces = json.loads(self.rows("surface_data")[-1][2])
         self.assertEqual(list(t.SURFACES), list(surfaces))
         self.assertEqual((1.23, 30.0), (surfaces["aileron_l"], surfaces["speedbrake"]))
+
+    def test_a_slow_disk_loses_no_row(self):
+        """The steps do not wait for the writer: with every commit 50 ms late they still make every row."""
+        write = self.rec._write
+        self.rec._write = lambda rows: (time.sleep(0.05), write(rows))
+        self.view.put(sensors())
+        started = time.monotonic()
+        for frame in range(100):
+            self.rec.step(frame)
+        self.assertLess(time.monotonic() - started, 0.5, "twenty commits of 50 ms would be a second")
+        self.rec.flush()
+        self.assertEqual(20, len(self.rows("fcs_data")))
+
+    def test_a_failed_write_is_not_silent(self):
+        def full(rows):
+            raise OSError("disk full")
+        self.rec._write = full
+        self.view.put(sensors())
+        self.rec.step(0)
+        with self.assertRaisesRegex(OSError, "disk full"):
+            self.rec.flush()
 
     def test_the_defensive_events_follow_the_counters(self):
         s = m.DefStatus(state=TerminalState.NORMAL, chaff_remaining=60, flares_remaining=30)

@@ -32,7 +32,7 @@ from fmofp_bus.icd.enums import (AewcMode, FmsFlightMode, GcasStatus, SarMode, S
                                  WeatherMode)
 from fmofp_bus.monitor import Monitor
 from fmofp_bus.status import Status
-from fmofp_bus.tests._support import STRICT, binary_env, free_port_base, needs
+from fmofp_bus.tests._support import STRICT, binary_env, free_port_base, needs, settle
 from fmofp_bus.tests.test_display_feeds import FakeCoordinator
 from fmofp_display.app import (aewc_command, eicas_terminal, mfd_terminal, pfd_terminal, radar_terminal, sar_command,
                                sms_terminal, targeting_command, tfr_command, tsd_terminal, weather_command)
@@ -140,6 +140,8 @@ class DisplaysEndToEndTest(unittest.TestCase):
         output = bc.stdout.read()
         bc.stdout.close()
         self.assertEqual(0, bc.wait(timeout=60), output)
+        for terminal in (self.radar_display, self.pfd, self.mfd, self.eicas, self.tsd, self.sms):
+            settle(terminal, FRAMES)
         return records, output
 
     @staticmethod

@@ -144,6 +144,9 @@ person may continue it in their next session; when it is green it is rebased ont
   generator, turn anticipation and leg intercept, a SAR spotlight point, fitness readings from the plant, a released
   store's crater. Not built: HUD, inertial system, weapon system and fire control radar. **The next ICD change takes
   v1.44.** The `v2.0.0` tag has a fault for the SSTRs: `nav-ring`'s bug patch does not apply to it (repaired after).
+- **2026-12-18: route editing and the flaky tests repaired** (no ICD change; the next still takes v1.44): removing a
+  waypoint no longer skips a leg; the recorder writes from a thread of its own; section 7. Unit 39 (macOS, Luciano
+  Lawson) is on `luciano-lawson`, not merged: it merges cleanly, CI has not run on it and `verify.sh` does not know macOS.
 - **Branch** `port/cpp` on `origin` = github.com/kevinanguyen/fmofp-c-port (renamed from
   `fmofp` on 2026-11-04; the old URL redirects, new clones use the new name). HEAD: see
   `git log -1`. Last milestone: `c78d4af` unit 28 scenario engine + debug CLI, ICD v1.23 (2026-11-10, section 7; CI run
@@ -1415,6 +1418,10 @@ Python tests and displays
 - CI's cppcheck is 2.19 (2026-12-13), older than the local 2.21 and 2.22, and flags a local named like any function
   (`ok`, an accessor) that they pass: its finding shows only in the job log. To read it without a login, push a
   scratch `port/<name>` whose step publishes its output as an `::error::` annotation, then delete it.
+- A test that reads a `TerminalProcess` after the bus has stopped calls `_support.settle(terminal, frames)` first:
+  its helper is still handing the run over, and one read can end at an earlier frame (the display e2e's CI reds).
+- Pinning a flaky test to one core proves little. Force the suspected cause instead (a sleep in the commit, the
+  helpers suspended for 0.3 s) and compare the numbers with CI's: the old code must fail the same way.
 
 Working on this machine (Kevin's)
 - `.claude/CLAUDE.md` in Kevin's clone is a private pointer to this file; the root file is
@@ -4208,6 +4215,22 @@ done before this file existed are condensed from the private session notes.
   recorder fix, and the repair that lets `nav-ring`'s bug patch apply again. CI passed on `926b69f` first.
   The `v2.0.0` tag is unchanged and still has the broken patch.
 
+### 2026-12-18 - route editing repaired; the flaky recorder and display tests explained and repaired - by Alee's agent
+- *What*: (1) `RouteManager::remove` keeps the active waypoint active. As the Python, it clamped the index: removing a
+  passed waypoint skipped the next leg, which the autopilot has flown since v1.35, and removing one from a flown
+  route brought a passed one back. (2) Waypoint, target and unit numbers are given again after 255; every later
+  addition was refused. (3) Bearings cross the 180th meridian the short way. ICD README section 2 has the row.
+- *The recorder test*: 2026-12-17's repair (no disk flush) was not enough: it failed again on `c9179c9`. Each step
+  waited for its commit. With 300 ms a commit the old code gives CI's counts (27 `fcs_data` rows; CI had 25). Rows are
+  now written by a thread of the recorder's own, `flush()` waits for it, and `synchronous=OFF` is gone.
+- *The display test*: it read the display mirrors before their helper processes had handed the run over. Suspending
+  the helpers for 0.3 s after the run gives CI's `0 not greater than 0` every time; `settle()` waits for the last frame.
+- *Also*: the helper-exit test tries its port again until its deadline (Windows ends a process before it closes its
+  sockets: read, not reproduced); `free_port_base` searches twelve bases down (all five of 61000's places were
+  reserved on Alee's machine, so the gate could not pass there).
+- *Not done*: the gate does not run ruff, which caused three of the recent CI reds.
+
+
 ---
 
 ## 8. Decisions (append-only: date, who, what, why)
@@ -4630,6 +4653,9 @@ done before this file existed are condensed from the private session notes.
   a crater. The HUD, inertial system and weapon systems are left to a decision of their own. Kevin has not been told.
 - 2026-12-17, Alee ("Fix the recorder test"), design by Alee's agent (either human may change it): the recorder's
   databases are not flushed to disk at each commit; a power cut may damage them.
+- 2026-12-18, Alee ("Fix both", "proceed to fixing the bugs"), design by Alee's agent (either human may change it):
+  removing the active waypoint makes the next one active, and with none ahead the route is flown; numbers are reused
+  only once all 255 have been given. Kevin has not been told.
 
 ---
 

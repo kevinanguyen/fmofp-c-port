@@ -107,6 +107,27 @@ class RouteOracleTest(unittest.TestCase):
         self.assertEqual(nav["active_index"], int(active))
         self.assertAlmostEqual(nav["distance_to_next_nm"], distance, delta=0.051)
 
+    def test_removing_a_passed_waypoint_departs_from_the_python(self):
+        """handleRoute.py only clamps its index, so the active waypoint is skipped; the port keeps it active."""
+        from FMOFP.Systems.missionPlanning.routeManagement.handleRoute import RouteManager, WaypointType
+        py = RouteManager()
+        tool = MissionTool()
+        tool.send("route_clear")
+        for name, lat in (("A", 0.0), ("B", 1.0), ("C", 2.0)):
+            py.add_waypoint(name, lat, 0.0, 5000.0, WaypointType.NAV)
+            tool.send(f"route_add {name} {lat!r} 0.0 5000.0 NAV")
+        tool.send("route_pos 0.0 0.0 5000.0 450.0", "route_remove 1", "route_pos 0.0 0.0 5000.0 450.0")
+        tool.run()
+        for _ in range(6):
+            tool.line()  # ok, three ids, the first position, the removal
+        py.update_position(0.0, 0.0, 5000.0, 450.0)
+        self.assertTrue(py.remove_waypoint(1))
+        py.update_position(0.0, 0.0, 5000.0, 450.0)
+        self.assertEqual("C", py.get_nav_data()["active_waypoint"]["name"], "the Python skips B")
+        active, distance, _, remaining = tool.numbers()
+        self.assertEqual((0, 2), (int(active), int(remaining)))
+        self.assertAlmostEqual(60.0, distance, delta=0.1, msg="B, one degree north, is still next")
+
     def compare_routes(self, py_route, rows):
         self.assertEqual(len(py_route), len(rows))
         for wp, row in zip(py_route, rows):

@@ -38,6 +38,7 @@ import os
 import socket
 import subprocess
 import sys
+import time
 import unittest
 
 
@@ -58,8 +59,10 @@ def needs(*names):
 # A bus at port base B uses UDP ports B+1 .. B+34 (the terminals, the controller at +32, the monitor at +33, the
 # command port at +34). Each e2e test owns a base, a multiple of 500, and a few also use base+100 or base+200.
 BUS_PORTS = 34
-# Where a test's bus goes when its own base cannot be bound: below it, clear of the base before's +200.
-_FALLBACK_OFFSETS = (0, -150, -100, -200, -250)
+# Where a test's bus goes when its own base cannot be bound: below it, clear of the base before's +200; then the
+# same four places below each base before, for Windows can reserve several blocks side by side (2026-12-18: 61005 to
+# 61104 and four more down to 60314, which took all of 61000's first five).
+_FALLBACK_OFFSETS = (0, *(near - 500 * back for back in range(12) for near in (-150, -100, -200, -250)))
 
 # The controller's flags for an end-to-end run (punch list C3): --strict fails a malformed answer at once, and a
 # terminal that leaves more than two polls unanswered (each after the controller's retry). Up to two are a busy
@@ -98,6 +101,24 @@ def free_port_base(preferred):
         if _bus_ports_free(preferred + offset):
             return preferred + offset
     return preferred
+
+
+def settle(terminal, frames, timeout_s=10.0):
+    """Waits until a display's TerminalProcess has taken in a finished run of `frames` frames.
+
+    Its helper process hands over what it heard through a queue. A test that reads the terminal only once the bus
+    has stopped finds that queue full and the helper still filling it: one read then ends wherever the queue ran
+    dry for a moment, with the display's picture of some earlier frame. The run is in when every synchronise has
+    come through, or, if the display missed some, when nothing more has for half a second."""
+    deadline = time.monotonic() + timeout_s
+    syncs, since = terminal.syncs, time.monotonic()
+    while syncs < frames and time.monotonic() < deadline:
+        time.sleep(0.005)
+        latest = terminal.syncs
+        if latest != syncs:
+            syncs, since = latest, time.monotonic()
+        elif time.monotonic() - since > 0.5:
+            break
 
 
 class RadarTool:

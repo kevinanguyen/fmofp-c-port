@@ -160,6 +160,65 @@ TEST(MissionRoute, DeviateFromThreatPushesInsideWaypointsOutward) {
     EXPECT_EQ(0U, route.deviate_from_threat(1.0, 0.0, 20.0));
 }
 
+TEST(MissionRoute, RemovingAWaypointKeepsTheActiveOneActive) {
+    RouteManager route;
+    route.init();
+    for (const double lat : {1.0, 2.0, 3.0}) {
+        route.add(make_name("W"), lat, 0.0, 0.0, WaypointType::NAV, true);
+    }
+    route.update_position(1.0, 0.0, 0.0, 450.0);  // the first is reached: 2 is active
+    EXPECT_TRUE(route.remove(1));
+    EXPECT_EQ(0U, route.active_index());
+    EXPECT_EQ(2U, route.waypoint(route.active_index()).id);  // not 3: no leg is skipped
+    EXPECT_TRUE(route.remove(2));                            // the active one: the next takes over
+    EXPECT_EQ(3U, route.waypoint(route.active_index()).id);
+}
+
+TEST(MissionRoute, RemovingAPassedWaypointLeavesAFlownRouteFlown) {
+    RouteManager route;
+    route.init();
+    route.add(make_name("A"), 1.0, 0.0, 0.0, WaypointType::NAV, true);
+    route.add(make_name("B"), 2.0, 0.0, 0.0, WaypointType::NAV, true);
+    route.update_position(1.0, 0.0, 0.0, 450.0);
+    route.update_position(2.0, 0.0, 0.0, 450.0);
+    EXPECT_FALSE(route.has_next());
+    EXPECT_TRUE(route.remove(1));
+    EXPECT_FALSE(route.has_next());
+}
+
+TEST(MissionRoute, NumbersAreUsedAgainOnceAllHaveBeenGiven) {
+    RouteManager route;
+    Targeting targets;
+    OrderOfBattle units;
+    route.init();
+    targets.init();
+    units.init();
+    // Number 1 stays in use throughout, so it must never be given twice.
+    EXPECT_EQ(1U, route.add(make_name("KEEP"), 1.0, 0.0, 0.0, WaypointType::NAV, true));
+    EXPECT_EQ(1U, targets.add(TargetKind::SAM, 1.0, 1.0, 0.0, 2, 0));
+    EXPECT_EQ(1U, units.add(fmofp::icd::UnitKind{}, fmofp::icd::Affiliation{}, fmofp::icd::UnitStatus{}, 1, 1.0, 1.0, 0.0));
+    for (int i = 0; i < 600; ++i) {
+        const std::uint8_t w = route.add(make_name("X"), 2.0, 0.0, 0.0, WaypointType::NAV, true);
+        const std::uint8_t t = targets.add(TargetKind::SAM, 1.0, 1.0, 0.0, 2, 0);
+        const std::uint8_t u =
+            units.add(fmofp::icd::UnitKind{}, fmofp::icd::Affiliation{}, fmofp::icd::UnitStatus{}, 1, 1.0, 1.0, 0.0);
+        ASSERT_GT(w, 1U) << i;
+        ASSERT_GT(t, 1U) << i;
+        ASSERT_GT(u, 1U) << i;
+        ASSERT_TRUE(route.remove(w));
+        ASSERT_TRUE(targets.remove(t));
+        ASSERT_TRUE(units.remove(u));
+    }
+}
+
+TEST(MissionRoute, TheBearingCrossesThe180thMeridianTheShortWay) {
+    RouteManager route;
+    route.init();
+    route.add(make_name("W"), 0.0, -179.9, 0.0, WaypointType::NAV, true);
+    route.update_position(0.0, 179.9, 0.0, 450.0);
+    EXPECT_NEAR(90.0, route.bearing_to_next_deg(), 1e-6);
+}
+
 TEST(MissionRoute, RemoveKeepsTheActiveIndexInRange) {
     RouteManager route;
     route.init();
@@ -167,7 +226,7 @@ TEST(MissionRoute, RemoveKeepsTheActiveIndexInRange) {
     route.add(make_name("B"), 2.0, 0.0, 0.0, WaypointType::NAV, true);
     route.update_position(1.0, 0.0, 0.0, 450.0);  // A reached, active 1
     EXPECT_TRUE(route.remove(2));
-    EXPECT_EQ(0U, route.active_index());  // max(0, min(1, len - 1 = 0))
+    EXPECT_FALSE(route.has_next());  // B was the last ahead: A, passed, does not come back
     EXPECT_FALSE(route.remove(9));
     EXPECT_TRUE(route.remove(1));
     EXPECT_EQ(0U, route.count());

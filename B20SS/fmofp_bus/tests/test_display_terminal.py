@@ -84,9 +84,13 @@ class OrphanedHelperTest(unittest.TestCase):
             while time.monotonic() < deadline and _alive(helper_pid):
                 time.sleep(0.2)
             self.assertFalse(_alive(helper_pid), f"the helper process (pid {helper_pid}) outlived its window")
+            # Windows reports a process as ended before it has closed the process's sockets.
             probe = RtProcess()
-            self.assertEqual(Status.OK, probe.init(m.DspRadarStatus.RT, ORPHAN_PORT_BASE),
-                             "the port is free again")
+            status = probe.init(m.DspRadarStatus.RT, ORPHAN_PORT_BASE)
+            while status != Status.OK and time.monotonic() < deadline:
+                time.sleep(0.05)
+                status = probe.init(m.DspRadarStatus.RT, ORPHAN_PORT_BASE)
+            self.assertEqual(Status.OK, status, "the port is free again")
             probe.shutdown()
         finally:
             if parent.is_alive():
