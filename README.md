@@ -90,7 +90,7 @@ On Linux, use the `linux-gcc-release` preset and `python3` in place of `py`.
 ## Testing
 
 ```bash
-bash B20SS/verify.sh            # the gate: ICD check, C++ build + unit tests + cppcheck, Python suite, bus load
+bash B20SS/verify.sh            # the gate: ruff, ICD check, C++ build + unit tests + cppcheck, Python suite, bus load
 bash B20SS/verify.sh icd py     # any subset
 ```
 

@@ -43,7 +43,7 @@ a stale controller beside new Python clients answers their commands MALFORMED.
 ## 13.3 The gate
 
 ```bash
-bash B20SS/verify.sh            # icd, cpp, py, load, release: every step
+bash B20SS/verify.sh            # lint, icd, cpp, py, load, release: every step
 bash B20SS/verify.sh fast       # without the release step
 bash B20SS/verify.sh icd py     # some steps, in order
 PRESET=windows-ucrt64-release bash B20SS/verify.sh cpp py load

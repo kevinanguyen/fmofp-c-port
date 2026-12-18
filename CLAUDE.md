@@ -1062,10 +1062,13 @@ script).
 ### 5.4 Build, test, verify
 
 ```bash
-bash B20SS/verify.sh            # icd, cpp (configure + build + ctest + cppcheck), py (408 tests), load, release
+bash B20SS/verify.sh            # lint (ruff), icd, cpp (configure + build + ctest + cppcheck), py (408 tests), load, release
 bash B20SS/verify.sh fast       # the same without the release step
 bash B20SS/verify.sh icd py     # any subset, in order
 ```
+
+The `lint` step (since 2026-12-18) is `ruff check B20SS`, as CI runs it; a machine without ruff skips it and the last
+line says so (`py -m pip install ruff`).
 
 The `release` step (punch list C4, since 2026-12-05) builds `<preset>-release`, runs its ctest and the whole Python
 suite again against it: about two and a half minutes more here once the preset is configured. Every ctest of the
@@ -4231,9 +4234,14 @@ done before this file existed are condensed from the private session notes.
 - *Not done*: the gate does not run ruff, which caused three of the recent CI reds.
 
 
----
+### 2026-12-18 (later) - ruff is a step of the gate - by Alee's agent
+- *What*: at Alee's "Add ruff", `verify.sh` runs `ruff check B20SS` first (`lint`), in the default and `fast` runs. Three
+  recent CI reds were ruff findings the gate had not looked for. Without ruff it is skipped and the closing line says
+  so, so that Kevin's and Derek's machines still run the gate: `py -m pip install ruff` there.
+- *CI*: `aa5ec13` run 50395851470 all twenty jobs green, both Windows legs among them.
+- *Tests*: a planted undefined name fails the step, a run without ruff says SKIPPED, the tree is clean.
 
-## 8. Decisions (append-only: date, who, what, why)
+ (append-only: date, who, what, why)
 
 - 2026-10-03, Kevin: port the flight software to C++ (restricted C++17), per Alee's two
   documents; displays, scenario engine, CLI, storage, installer and tests stay Python; the

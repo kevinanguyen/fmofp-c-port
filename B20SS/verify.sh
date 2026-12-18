@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # verify.sh - the gate every change passes before it is pushed to port/cpp.
 #
-#   bash B20SS/verify.sh            # everything: icd cpp py load release
-#   bash B20SS/verify.sh fast       # the same without the optimised build: icd cpp py load
+#   bash B20SS/verify.sh            # everything: lint icd cpp py load release
+#   bash B20SS/verify.sh fast       # the same without the optimised build: lint icd cpp py load
 #   bash B20SS/verify.sh icd py     # a subset, in this order
 #
 # Steps
+#   lint  ruff over B20SS, as CI's Lint job runs it (its rules are pyproject.toml's): seconds,
+#         and first. Without ruff here it is skipped and the last line says so: CI still runs
+#         it (py -m pip install ruff)
 #   icd   icd_tool.py check, then regenerate fmofp_bus/icd and ICD_TABLES.md and
 #         say whether that changed anything (CI fails when generated files are stale,
 #         so commit what this regenerates)
@@ -70,8 +73,8 @@ export MSYS_NO_PATHCONV=1 PYTHONIOENCODING=utf-8 QT_QPA_PLATFORM=offscreen
 steps="$*"
 [ -z "$steps" ] && steps="all"
 case " $steps " in
-    *" all "*) steps="icd cpp py load release";;
-    *" fast "*) steps="icd cpp py load";;
+    *" all "*) steps="lint icd cpp py load release";;
+    *" fast "*) steps="lint icd cpp py load";;
 esac
 
 say()  { printf '\n=== %s ===\n' "$1"; }
@@ -85,6 +88,24 @@ tool() {
     else
         bash -c "$1"
     fi
+}
+
+skipped=""
+
+step_lint() {
+    say "lint (ruff)"
+    local ruff
+    if command -v ruff >/dev/null 2>&1; then
+        ruff="ruff"
+    elif $PY -m ruff --version >/dev/null 2>&1; then
+        ruff="$PY -m ruff"
+    else
+        echo "SKIPPED: no ruff here ($PY -m pip install ruff); CI runs it and fails on a finding"
+        skipped=" - lint SKIPPED, no ruff here"
+        return
+    fi
+    # From the repository's root, with no flags: pyproject.toml is the one place for the rules.
+    (cd "$HERE/.." && $ruff check B20SS) || fail lint
 }
 
 step_icd() {
@@ -182,12 +203,13 @@ step_release() {
 
 for s in $steps; do
     case "$s" in
+        lint) step_lint;;
         icd)  step_icd;;
         cpp)  step_cpp;;
         py)   step_py;;
         load) step_load;;
         release) step_release;;
-        *) echo "verify.sh: unknown step '$s' (icd cpp py load release, all, fast)"; exit 2;;
+        *) echo "verify.sh: unknown step '$s' (lint icd cpp py load release, all, fast)"; exit 2;;
     esac
 done
-printf '\nverify: OK (%s)\n' "$steps"
+printf '\nverify: OK (%s)%s\n' "$steps" "$skipped"
