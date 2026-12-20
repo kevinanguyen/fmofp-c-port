@@ -61,6 +61,10 @@ minutes; the merge check before it: six of six orders as exact patches and as re
 | only nav-ring | yes | 25/25 | out | in | out |
 | only radar-init | yes | 25/25 | out | out | in |
 
+Run again on 2026-12-20 on `1be998c` (after Alee's ICD v1.32 to v1.43, the finishing plan and release 2.0.0):
+the same table cell for cell, 5.4 minutes, `RESULT: OK`. The tickets' pictures and their lists of failing tests
+were not taken again that day.
+
 ## How the branches are laid out
 
 | Branch | What it is |

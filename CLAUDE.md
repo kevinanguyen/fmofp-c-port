@@ -147,6 +147,9 @@ person may continue it in their next session; when it is green it is rebased ont
 - **2026-12-18: route editing and the flaky tests repaired** (no ICD change; the next still takes v1.44): removing a
   waypoint no longer skips a leg; the recorder writes from a thread of its own; section 7. Unit 39 (macOS, Luciano
   Lawson) is on `luciano-lawson`, not merged: it merges cleanly, CI has not run on it and `verify.sh` does not know macOS.
+- **2026-12-20 (Kevin's agent): Kevin has now been told that groups B and C were done** (the lines above that say he
+  has not are older than this one). The three SSTRs were flown on `1be998c` with the check script: every probe as
+  expected (section 7). No SSTR is in review; Kevin's fourth description is awaited. The next ICD change still takes v1.44.
 - **Branch** `port/cpp` on `origin` = github.com/kevinanguyen/fmofp-c-port (renamed from
   `fmofp` on 2026-11-04; the old URL redirects, new clones use the new name). HEAD: see
   `git log -1`. Last milestone: `c78d4af` unit 28 scenario engine + debug CLI, ICD v1.23 (2026-11-10, section 7; CI run
@@ -4250,6 +4253,25 @@ done before this file existed are condensed from the private session notes.
 - *Tests*: `WithoutAnAttitudeTheLevellingLawLetsGo` (fails on the old code); not flown in the demo (the plant never
   stops or fails its attitude there). CI: `d52facc` run 50401274374 green.
 - *Corrected*: `d52facc` had dropped section 8's heading from this file (an edit of this agent's); restored here.
+
+### 2026-12-20 - Kevin back after two weeks: Alee's work pulled, the three SSTRs flown on it - by Kevin's agent
+- *What*: section 0.1 on Kevin's machine: tree clean, the pull brought Alee's commits `a8b2538` to `1be998c` (the
+  production punch list's phases 2 to 4, the finishing plan's groups A to D, release 2.0.0, ICD v1.32 to v1.43) and
+  Luciano Lawson's claim of unit 39; section 1 read; upstream unchanged. **Kevin was told, in plain words, that
+  group B repaired faults kept for intern tickets** (the SAR change detector, the AEWC range equation, the fitness
+  check, the LIDAR bearing, the data loads and periodic tests, four display faults) and that the goal is now a
+  finished product. He gave no answer to it yet. No code changed.
+- *The three SSTRs on today's code* (Kevin: "Run the check"): `py sstr/together_check.py matrix --alone --markdown`
+  on `1be998c`: the merge check six of six orders as patches and as merges; then eight builds and flights in 5.4
+  minutes (the first build 114 s), 25/25 answering in each, every probe as expected: the table is the ledger's of
+  2026-12-05, cell for cell. So `radar-init`, `nav-cardinals` and `nav-ring` still apply, build, fly and show
+  their symptoms, alone and together, after v1.32 to v1.43.
+- *Not checked*: the three tickets' pictures were not taken again (the probes read the bus and the demo's
+  start-up report, not the MFD window, and `display_repairs.py` and the flight model are new since the pictures);
+  the tests each bug fails were not listed again on today's code (the lists in the ledger are of 2026-12-05).
+- *CI*: `1be998c` run 50409525483 green (GitHub's run list).
+- *Files*: this file, `sstr/LEDGER.md` (one sentence).
+- *Tests and numbers*: `verify.sh icd` OK (documents only). Meter unchanged, 37.5 / 37.5 = 100 %.
 
 ---
 
