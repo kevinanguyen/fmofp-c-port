@@ -150,6 +150,11 @@ person may continue it in their next session; when it is green it is rebased ont
 - **2026-12-20 (Kevin's agent): Kevin has now been told that groups B and C were done** (the lines above that say he
   has not are older than this one). The three SSTRs were flown on `1be998c` with the check script: every probe as
   expected (section 7). No SSTR is in review; Kevin's fourth description is awaited. The next ICD change still takes v1.44.
+- **2026-12-20 (later): the fourth SSTR, `sar-menu` ("Missing SAR Radar"), is claimed by Kevin and ICD v1.44 is
+  reserved for it** (`sstr/LEDGER.md`'s claims table, section 8). It is being built on Kevin's machine and is not
+  on `origin` until his review. **The next ICD change after it takes v1.45.** Its place: a new
+  `partitions/radar/src/radar_roster.cpp`; in the clean code five spare bits of `RDR_WX_STATUS` and one statement
+  in the radar computer's `load_outputs`.
 - **Branch** `port/cpp` on `origin` = github.com/kevinanguyen/fmofp-c-port (renamed from
   `fmofp` on 2026-11-04; the old URL redirects, new clones use the new name). HEAD: see
   `git log -1`. Last milestone: `c78d4af` unit 28 scenario engine + debug CLI, ICD v1.23 (2026-11-10, section 7; CI run
@@ -4700,6 +4705,17 @@ done before this file existed are condensed from the private session notes.
   only once all 255 have been given. Kevin has not been told.
 - 2026-12-18, Alee ("fix the surfaces terminal bug"), design by Alee's agent (either human may change it): neutral, not
   a slow return or the last value, after the three frames the terminal already calls stale. Kevin has not been told.
+- 2026-12-20, Kevin ("Build it"): the fourth description, "Missing SAR Radar" (the MFD's Radar sub-menu without its
+  Synthetic Aperture entry), is built as his agent proposed, working name `sar-menu`, 2 points. The menu is a fixed
+  Python list today, so the clean code changes first (ICD v1.44): the radar computer reports which radars the
+  aircraft carries, five bits in the spare of `RDR_WX_STATUS`, which the MFD hears, and the standard MFD lists a
+  radar only while that report names it. The fault is in the C++ that builds the report: its loop stops one short
+  and the SAR, the last radar of the table, is left out. Kevin chose that over the alternative put to him (the
+  SAR's row missing from the table: closer to the Python-era ticket, the same kind of bug as `radar-init`).
+  Decided by the agent and told to Kevin, either human may change it: rule 11 of section 9.2 is read as "the same
+  page of a window", not "the same window" (three tickets now show on the MFD, on two pages that do not meet).
+  Asked and not yet answered: whether one of his remaining descriptions is about the SAR picture on the MFD, which
+  this bug makes unreachable.
 
 ---
 
